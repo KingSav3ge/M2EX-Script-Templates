@@ -3,9 +3,9 @@
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // daRg gives a component its own events (hotkeys, onClick, the text boxes' own copy and paste). This file
-// is for the rest: asking, on any frame, what the player is holding or what is on the clipboard. The
-// engine keeps those on ::UI's keyboard, mouse, clipboard and time tables; this wraps them, so a screen
-// never calls ::UI itself.
+// is for the rest: asking, on any frame, what the player is holding or what is on the clipboard. It asks
+// game.ui (its input and clipboard tables) and, on an engine that does not have those yet, the old ::UI
+// toolkit's tables for the same thing, so a screen never calls either itself.
 //
 //   let { input } = require("ui.dlva")
 //   if (input.keyDown("leftShift")) ...          key names: a-z, n0-n9, f1-f15, space, enter, escape, tab,
@@ -31,7 +31,23 @@ function part(name) {
   }
 }
 
-let available = @() part("keyboard") != null
+function native(name) {
+  try {
+    return gameUi?[name]
+  }
+  catch (_e) {
+    return null
+  }
+}
+let available = @() native("input") != null || part("keyboard") != null
+
+// One question, asked of game.ui's table first, then of ::UI's.
+function from(group, name, oldGroup, oldName, fallback, ...) {
+  let t = native(group)
+  if (t?[name] != null)
+    return ask.acall([null, t, name, fallback].extend(vargv))
+  return ask.acall([null, part(oldGroup), oldName, fallback].extend(vargv))
+}
 
 // ---------------------------------------------------------------- keyboard
 // keyDown, keyPressed and keyReleased answer false while the player types in a text box, the framework's or
@@ -45,16 +61,29 @@ function textFocus(id, on) {
 }
 let hasTextFocus = @(id) textBox == id
 let typing = @() textBox != null || ask(part("keyboard"), "typing", false)
-let keyDown = @(key) textBox == null && ask(part("keyboard"), "down", false, key)
-let keyPressed = @(key, repeat = false) textBox == null && ask(part("keyboard"), "pressed", false, key, repeat)
-let keyReleased = @(key) textBox == null && ask(part("keyboard"), "released", false, key)
+let keyDown = @(key) textBox == null && from("input", "keyDown", "keyboard", "down", false, key)
+let keyPressed = @(key, repeat = false) textBox == null && from("input", "keyPressed", "keyboard", "pressed", false, key, repeat)
+let keyReleased = @(key) textBox == null && from("input", "keyReleased", "keyboard", "released", false, key)
 // Seconds the key has been held.
-let keyHeldFor = @(key) ask(part("keyboard"), "downDuration", 0.0, key)
+function keyHeldFor(key) {
+  let held = from("input", "keyHeldFor", "keyboard", "downDuration", 0.0, key)
+  return held > 0 ? held : 0.0
+}
 // A readable name for showing a binding.
-let keyName = @(key) ask(part("keyboard"), "name", "", key)
+let keyName = @(key) from("input", "keyName", "keyboard", "name", "", key)
 let ctrl = @() keyDown("leftCtrl") || keyDown("rightCtrl")
 let shift = @() keyDown("leftShift") || keyDown("rightShift")
 let alt = @() keyDown("leftAlt") || keyDown("rightAlt")
+// The last key of a combination went down this frame with the others held: chord("ctrl+shift+s").
+//    For a shortcut that belongs to a component, use daRg's hotkeys (widgets.shortcuts) instead.
+function chord(combo) {
+  let parts = combo.split("+")
+  let last = parts.pop()
+  let want = { ctrl = false, shift = false, alt = false }
+  foreach (p in parts)
+    want[p] = true
+  return want.ctrl == ctrl() && want.shift == shift() && want.alt == alt() && keyPressed(last)
+}
 
 // ---------------------------------------------------------------- mouse
 function mouseId(button) {
@@ -62,17 +91,20 @@ function mouseId(button) {
     return button
   return part("mouse")?[button]
 }
-function onButton(name, button) {
+function onButton(newName, name, button) {
+  let t = native("input")
+  if (t?[newName] != null)
+    return ask(t, newName, false, button)
   let id = mouseId(button)
   return id == null ? false : ask(part("mouse"), name, false, id)
 }
-let mouseDown = @(button = "left") onButton("down", button)
-let mouseClicked = @(button = "left") onButton("clicked", button)
-let mouseReleased = @(button = "left") onButton("released", button)
-let mouseDoubleClicked = @(button = "left") onButton("doubleClicked", button)
-let mouseWheel = @() ask(part("mouse"), "wheel", 0)
+let mouseDown = @(button = "left") onButton("mouseDown", "down", button)
+let mouseClicked = @(button = "left") onButton("mouseClicked", "clicked", button)
+let mouseReleased = @(button = "left") onButton("mouseReleased", "released", button)
+let mouseDoubleClicked = @(button = "left") onButton("mouseDoubleClicked", "doubleClicked", button)
+let mouseWheel = @() from("input", "mouseWheel", "mouse", "wheel", 0)
 // Hide or show the game's cursor, for a screen that draws its own pointer. Always show it again.
-let showCursor = @(on = true) ask(part("mouse"), "cursorShow", null, on)
+let showCursor = @(on = true) from("input", "showCursor", "mouse", "cursorShow", null, on)
 // The cursor as [x, y] in screen px.
 let mousePos = function() {
   let p = get_mouse_cursor_pos()
@@ -80,8 +112,8 @@ let mousePos = function() {
 }
 
 // ---------------------------------------------------------------- clipboard
-let paste = @() ask(part("clipboard"), "get", "")
-let copy = @(text) ask(part("clipboard"), "set", false, text == null ? "" : text.tostring())
+let paste = @() from("clipboard", "get", "clipboard", "get", "")
+let copy = @(text) from("clipboard", "set", "clipboard", "set", false, text == null ? "" : text.tostring())
 
 // ---------------------------------------------------------------- time
 // Seconds the last frame took: game.ui's clock first, else ::UI's, else 0.
@@ -104,7 +136,7 @@ let everyFrame = @(fn) {
 
 return {
   available,
-  keyDown, keyPressed, keyReleased, keyHeldFor, keyName, ctrl, shift, alt, typing, textFocus, hasTextFocus,
+  keyDown, keyPressed, keyReleased, keyHeldFor, keyName, chord, ctrl, shift, alt, typing, textFocus, hasTextFocus,
   mouseDown, mouseClicked, mouseReleased, mouseDoubleClicked, mouseWheel, mousePos, showCursor,
   copy, paste, frameTime, everyFrame
 }

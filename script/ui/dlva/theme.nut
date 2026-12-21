@@ -135,4 +135,10 @@ function reset() {
   current = defaults()
 }
 
-return { px, rgba, col, font, get, set, with, of, merge, reset, scale }
+// A font by its name in data/descr_font_db_ex.txt, or `fallback` when the file does not list it. To add
+// your own: ship a copy of that file in your mod with a `face` line for the .ttf and a `font` line for
+// the name, then theme.fontNamed("my_font"). hasFont(name) asks without falling back.
+let hasFont = @(name) name in Fonts
+let fontNamed = @(name, fallback = null) hasFont(name) ? Fonts[name] : (fallback ?? get().font.body)
+
+return { px, rgba, col, font, fontNamed, hasFont, get, set, with, of, merge, reset, scale }

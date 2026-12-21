@@ -93,9 +93,18 @@ let { theme, draw, widgets, game, settings } = require("ui.dlva")
 - `ui/dlva/settings.nut`: a settings page built from a table of items (bool, int, float, choice, text).
 - `ui/dlva/input.nut`: which keys and mouse buttons are held or were just pressed, key names, the clipboard, the frame
   time and a per-frame hook. Key checks answer false while the player types in a text box.
+- `ui/dlva/movie.nut`: video inside a window. It opens with its component and closes with it. It needs an engine with
+  `game.ui.movie`; without that it shows the fallback picture you give it.
 
-Two things the old `::UI` toolkit does have no counterpart here yet, because daRg cannot draw them without an engine
-change: playing a video inside a window (`UI.movie`), and drawing with a font file loaded at run time (`UI.loadFont`).
+- `dlva/map_layers.nut` also stands your own pictures on the campaign map (`picture` / `unpicture`).
+
+Coming from the old `::UI` toolkit: every call has a counterpart here except distance-field text (`sdfBake`,
+`drawSdfTarget`), which daRg does not need because it draws fonts at any size, the console's own completion, and raw typed
+characters (`keyboard.typed`), which its text boxes handle themselves.
+Scroll views take a daRg `ScrollHandler` to scroll from code.
+
+To use your own font, ship a copy of `data/descr_font_db_ex.txt` in your mod with a `face` line for the .ttf and a `font`
+line for its name, then `theme.fontNamed("my_font")`. This replaces the old toolkit's `loadFont`.
 
 Gameplay modules reach the always-on services through `::dlvaUIReg` (`script/dlva/ui_registry.nut`, loaded by the kit):
 

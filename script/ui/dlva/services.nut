@@ -21,6 +21,7 @@ let settings = require("ui.dlva.settings")
 let makePanels = require("ui.dlva.scrolls")
 
 let px = theme.px
+let ask = game.ask
 let said = {}
 function logOnce(key, msg) {
   if (key in said)
@@ -198,6 +199,8 @@ return function(R) {
     update = function() {
       pollTooltip()
       pollDev()
+      if (game.campaignMap())
+        ask(game.root("dlvaMap"), "_drawPictures", null)
       panels.poll()
       local keys = ""
       foreach (k, _ in R._windows)
