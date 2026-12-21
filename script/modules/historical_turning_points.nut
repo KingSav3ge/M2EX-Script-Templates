@@ -69,7 +69,7 @@ local function I() { return ::dlvaInc }
 local function st() { return I().store("history", { locks = {}, expedition = {}, forced = {} }) }
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function slot(w) {
-    try { return w.kind == "jihad" ? ::dlvaCompat.jihad() : ::dlvaCompat.crusade() } catch (e) { return null }
+    try { return w.kind == "jihad" ? ::dlvaCompat.jihadSlot() : ::dlvaCompat.crusadeSlot() } catch (e) { return null }
 }
 local function Q(p) { return p[0] * 4 + p[1] }
 local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { return null } }

@@ -45,7 +45,7 @@ local CHAINS = ["dlva_admin", "dlva_admin_castle"]
 local DRIFT = 0.02
 
 local function key(s) { try { return "r" + s.regionId } catch (e) { return null } }
-local function levelFor(s, b) { local c = ::dlvaCompat.isCastle(s) return LEVEL[b] + (c ? "_c" : "") }
+local function levelFor(s, b) { local c = ::dlvaCompat.castle(s) return LEVEL[b] + (c ? "_c" : "") }
 local function has(s, b) { try { return s.hasBuildingLevel(levelFor(s, b), true) } catch (e) { return false } }
 local function fname(f) { try { return f.name } catch (e) { return "" } }
 

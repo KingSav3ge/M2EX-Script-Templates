@@ -146,7 +146,7 @@ local function sname(s) { try { local d = s.displayName; if (d != null && d != "
 local function titleWord(f, s) {
     local g = groupOf(f), t = tier(s), w = T[g][0][t]
     local castle = false
-    castle = ::dlvaCompat.isCastle(s)
+    castle = ::dlvaCompat.castle(s)
     if (castle && g == "latin" && t < 2) w = "Castellan"
     local img = T[g][1][t], d = sname(s)
     if (d in ARMS && ARMS_GROUPS.indexof(g) != null) img = ARMS[d]

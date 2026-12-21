@@ -296,7 +296,7 @@ local function scoreTurn(f) {
                 local prev = factionById(st.previousOwnerId)
                 if (prev != null && !alive(prev) && fname(prev) != "slave") { addPoints("mil", 15, "destroyed " + fname(prev)); news("The last stronghold of " + S(prev.displayName) + " has fallen to us.") }
             } catch (e) {}
-            try { if (::dlvaCompat.takenByCrusade(st) != null) addPoints("mil", 10, "crusade target") } catch (e) {}
+            try { if (::dlvaCompat.crusadeTaker(st) != null) addPoints("mil", 10, "crusade target") } catch (e) {}
         }
     }
     foreach (rid, v in s.owned) if (!(rid in owned)) addPoints("gov", -5, "lost " + rid)
@@ -435,7 +435,7 @@ local function limitStep(f) {
 // ---------------------------------------------------------------- war
 local function excommunicationStep(f) {
     local ex = false
-    try { ex = ::dlvaCompat.isExcommunicated(f) } catch (e) {}
+    try { ex = ::dlvaCompat.excommunicated(f) } catch (e) {}
     if (!ex || ORDER_FACTIONS.indexof(fname(f)) != null) return
     local gone = 0
     foreach (a in armies(f)) foreach (u in units(a)) {
@@ -446,7 +446,7 @@ local function excommunicationStep(f) {
 }
 local function crusadeStep(f) {
     local s = store(), c = null
-    try { c = ::dlvaCompat.crusade() } catch (e) {}
+    try { c = ::dlvaCompat.crusadeSlot() } catch (e) {}
     if (c == null) return
     local on = false; try { on = c.target != null } catch (e) {}
     local fn = fname(f)
@@ -454,7 +454,7 @@ local function crusadeStep(f) {
         if (!(fn in s.merc)) s.merc[fn] <- []
         foreach (a in armies(f)) foreach (u in units(a)) {
             local m = false, cr = false, id = 0
-            try { m = u.isMercenary; cr = ::dlvaCompat.isCrusading(u); id = u.id } catch (e) {}
+            try { m = u.isMercenary; cr = ::dlvaCompat.onCrusade(u); id = u.id } catch (e) {}
             if (m && cr && id != 0 && s.merc[fn].indexof(id) == null) s.merc[fn].append(id)
         }
         return
@@ -472,7 +472,7 @@ local function crusadeStep(f) {
 }
 local function crusadeWatch() {
     local s = store(), c = null
-    try { c = ::dlvaCompat.crusade() } catch (e) {}
+    try { c = ::dlvaCompat.crusadeSlot() } catch (e) {}
     local on = false; try { on = c != null && c.target != null } catch (e) {}
     if (s.crusOn && !on) s.crusEnd = turnNow()
     s.crusOn = on

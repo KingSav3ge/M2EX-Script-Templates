@@ -284,29 +284,29 @@ local function m2(fn, otherwise) { if (rex()) return otherwise; try { local v = 
     unrestOf = unrestOf
     setUnrest = setUnrest
     addUnrest = addUnrest
-    kingsPurse = kingsPurse
+    purseOf = kingsPurse
     setKingsPurse = setKingsPurse
     protectorateTurns = protectorateTurns
     hasFaiths = @() !rex()
     faithId = @(f) m2(@() f.religionId, -1)
     faithName = function(f) { if (rex()) return ""; try { local n = ::game.religionName(f.religionId); return n == null ? "" : n.tostring().tolower() } catch (e) { return "" } }
     sameFaith = @(a, b) m2(@() a.religionId == b.religionId, false)
-    isCastle = @(st) m2(@() st.isCastle, false)
-    isOffMap = @(r) m2(@() r.isOffMap(), false)
-    authority = function(r) { if (!rex()) { try { return r.authority } catch (e) { return 0 } } try { return r.influence } catch (e) { return 0 } }
-    piety = @(r) m2(@() r.piety, 0)
-    chivalry = @(r) m2(@() r.chivalry, 0)
-    isExcommunicated = @(f) m2(@() f.isExcommunicated, false)
-    isCrusading = function(x) {     // a function on Character, a property on Unit
+    castle = @(st) m2(@() st.isCastle, false)
+    offMap = @(r) m2(@() r.isOffMap(), false)
+    authorityOf = function(r) { if (!rex()) { try { return r.authority } catch (e) { return 0 } } try { return r.influence } catch (e) { return 0 } }
+    pietyOf = @(r) m2(@() r.piety, 0)
+    chivalryOf = @(r) m2(@() r.chivalry, 0)
+    excommunicated = @(f) m2(@() f.isExcommunicated, false)
+    onCrusade = function(x) {     // a function on Character, a property on Unit
         if (rex() || x == null) return false
         try { return x.isCrusading() == true } catch (e) {}
         try { return x.isCrusading == true } catch (e) {}
         return false
     }
-    crusade = @() m2(@() campaign().crusade, null)
-    jihad = @() m2(@() campaign().jihad, null)
-    college = @() m2(@() campaign().college, null)
-    takenByCrusade = @(st) m2(@() st.takenByCrusade, null)
+    crusadeSlot = @() m2(@() campaign().crusade, null)
+    jihadSlot = @() m2(@() campaign().jihad, null)
+    cardinals = @() m2(@() campaign().college, null)
+    crusadeTaker = @(st) m2(@() st.takenByCrusade, null)
     conversionRate = @(st) m2(@() st.ownerConversionRate, null)
     setConversionRate = function(st, v) { if (rex()) return false; try { st.ownerConversionRate = v; return true } catch (e) { return false } }
     setAiLabel = function(f, label) { if (rex()) return false; try { f.aiLabel = label; return true } catch (e) { return false } }

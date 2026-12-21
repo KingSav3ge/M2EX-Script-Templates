@@ -34,7 +34,7 @@ local function apply() {
     local S = st(), n = 0
     foreach (f in I().factions()) {
         local name = "", towns = 0, cur = 0
-        try { name = f.name; towns = f.settlementCount; cur = ::dlvaCompat.kingsPurse(f) } catch (e) { continue }
+        try { name = f.name; towns = f.settlementCount; cur = ::dlvaCompat.purseOf(f) } catch (e) { continue }
         if (name == "slave" || name == "") continue
         local k = "f" + f.id
         local given = k in S.given ? S.given[k] : 0
@@ -60,7 +60,7 @@ boot()
     local S = st()
     foreach (f in I().factions()) {
         local k = "f" + f.id
-        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + ::dlvaCompat.kingsPurse(f) + " (+" + S.given[k] + ")") } catch (e) {}
+        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + ::dlvaCompat.purseOf(f) + " (+" + S.given[k] + ")") } catch (e) {}
     }
 }
 log("loaded")

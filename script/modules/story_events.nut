@@ -305,7 +305,7 @@ local function handlers() {
 // ---------------------------------------------------------------- crusades, cities, milestones
 local function crusades(q) {
     local c = null
-    try { c = ::dlvaCompat.crusade() } catch (e) {}
+    try { c = ::dlvaCompat.crusadeSlot() } catch (e) {}
     if (c == null) return
     foreach (k in CRUSADE_CALLS) {
         if (q < Q(k.from) || q > Q(k.until) || I().done("story:" + k.id)) continue

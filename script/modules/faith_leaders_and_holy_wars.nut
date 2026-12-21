@@ -338,7 +338,7 @@ local function electorVotes(f, faith) {
             if (tn == null) continue
             priestApi.ok = true
             if (tn.tolower() != "priest") continue
-            local pi = 1; try { pi = ::dlvaCompat.piety(ch.record) } catch (e) {}
+            local pi = 1; try { pi = ::dlvaCompat.pietyOf(ch.record) } catch (e) {}
             if (pi == null || pi < 1) pi = 1
             local rn = null; try { rn = regionNameById(ch.regionId) } catch (e) {}
             if (rn != null && (rn in places)) pi *= 2
@@ -787,7 +787,7 @@ local function favourCol(lv) {
     return lv == 1 ? k.C.bad : (lv == 2 ? k.C.warn : (lv >= 3 ? k.C.good : k.C.gold))
 }
 local function nativeCollege() {
-    try { return ::dlvaCompat.college() } catch (e) { return null }
+    try { return ::dlvaCompat.cardinals() } catch (e) { return null }
 }
 local function displayName(object, fallback) {
     try {
@@ -845,7 +845,7 @@ local function drawPapalStatus(x, y, w, h, me, tabLink) {
     if (k.button("Locate Pope", bx, y + 213, bw, 34, seated && pope.character != null,
             "Centre the campaign map on the Pope's current location.")) act(locatePope)
     k.rule(bx, y + 260, bw)
-    local excommunicated = ::dlvaCompat.isExcommunicated(me)
+    local excommunicated = ::dlvaCompat.excommunicated(me)
     k.label(excommunicated ? "Excommunicated" : "In communion with Rome", bx, y + 281, bw, 24, 16,
         excommunicated ? k.C.bad : k.C.good, -1)
     k.label(college.inElection ? "Papal election underway" : "No papal election underway", bx, y + 310, bw, 24,
@@ -1053,7 +1053,7 @@ local function drawWarsTab(a, me) {
     local cards = []
     try {
         local world = ::Campaign.current()
-        foreach (native in [{ name = "Crusade", war = ::dlvaCompat.crusade() }, { name = "Jihad", war = ::dlvaCompat.jihad() }]) {
+        foreach (native in [{ name = "Crusade", war = ::dlvaCompat.crusadeSlot() }, { name = "Jihad", war = ::dlvaCompat.jihadSlot() }]) {
             if (native.war == null || native.war.target == null) continue
             local target = native.war.target
             cards.append({ engine = native.name, target = displayName(target, target.name), text = "Select a general to join from the native campaign controls." })

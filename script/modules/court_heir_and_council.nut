@@ -64,7 +64,7 @@ local function spendTurn(f, act) { st().used[f.name + ":" + act] <- I().quarter(
 local function abdicateWhy(f) {
     local r = f.leader, h = heirOf(f)
     if (r == null || h == null) return "There is no heir to take the crown"
-    try { if (h.age < CFG.grown || !h.isAlive || ::dlvaCompat.isOffMap(h)) return "The heir is not ready to rule" } catch (e) { return "The heir is not ready to rule" }
+    try { if (h.age < CFG.grown || !h.isAlive || ::dlvaCompat.offMap(h)) return "The heir is not ready to rule" } catch (e) { return "The heir is not ready to rule" }
     if (r.age < CFG.stepAge) return "Only a ruler of " + CFG.stepAge + " or more may step down"
     local s = st().used, key = f.name + ":abdicate"
     if (key in s && s[key] + CFG.stepWait > I().quarter()) return "A crown changed hands by abdication lately"
@@ -94,11 +94,11 @@ local function candidates(f) {
         local r = f.characterRecord(i)
         try {
             if (r == null || !r.isAlive || !r.isMale || r.isChild || !r.isFamilyMember || r.age < CFG.grown) continue
-            if (r.isLeader() || ::dlvaCompat.isOffMap(r)) continue
+            if (r.isLeader() || ::dlvaCompat.offMap(r)) continue
             out.append(r)
         } catch (e) { tell("record: " + e) }
     }
-    out.sort(function(a, b) { return (b.command + ::dlvaCompat.authority(b) + b.management) <=> (a.command + ::dlvaCompat.authority(a) + a.management) })
+    out.sort(function(a, b) { return (b.command + ::dlvaCompat.authorityOf(b) + b.management) <=> (a.command + ::dlvaCompat.authorityOf(a) + a.management) })
     return out
 }
 local function choose(f, r) {
@@ -135,7 +135,7 @@ local function drawHeir(a) {
         local r = list[n], y = top + (n - first) * rowH, chosen = same(now, r)
         k.card(a.x, y, a.w - 36, rowH - 6, chosen)
         k.text(fullName(r) + ", " + r.age, a.x + 14, y + 6, 17, chosen ? k.C.gold : k.C.body)
-        k.text("Command " + r.command + (::dlvaCompat.isRex() ? ", influence " : ", authority ") + ::dlvaCompat.authority(r) + ", management " + r.management + (::dlvaCompat.isRex() ? "" : ", piety " + ::dlvaCompat.piety(r)) + ", loyalty " + r.loyalty, a.x + 14, y + 29, 14, k.C.muted)
+        k.text("Command " + r.command + (::dlvaCompat.isRex() ? ", influence " : ", authority ") + ::dlvaCompat.authorityOf(r) + ", management " + r.management + (::dlvaCompat.isRex() ? "" : ", piety " + ::dlvaCompat.pietyOf(r)) + ", loyalty " + r.loyalty, a.x + 14, y + 29, 14, k.C.muted)
         if (chosen) k.label("Heir", a.x + a.w - 190, y, 140, rowH - 6, 16, k.C.gold, 0)
         else if (k.button("Name as heir", a.x + a.w - 190, y + 9, 140, 34, left == 0, null, false, "heir" + n)) k.pending.append(function() { choose(f, r) })
     }

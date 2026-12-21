@@ -135,7 +135,7 @@ local function usable(a) {
     if (get(a.army, "inSettlement") != null || get(a.army, "inFort") != null) return false   // never a garrison
     local rec = get(a.character, "record")
     if (truthy(get(rec, "isLeader")) || truthy(get(rec, "isHeir"))) return false
-    return !::dlvaCompat.isCrusading(a.character)
+    return !::dlvaCompat.onCrusade(a.character)
 }
 local function best_army(list, name) {
     local top = null
