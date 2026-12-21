@@ -628,6 +628,9 @@ function popup(isOpen, content, o = {}) {
 
 // Menu items: { label, onClick, checked (Watched bool), shortcut (text shown), disabled, icon (path),
 // items (a submenu) } or { separator = true }. close is called after a pick.
+// menuItems draws its own submenus; a function cannot name itself in its body, so it reaches
+// itself through this holder (filled just below the function).
+let menuSelf = {}
 function menuItems(items, close, o = {}) {
   let t = theme.of(o)
   let out = []
@@ -666,13 +669,15 @@ function menuItems(items, close, o = {}) {
         item?.items == null || !subOpen.get() ? null : {
           rendObj = ROBJ_BOX, pos = [px(o?.width ?? 200) - px(8), 0], fillColor = t.colour.popup, borderColor = t.colour.borderHot,
           borderWidth = px(1), padding = px(4), flow = FLOW_VERTICAL, zOrder = 92, stopMouse = true
-          children = menuItems(item.items, close, o)
+          children = menuSelf.fn(item.items, close, o)
         }
       ]
     })
   }
   return out
 }
+
+menuSelf.fn <- menuItems
 
 // A drop-down menu opened by a button (SqUI menu / menuBody).
 function menu(caption, items, o = {}) {
