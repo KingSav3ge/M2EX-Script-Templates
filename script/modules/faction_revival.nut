@@ -25,7 +25,7 @@
 // Console: sq ::dlva_revival_status()   sq ::dlva_revival_force("leon")   Log: "[REVIVE]".
 //
 // ON REX
-//   Off in effect: bringing a faction back needs Faction.status, which REX cannot write.
+//   Untested in game: a revival writes Faction.status, which REX's API allows. A refused write is undone.
 // ============================================================================
 local CFG = { price = 8000, purse = 5000, waitQuarters = 8, askEvery = 8, exilePct = 2, turmoil = 4, order = 80, lordAge = 28 }
 local HOMES = {
@@ -77,7 +77,7 @@ local function revive(f, s, patron) {
     try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
     try { old = s.owner } catch (e) {}
     was = ::dlvaCompat.statusOf(f)
-    if (!::dlvaCompat.setStatus(f, 0)) { log(f.name + ": this game cannot bring a faction back"); return false }
+    if (!::dlvaCompat.setStatus(f, 0)) { log(f.name + ": status write refused, nothing changed"); return false }
     local army = null
     try { army = f.spawnArmy(who[0], who[1], ctype, "", "", tile[0], tile[1], CFG.lordAge, true, 0, guard, 2, 0, 0, -1) } catch (e) { log("army: " + e) }
     if (army == null) { ::dlvaCompat.setStatus(f, was); log(f.name + ": no army, nothing changed"); return false }

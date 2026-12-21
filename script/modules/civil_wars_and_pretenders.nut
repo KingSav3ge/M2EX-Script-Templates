@@ -31,8 +31,8 @@
 //   ::dlvaCompat (00_compat.nut)
 //
 // ON REX
-//   A rising needs a dormant faction slot woken with Faction.status, which REX cannot write, so risings
-//   are refused ("slot refused") and the rest of the module stays quiet.
+//   Untested in game: a rising wakes a dormant slot through Faction.status. REX's API allows the write,
+//   but Rome campaigns may have no dead_until_resurrected slots to borrow. A refused write ends the rising.
 // ============================================================================
 
 local CFG = {
@@ -174,7 +174,7 @@ local function rise(parent, c, why) {
         } catch (e) {}
     }
     local was = ::dlvaCompat.statusOf(slot)
-    if (!::dlvaCompat.setStatus(slot, 0)) { log("status: this game cannot wake a dead faction"); return "slot refused" }
+    if (!::dlvaCompat.setStatus(slot, 0)) { log("status: the write was refused"); return "slot refused" }
     local moved = false
     try { moved = c.switchFaction(slot, true, true) != false && c.faction.id == slot.id } catch (e) { log("switchFaction: " + e) }
     if (!moved) { ::dlvaCompat.setStatus(slot, was); return who + " could not change sides, nothing happened" }

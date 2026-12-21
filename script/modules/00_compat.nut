@@ -23,8 +23,9 @@
 //                             (and takes it off again); building mode keeps UNREST_LEVEL standing
 //                             (give its EDB level a negative order_bonus_fine). No governor and no
 //                             building mode: the turns count down with no effect.
-//   Faction.status            read: 0 while the faction holds a settlement or a character, else 2.
-//                             write: refused (REX has no way to revive a faction).
+//   Faction.status            used on both games (REX's API marks only 4, dead until emerged, as Medieval
+//                             II only). If it reads null, alive means holding a settlement or a character.
+//                             Writes are read back; reviving a faction on REX is untested in game.
 //   standingTowards / standing a script regard table per faction pair, -1.0 .. 1.0, seeded from the
 //                             diplomatic state (allied 0.6, suspicious 0.2, neutral 0, hostile -0.4,
 //                             war -0.8). Writing it never changes a stance.
@@ -111,13 +112,18 @@ local function measureYear() {
 // ---- faction status ----------------------------------------------------------
 local function statusOf(f) {
     if (f == null) return 2
-    if (!rex()) { try { local v = f.status; return v == null ? 0 : v.tointeger() } catch (e) { return 0 } }
+    local v = null; try { v = f.status } catch (e) {}
+    if (v != null) return v.tointeger()
+    if (!rex()) return 0
     try { if (!f.valid) return 2 } catch (e) {}
     try { return (f.settlementCount > 0 || f.characterCount > 0) ? 0 : 2 } catch (e) { return 2 }
 }
+// Faction.status is writable on both games, but 4 (dead until emerged) is Medieval II only.
+// The write is read back, so a refused write answers false.
 local function setStatus(f, v) {
-    if (rex()) return false
-    try { f.status = v; return true } catch (e) { log("status: " + e) }
+    if (f == null || v == null) return false
+    if (rex() && v == 4) return false
+    try { f.status = v; return f.status == v } catch (e) { log("status: " + e) }
     return false
 }
 
@@ -272,7 +278,6 @@ local function m2(fn, otherwise) { if (rex()) return otherwise; try { local v = 
     statusOf = statusOf
     isAlive = @(f) statusOf(f) == 0
     setStatus = setStatus
-    canRevive = @() !rex()
     regard = regard
     setRegard = setRegard
     nudgeRegard = nudgeRegard

@@ -48,7 +48,8 @@ The same files run on REX, Rome: Total War's engine. `00_compat.nut` covers what
 - **Turns per year** are measured from the campaign year, because REX campaigns have no `timescale`.
 - **King's purse**: the stipend is added to the treasury each turn.
 - **No castles, crusades, papacy, recruitment pools or religions** on Rome: those calls answer false, 0 or nothing.
-  A dead faction can't be brought back, so revivals and pretender risings are refused.
+  Bringing a dead faction back (revivals, pretender risings) goes through `Faction.status`, which REX allows but
+  hasn't been tested in game.
 
 `00_compat.nut` picks the game by itself. If it ever guesses wrong, set `ENGINE` at its top. Each module with a
 difference says so under ON REX in its header. These five are Medieval II only and do nothing useful on REX:

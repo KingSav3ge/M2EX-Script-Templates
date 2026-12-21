@@ -30,7 +30,8 @@
 //   ::dlvaInc (01_event_engine); ::dlvaOptionOn (02_options) when present
 //
 // ON REX
-//   Risings by a dead faction are refused (REX cannot write Faction.status); the faith change is skipped.
+//   Untested in game: a rising by a dead faction writes Faction.status, which REX's API allows. The faith
+//   change is skipped.
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -110,7 +111,7 @@ local function rise(r) {
     if (tile == null || guard < 0) { log(r.id + ": no free tile or bodyguard, waiting"); return false }
     try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
     was = ::dlvaCompat.statusOf(f)
-    if (!::dlvaCompat.setStatus(f, 0)) { log(r.id + ": this game cannot bring a faction back"); return false }
+    if (!::dlvaCompat.setStatus(f, 0)) { log(r.id + ": status write refused, nothing changed"); return false }
     local army = spawn(f, r.leader, r.army, tile, guard, ctype)
     if (army == null) { ::dlvaCompat.setStatus(f, was); log(r.id + ": no army, nothing changed"); return false }
     local given = false
