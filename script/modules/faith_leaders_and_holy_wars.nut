@@ -11,6 +11,7 @@
 //   dlva_holy_war_<faith> is set while a war runs (EDB recruit pools can read it).
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaFaithsVolatile, ::dlvaUI, ::persistent.dlvaFaiths
 //
 // Faiths - faith leaders, favour and holy wars for every faith, with a
@@ -52,12 +53,16 @@
 // Screen:   the faiths medallion on the right edge of the campaign map, or console
 //           sq ::dlva_faiths_toggle().  Probe: sq ::dlva_faiths_probe()
 // Log lines start with "[FAITHS]". Save state: ::persistent.dlvaFaiths.
+//
+// ON REX
+//   Medieval II only: the papacy, College of Cardinals, crusades, jihads and excommunication have no Rome
+//   counterpart. Leave it out of a REX mod.
 // ============================================================================
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 local function dlvaTpy() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local DLVA_TPY = dlvaTpy()
@@ -333,7 +338,7 @@ local function electorVotes(f, faith) {
             if (tn == null) continue
             priestApi.ok = true
             if (tn.tolower() != "priest") continue
-            local pi = 1; try { pi = ch.record.piety } catch (e) {}
+            local pi = 1; try { pi = ::dlvaCompat.piety(ch.record) } catch (e) {}
             if (pi == null || pi < 1) pi = 1
             local rn = null; try { rn = regionNameById(ch.regionId) } catch (e) {}
             if (rn != null && (rn in places)) pi *= 2
@@ -782,7 +787,7 @@ local function favourCol(lv) {
     return lv == 1 ? k.C.bad : (lv == 2 ? k.C.warn : (lv >= 3 ? k.C.good : k.C.gold))
 }
 local function nativeCollege() {
-    try { return ::Campaign.current().college } catch (e) { return null }
+    try { return ::dlvaCompat.college() } catch (e) { return null }
 }
 local function displayName(object, fallback) {
     try {
@@ -840,7 +845,7 @@ local function drawPapalStatus(x, y, w, h, me, tabLink) {
     if (k.button("Locate Pope", bx, y + 213, bw, 34, seated && pope.character != null,
             "Centre the campaign map on the Pope's current location.")) act(locatePope)
     k.rule(bx, y + 260, bw)
-    local excommunicated = me.isExcommunicated
+    local excommunicated = ::dlvaCompat.isExcommunicated(me)
     k.label(excommunicated ? "Excommunicated" : "In communion with Rome", bx, y + 281, bw, 24, 16,
         excommunicated ? k.C.bad : k.C.good, -1)
     k.label(college.inElection ? "Papal election underway" : "No papal election underway", bx, y + 310, bw, 24,
@@ -1048,7 +1053,7 @@ local function drawWarsTab(a, me) {
     local cards = []
     try {
         local world = ::Campaign.current()
-        foreach (native in [{ name = "Crusade", war = world.crusade }, { name = "Jihad", war = world.jihad }]) {
+        foreach (native in [{ name = "Crusade", war = ::dlvaCompat.crusade() }, { name = "Jihad", war = ::dlvaCompat.jihad() }]) {
             if (native.war == null || native.war.target == null) continue
             local target = native.war.target
             cards.append({ engine = native.name, target = displayName(target, target.name), text = "Select a general to join from the native campaign controls." })

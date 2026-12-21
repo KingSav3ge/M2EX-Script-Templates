@@ -9,6 +9,7 @@
 //   HOMES (old capital region and field units), CFG prices and delays, and the faith groups in kin().
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine)
 //
 // Faction Revival - fallen realms can return. Needs the event engine (::dlvaInc).
@@ -22,6 +23,9 @@
 // HOMES: faction = [old capital region, field units...]; generated from descr_strat
 // and export_descr_buildings. Realms that start without land are not listed.
 // Console: sq ::dlva_revival_status()   sq ::dlva_revival_force("leon")   Log: "[REVIVE]".
+//
+// ON REX
+//   Off in effect: bringing a faction back needs Faction.status, which REX cannot write.
 // ============================================================================
 local CFG = { price = 8000, purse = 5000, waitQuarters = 8, askEvery = 8, exilePct = 2, turmoil = 4, order = 80, lordAge = 28 }
 local HOMES = {
@@ -71,15 +75,17 @@ local function revive(f, s, patron) {
     try { guard = ::units.generalUnit(f.id, false).index } catch (e) {}
     if (tile == null || who == null || guard < 0) { log(f.name + " cannot return now: no free tile, name or bodyguard"); return false }
     try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
-    try { old = s.owner; was = f.status; f.status = 0 } catch (e) { log("status: " + e); return false }
+    try { old = s.owner } catch (e) {}
+    was = ::dlvaCompat.statusOf(f)
+    if (!::dlvaCompat.setStatus(f, 0)) { log(f.name + ": this game cannot bring a faction back"); return false }
     local army = null
     try { army = f.spawnArmy(who[0], who[1], ctype, "", "", tile[0], tile[1], CFG.lordAge, true, 0, guard, 2, 0, 0, -1) } catch (e) { log("army: " + e) }
-    if (army == null) { try { f.status = was } catch (e) {} log(f.name + ": no army, nothing changed"); return false }
+    if (army == null) { ::dlvaCompat.setStatus(f, was); log(f.name + ": no army, nothing changed"); return false }
     local given = false
     try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
     if (!given) {                     // undo: leave no landless ghost behind
         try { army.leader.kill() } catch (e) {}
-        try { f.status = was } catch (e) {}
+        ::dlvaCompat.setStatus(f, was)
         log(f.name + ": town not handed over, undone")
         return false
     }
@@ -89,7 +95,7 @@ local function revive(f, s, patron) {
     st().back[f.name] <- I().quarter()
     if (patron != null) {
         relate(f, patron, "peace"); relate(f, patron, "alliance")
-        try { f.setStandingTowards(patron, 0.8); patron.setStandingTowards(f, 0.6) } catch (e) {}
+        try { ::dlvaCompat.setRegard(f, patron, 0.8); ::dlvaCompat.setRegard(patron, f, 0.6) } catch (e) {}
     } else if (old != null && !isSlave(old)) relate(f, old, "war")
     local text = I().fname(f) + " lives again. " + who[0] + " has been acclaimed lord at " + I().townName(s) +
         (patron != null ? (", restored by " + I().fname(patron) + ".") : ", and the exiles have come home under arms.")
@@ -139,7 +145,7 @@ local function step(q) {
             continue
         }
         local angry = false
-        try { angry = isSlave(o) || s.turmoil >= CFG.turmoil || (kin(o) != kin(f) && s.publicOrderLastTurn < CFG.order) } catch (e) {}
+        try { angry = isSlave(o) || ::dlvaCompat.unrestOf(s) >= CFG.turmoil || (kin(o) != kin(f) && s.publicOrderLastTurn < CFG.order) } catch (e) {}
         if (angry && !risen && wanted("exiles") && I().roll100() < CFG.exilePct) risen = revive(f, s, null)
     }
 }

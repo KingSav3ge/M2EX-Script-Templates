@@ -8,6 +8,7 @@
 //   KIND (resource type by icon name to effect) and CFG amounts.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
 // Goods of the land - the trade goods of a region do something for the town that
@@ -85,7 +86,7 @@ local function step(q) {
             if (y.names.len() == 0) continue
             gold += y.gold
             if (y.grow > 0) try { s.population = s.population + y.grow } catch (e) { tell("pop", "population: " + e) }
-            if (y.calm) try { if (s.turmoil > 0) s.turmoil = s.turmoil - 1 } catch (e) { tell("calm", "turmoil: " + e) }
+            if (y.calm) try { if (::dlvaCompat.unrestOf(s) > 0) ::dlvaCompat.addUnrest(s, -1) } catch (e) { tell("calm", "turmoil: " + e) }
             if (isP) mine.append([I().townName(s), y])
         }
         if (gold > 0) try { f.money = f.money + gold } catch (e) { tell("money", "money: " + e) }

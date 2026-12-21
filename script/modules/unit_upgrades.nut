@@ -10,6 +10,7 @@
 //   name.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
 //
 // Unit Upgrades - veterans can be re-equipped as better troops, and regiments can
@@ -23,6 +24,10 @@
 // PATHS: unit = [[better unit, chevrons needed], ...], nearest step first. Drafted from
 // export_descr_unit by tools/build_upgrades.py; edit freely.
 // Console: sq ::dlva_upgrades_status()   Log: "[UPGRADE]".
+//
+// ON REX
+//   Medieval II only: it spends recruitment pools, which Rome does not have. On REX no town ever has a
+//   unit ready, so nothing is upgraded. Leave it out of a REX mod.
 // ============================================================================
 local MOD = "YOUR_MOD_FOLDER"     // AI upgrades run under this mod only
 local CFG = { fee = 0.2, least = 150, shown = 3, aiFrom = 1184, aiPct = 25, aiMax = 2, aiReserve = 4 }
@@ -41,8 +46,8 @@ local function shown(t) { try { return t.displayName } catch (e) { return "?" } 
 local warned = false
 local function ready(s, t) {          // how many of a unit type the town could recruit now
     try {
-        for (local i = 0; i < s.recruitPoolCount; i++) {
-            local p = s.recruitPool(i)
+        for (local i = 0; i < ::dlvaCompat.poolCount(s); i++) {
+            local p = ::dlvaCompat.pool(s, i)
             if (p != null && p.unitTypeIndex == t.index) return p.available
         }
     } catch (e) { if (!warned) { warned = true; log("pool: " + e) } }
@@ -79,7 +84,7 @@ local function upgrade(f, s, u, c) {
     try { if (men > u.soldiersMax) men = u.soldiersMax; if (u.soldiers != men) u.soldiers = men } catch (e) { log("men: " + e) }
     try { u.experience = xp - c.need } catch (e) { log("chevrons: " + e) }
     f.money = f.money - c.cost
-    try { s.setRecruitPool(c.t.index, ready(s, c.t) - 1.0) } catch (e) { log("pool: " + e) }
+    if (!::dlvaCompat.setPool(s, c.t.index, ready(s, c.t) - 1.0)) log("pool: not written")
     return true
 }
 local function eligible(u) {

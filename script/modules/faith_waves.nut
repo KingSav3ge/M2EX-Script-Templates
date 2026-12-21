@@ -24,6 +24,9 @@
 //
 // NEEDS
 //   ::dlvaInc (01_event_engine)
+//
+// ON REX
+//   Medieval II only: Rome has no religions (::game.religionCount() is 0). Leave it out of a REX mod.
 // ============================================================================
 
 // ======================================================================== MODDER DATA

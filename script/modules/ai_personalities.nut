@@ -33,6 +33,13 @@
 // Console:  sq ::dlva_reigns_list()   sq ::dlva_reigns_show("france")   sq ::dlva_reigns_reroll("france")
 //           sq ::dlva_reigns_probe(i) (troop persona index test)
 // Log lines start with "[REIGN]".
+//
+// NEEDS
+//   ::dlvaCompat (00_compat.nut)
+//
+// ON REX
+//   Rome has no campaign-AI labels, so a switch of type keeps the faction's label and changes only the
+//   production personas.
 // ============================================================================
 
 local PREFIX = "[REIGN] "
@@ -822,7 +829,7 @@ local function faction_by_id(i) {
 }
 local function is_dlva() { return faction_by_name("zengids_mosul") != null }
 local function is_player(f) { return truthy(get(f, "isPlayerControlled")) }
-local function alive(f) { local s = get(f, "status"); return s == null || s == 0 }
+local function alive(f) { try { return ::dlvaCompat.isAlive(f) } catch (e) { local s = get(f, "status"); return s == null || s == 0 } }
 local function player() {
     local c = camp()
     if (c != null) {
@@ -1288,6 +1295,7 @@ local function desired_type(f, s, why) {
     return native
 }
 local function set_label(f, label) {
+    if (::dlvaCompat.isRex()) return false          // Rome has no campaign-AI labels: the personas set in aiTurn still apply
     try { f.aiLabel = label; return true } catch (e) { warn_once("lbl", "aiLabel cannot be written (" + e + "); trying link_faction_ai") }
     return run_cmd("link_faction_ai", fname(f) + " " + label)
 }

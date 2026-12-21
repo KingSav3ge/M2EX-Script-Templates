@@ -26,7 +26,11 @@
 //   Lithuania.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine)
+//
+// ON REX
+//   The union works; the change of faith is skipped (Rome has no religions).
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -77,7 +81,7 @@ local function lock(o, outcome, detail) {
 }
 local function standUp(a, b, by) {
     foreach (pair in [[a, b], [b, a]]) {
-        try { local s = pair[0].standingTowards(pair[1]); if (s != null) pair[0].setStandingTowards(pair[1], s + by > 1.0 ? 1.0 : s + by) } catch (e) {}
+        try { local s = ::dlvaCompat.regard(pair[0], pair[1]); if (s != null) ::dlvaCompat.setRegard(pair[0], pair[1], s + by > 1.0 ? 1.0 : s + by) } catch (e) {}
     }
 }
 local function ally(a, b) {
@@ -92,6 +96,7 @@ local function counter(name, v) {
 local function pay(f, n) { if (f != null && n != null && n != 0) { try { f.money = f.money + n } catch (e) { log("money: " + e) } } }
 local function convert(f, to, from, pct) {
     local done = false
+    if (!::dlvaCompat.hasFaiths()) return false        // Rome has no religions to convert to
     try { done = ::game.runScriptCommand("set_religion", f.name + " " + to) } catch (e) {}
     if (!done) { try { f.religionId = ::game.religionId(to); done = true } catch (e) { log("religion change failed: " + e) } }
     if (from == null || pct == null || pct <= 0) return done

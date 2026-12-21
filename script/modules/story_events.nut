@@ -34,7 +34,11 @@
 //   Almoravids), with stock factions, regions and units. Run the probe once to see any name that is missing.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine; cards are moved to the front of its queue)
+//
+// ON REX
+//   The crusade story and the faith shifts do nothing; standing and unrest go through ::dlvaCompat.
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -131,10 +135,10 @@ local function stand(a, b, by) {
     if (a == null || b == null) return
     foreach (pair in [[a, b], [b, a]]) {
         try {
-            local s = pair[0].standingTowards(pair[1])
+            local s = ::dlvaCompat.regard(pair[0], pair[1])
             if (s == null) continue
             s = s + by
-            pair[0].setStandingTowards(pair[1], s > 1.0 ? 1.0 : (s < -1.0 ? -1.0 : s))
+            ::dlvaCompat.setRegard(pair[0], pair[1], s > 1.0 ? 1.0 : (s < -1.0 ? -1.0 : s))
         } catch (e) {}
     }
 }
@@ -145,7 +149,7 @@ local function stance(a, b, kind) {
     } catch (e) { log("stance " + kind + " failed: " + e) }
     return false
 }
-local function unrest(rn, n) { local s = town(rn); if (s != null) { try { s.turmoil = s.turmoil + n } catch (e) {} } }
+local function unrest(rn, n) { local s = town(rn); if (s != null) { try { ::dlvaCompat.addUnrest(s, n) } catch (e) {} } }
 local function shiftFaith(f, from, to, pct) {
     local a = -1, b = -1
     try { a = ::game.religionId(from); b = ::game.religionId(to) } catch (e) {}
@@ -301,7 +305,7 @@ local function handlers() {
 // ---------------------------------------------------------------- crusades, cities, milestones
 local function crusades(q) {
     local c = null
-    try { c = campaign().crusade } catch (e) {}
+    try { c = ::dlvaCompat.crusade() } catch (e) {}
     if (c == null) return
     foreach (k in CRUSADE_CALLS) {
         if (q < Q(k.from) || q > Q(k.until) || I().done("story:" + k.id)) continue

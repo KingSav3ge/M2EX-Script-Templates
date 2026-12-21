@@ -40,6 +40,9 @@
 //
 // NEEDS
 //   ::dlvaInc (01_event_engine.nut); receipts "order:<id>"
+//
+// ON REX
+//   Medieval II only: the military orders are keyed by faith, which Rome lacks. Leave it out of a REX mod.
 // ============================================================================
 
 // ======================================================================== MODDER DATA

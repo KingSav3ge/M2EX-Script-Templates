@@ -11,6 +11,7 @@
 //   Register handlers by type name (persistent state cannot hold functions).
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc, ::dlvaIncVolatile, ::persistent.dlvaInc
 //
 // Incidents core - shared services for the event modules
@@ -75,7 +76,7 @@ local function root() {
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 // The clock is built on the turn counter, because the engine's season number does not always run forward.
 local function tpy() {
-    try { local t = campaign().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local function qpt() { local n = 4 / tpy(); return n < 1 ? 1 : n }
@@ -115,7 +116,7 @@ local function player() {
     foreach (f in factions()) if (isPlayer(f)) return f
     return null
 }
-local function alive(f) { try { return f != null && f.status == 0 && f.settlementCount > 0 } catch (e) { return false } }
+local function alive(f) { try { return f != null && ::dlvaCompat.isAlive(f) && f.settlementCount > 0 } catch (e) { return false } }
 local function counter(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { return 0 } }
 
 local CACHE = { q = -2, regions = null, byName = null }
@@ -234,7 +235,7 @@ local function show(pic, title, body, choice, x, y, ids) {
         pr.state = kept ? "kept" : "broken"
         local c = factionById(pr.creditor), d = factionById(pr.debtor)
         if (c != null && d != null && pr.creditor != pr.debtor) {
-            try { local s = c.standingTowards(d); if (s != null) c.setStandingTowards(d, s + (kept ? 0.1 : -0.2)) } catch (e) {}
+            try { local s = ::dlvaCompat.regard(c, d); if (s != null) ::dlvaCompat.setRegard(c, d, s + (kept ? 0.1 : -0.2)) } catch (e) {}
         }
         ::dlvaInc.chronicle("Promise " + (kept ? "kept" : "broken") + ": " + pr.terms)
     },

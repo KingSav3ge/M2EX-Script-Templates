@@ -9,6 +9,7 @@
 //   Costs, caps, AI odds.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc
 //
 // Harvests are judged against each town's OWN normal for that season, learned
@@ -41,7 +42,7 @@
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 local function dlvaTpy() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local DLVA_TPY = dlvaTpy()
@@ -66,7 +67,7 @@ local function capOf(r) { local f = 0; try { f = r.farmingLevel } catch (e) {} l
 local function costOf(s) { local p = 0; try { p = s.population } catch (e) {} local c = p / 20; return c < 300 ? 300 : (c > 1500 ? 1500 : c) }
 local function governed(s) { try { return s.governor != null } catch (e) { return false } }
 local function unrest(s, turns, pct) {
-    try { s.turmoil = s.turmoil + turns } catch (e) {}
+    try { ::dlvaCompat.addUnrest(s, turns) } catch (e) {}
     if (pct > 0) try { s.population = s.population - s.population * pct / 100 } catch (e) {}
 }
 local function famineLevel(r) { try { return r.famineThreat } catch (e) { return 0 } }

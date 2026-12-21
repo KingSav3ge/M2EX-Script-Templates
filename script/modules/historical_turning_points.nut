@@ -27,7 +27,11 @@
 //   The example is the Fourth Crusade on the stock Medieval II map (stock region and faction names).
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine); card types "turn_followup:<window>"
+//
+// ON REX
+//   Crusade and jihad turning points never fire; the others work.
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -65,7 +69,7 @@ local function I() { return ::dlvaInc }
 local function st() { return I().store("history", { locks = {}, expedition = {}, forced = {} }) }
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function slot(w) {
-    try { return w.kind == "jihad" ? campaign().jihad : campaign().crusade } catch (e) { return null }
+    try { return w.kind == "jihad" ? ::dlvaCompat.jihad() : ::dlvaCompat.crusade() } catch (e) { return null }
 }
 local function Q(p) { return p[0] * 4 + p[1] }
 local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { return null } }

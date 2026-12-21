@@ -8,6 +8,7 @@
 //   CFG years, standing, prices and chances. The page joins a panel called "realm": change parent and icon, or drop parent.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
 // Annexation of vassals - a lord can fold a long-loyal vassal into his own realm.
@@ -24,6 +25,9 @@
 //     is never annexed.
 //   On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
 // Console: sq ::dlva_annex_status()   sq ::dlva_annex_force("vassal")   Log: "[ANNEX]".
+//
+// ON REX
+//   Turns as a protectorate are counted by 00_compat.nut from the time it is installed.
 // ============================================================================
 local CFG = {
     frames = 60, rowH = 92,
@@ -48,11 +52,11 @@ local function years(q) { return q / 4 }
 local function heldQ(v, lord) {
     local S = st().since, key = v.name + ">" + lord.name, q = I().quarter(), n = -1
     if (!(key in S)) S[key] <- q
-    try { local t = ::Campaign.current().diplomacyWith(v.id, lord.id).turnsAsProtectorate; if (t != null && t > 0) n = t * I().qpt() } catch (e) {}
+    try { local t = ::dlvaCompat.protectorateTurns(v, lord); if (t != null && t > 0) n = t * I().qpt() } catch (e) {}
     local own = q - S[key]
     return n > own ? n : own
 }
-local function standing(v, lord) { try { return v.standingTowards(lord) } catch (e) { return 0.0 } }
+local function standing(v, lord) { try { return ::dlvaCompat.regard(v, lord) } catch (e) { return 0.0 } }
 local function vassalsOf(lord) {
     local out = []
     foreach (f in I().factions()) {
@@ -63,7 +67,7 @@ local function vassalsOf(lord) {
 local function cost(v) { return CFG.flat + CFG.perTown * v.settlementCount }
 local function chance(v, lord) {
     local n = CFG.chance + (standing(v, lord) * CFG.perStanding).tointeger() + CFG.perYear * (years(heldQ(v, lord)) - CFG.years)
-    try { n += v.religionId == lord.religionId ? CFG.sameFaith : -CFG.otherFaith } catch (e) {}
+    if (::dlvaCompat.hasFaiths()) try { n += ::dlvaCompat.sameFaith(v, lord) ? CFG.sameFaith : -CFG.otherFaith } catch (e) {}
     return n < 5 ? 5 : (n > CFG.most ? CFG.most : n)
 }
 local function waitLeft(v, lord) {
@@ -108,7 +112,7 @@ local function handOver(s, lord) {    // a change of owner sends the garrison aw
     } catch (e) { log("garrison: " + e) }
     try { if (s.changeOwner(lord, true) == false || s.owner.id != lord.id) return false } catch (e) { log("town: " + e); return false }
     try {
-        s.turmoil = s.turmoil + CFG.unrest
+        ::dlvaCompat.addUnrest(s, CFG.unrest)
         local a = s.army
         if (a == null) a = s.createGarrisonArmy()
         if (a != null && a.unitCount == 0) foreach (x in men) a.createUnitOfType(x[0], x[1], x[2], x[3], x[4])
@@ -142,7 +146,7 @@ local function ask(v, lord) {
         else { view.note = "The annexation could not be carried out. Your gold is not spent."; view.good = false }
         return
     }
-    try { local d = ::Campaign.current().diplomacyWith(v.id, lord.id); d.standing = d.standing - CFG.refused } catch (e) { log("standing: " + e) }
+    if (!::dlvaCompat.nudgeRegard(v, lord, -CFG.refused)) log("standing: not written")
     view.note = "The lords of " + I().fname(v) + " refuse to give up their own crown. They think less of you for asking."; view.good = false
     I().chronicle(view.note)
     cache.age = 0

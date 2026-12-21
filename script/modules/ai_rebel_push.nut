@@ -8,6 +8,7 @@
 //   DATA: rebels, skip_resource, ratio, max_tiles, chance. ruler_state names a global function(faction name) returning a table; ruler_field is the key with the ruler type. Without one, chance_default is used.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ai_activity_log.nut (required); ai_personalities.nut (optional)
 //
 // rebel push - an AI realm sends one strong, idle field army at a weak rebel town next door,
@@ -134,7 +135,7 @@ local function usable(a) {
     if (get(a.army, "inSettlement") != null || get(a.army, "inFort") != null) return false   // never a garrison
     local rec = get(a.character, "record")
     if (truthy(get(rec, "isLeader")) || truthy(get(rec, "isHeir"))) return false
-    return !truthy(get(a.character, "isCrusading"))
+    return !::dlvaCompat.isCrusading(a.character)
 }
 local function best_army(list, name) {
     local top = null

@@ -8,6 +8,7 @@
 //   CFG prices and waiting time. The two pages join a panel called "realm": change parent and icon to one of yours, or drop parent.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
 // The Court - choose your heir, call the lords together, and hear of new rulers
@@ -63,7 +64,7 @@ local function spendTurn(f, act) { st().used[f.name + ":" + act] <- I().quarter(
 local function abdicateWhy(f) {
     local r = f.leader, h = heirOf(f)
     if (r == null || h == null) return "There is no heir to take the crown"
-    try { if (h.age < CFG.grown || !h.isAlive || h.isOffMap()) return "The heir is not ready to rule" } catch (e) { return "The heir is not ready to rule" }
+    try { if (h.age < CFG.grown || !h.isAlive || ::dlvaCompat.isOffMap(h)) return "The heir is not ready to rule" } catch (e) { return "The heir is not ready to rule" }
     if (r.age < CFG.stepAge) return "Only a ruler of " + CFG.stepAge + " or more may step down"
     local s = st().used, key = f.name + ":abdicate"
     if (key in s && s[key] + CFG.stepWait > I().quarter()) return "A crown changed hands by abdication lately"
@@ -78,7 +79,7 @@ local function abdicate(f) {
     try { if (old.traitLevel("Not_Retired") > 0) old.removeTrait("Not_Retired") } catch (e) {}
     try { old.addTrait("Retired", 1) } catch (e) { log("retire: " + e) }
     try { local n = h.loyalty + 1; h.loyalty = n > 10 ? 10 : n } catch (e) {}
-    try { local c = f.capital; if (c != null) c.turmoil = c.turmoil > 2 ? c.turmoil - 2 : 0 } catch (e) {}
+    try { local c = f.capital; if (c != null) { local u = ::dlvaCompat.unrestOf(c); ::dlvaCompat.setUnrest(c, u > 2 ? u - 2 : 0) } } catch (e) {}
     st().used[f.name + ":abdicate"] <- I().quarter()
     cache = {}
     view.note = fullName(old) + " has laid down the crown. " + fullName(h) + " now rules " + I().fname(f) + ", and the old ruler retires to his estates."; view.good = true
@@ -93,11 +94,11 @@ local function candidates(f) {
         local r = f.characterRecord(i)
         try {
             if (r == null || !r.isAlive || !r.isMale || r.isChild || !r.isFamilyMember || r.age < CFG.grown) continue
-            if (r.isLeader() || r.isOffMap()) continue
+            if (r.isLeader() || ::dlvaCompat.isOffMap(r)) continue
             out.append(r)
         } catch (e) { tell("record: " + e) }
     }
-    out.sort(function(a, b) { return (b.command + b.authority + b.management) <=> (a.command + a.authority + a.management) })
+    out.sort(function(a, b) { return (b.command + ::dlvaCompat.authority(b) + b.management) <=> (a.command + ::dlvaCompat.authority(a) + a.management) })
     return out
 }
 local function choose(f, r) {
@@ -134,7 +135,7 @@ local function drawHeir(a) {
         local r = list[n], y = top + (n - first) * rowH, chosen = same(now, r)
         k.card(a.x, y, a.w - 36, rowH - 6, chosen)
         k.text(fullName(r) + ", " + r.age, a.x + 14, y + 6, 17, chosen ? k.C.gold : k.C.body)
-        k.text("Command " + r.command + ", authority " + r.authority + ", management " + r.management + ", piety " + r.piety + ", loyalty " + r.loyalty, a.x + 14, y + 29, 14, k.C.muted)
+        k.text("Command " + r.command + (::dlvaCompat.isRex() ? ", influence " : ", authority ") + ::dlvaCompat.authority(r) + ", management " + r.management + (::dlvaCompat.isRex() ? "" : ", piety " + ::dlvaCompat.piety(r)) + ", loyalty " + r.loyalty, a.x + 14, y + 29, 14, k.C.muted)
         if (chosen) k.label("Heir", a.x + a.w - 190, y, 140, rowH - 6, 16, k.C.gold, 0)
         else if (k.button("Name as heir", a.x + a.w - 190, y + 9, 140, 34, left == 0, null, false, "heir" + n)) k.pending.append(function() { choose(f, r) })
     }
@@ -151,7 +152,7 @@ local function lords(f) {
 }
 local function restless(f) {
     local out = []
-    for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s != null && s.turmoil > 0) out.append(s) } catch (e) { tell("town: " + e) } }
+    for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s != null && ::dlvaCompat.unrestOf(s) > 0) out.append(s) } catch (e) { tell("town: " + e) } }
     return out
 }
 local function winOver(f) {
@@ -164,7 +165,7 @@ local function winOver(f) {
 local function calm(f) {
     local n = 0
     foreach (s in restless(f)) {
-        try { s.turmoil = s.turmoil > 3 ? s.turmoil - 3 : 0; n++ } catch (e) { tell("turmoil: " + e) }
+        try { local u = ::dlvaCompat.unrestOf(s); ::dlvaCompat.setUnrest(s, u > 3 ? u - 3 : 0); n++ } catch (e) { tell("turmoil: " + e) }
     }
     return n
 }

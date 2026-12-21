@@ -10,6 +10,7 @@
 //   swap in your own holy-city watcher if you have none.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaFaithsApi (faiths), ::dlvaFavour (court_favour, optional)
 //
 // Holy Cities - what happens when a city some faith holds holy changes hands.
@@ -28,6 +29,9 @@
 //   is unsettled once per turn, not once per faith.
 // Option id: holy_cities (on unless switched off).
 // Console: sq ::dlva_holy_cities_status()   Log: "[HOLYCITY]".
+//
+// ON REX
+//   Medieval II only: built on faiths and piety, which Rome lacks. Leave it out of a REX mod.
 // ============================================================================
 local CFG = { unrest = 4, pietyGain = 1, seasons = 8, recall = 8, oathPiety = 2, oathFavour = 5, failPiety = 1 }
 local function I() { return ::dlvaInc }
@@ -42,7 +46,7 @@ local function townName(r) { local s = town(r); return s == null ? r : I().townN
 local function regionId(r) { try { return I().region(r).id } catch (e) { return -1 } }
 local function faithName(faith) { local a = api(); try { return a == null ? faith : a.nameOf(faith) } catch (e) { return faith } }
 local function piety(f, n) {
-    try { local r = f.leader; if (r != null) { local p = r.piety + n; r.piety = p < 0 ? 0 : (p > 10 ? 10 : p) } } catch (e) { log("piety: " + e) }
+    try { local r = f.leader; if (r != null) { if (::dlvaCompat.isRex()) return; local p = r.piety + n; r.piety = p < 0 ? 0 : (p > 10 ? 10 : p) } } catch (e) { log("piety: " + e) }
 }
 local function ids(list) { local o = []; foreach (f in list) if (f != null) o.append(f.id); return o }
 
@@ -70,7 +74,7 @@ local function changed(r, faith, was, now) {
         s.shaken = {}
         s.shaken[key] <- true
         local t = town(r)
-        try { if (t != null) t.turmoil = t.turmoil + CFG.unrest } catch (e) { log("unrest: " + e) }
+        try { if (t != null) ::dlvaCompat.addUnrest(t, CFG.unrest) } catch (e) { log("unrest: " + e) }
         I().news(name + " Has Fallen", name + ", holy to the " + faithName(faith) + " faith, has passed from " + I().fname(oldF) + " to " + (newF == null ? "no lord" : I().fname(newF)) + ". Its people are restless.", ids([newF, oldF]), rid)
     }
     local p = I().player()

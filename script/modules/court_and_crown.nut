@@ -10,6 +10,7 @@
 //   REGENT_AGE, costs, thresholds, which mechanics run. Needs 01_event_engine.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc
 //
 // Crown, on top of 01_event_engine.
@@ -65,7 +66,7 @@ local function handlers() {
     I().handle("crown_charter", {
         accept = function(d) {
             local f = I().factionById(d.fid)
-            for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s.taxLevel > 1) s.taxLevel = 1; if (s.turmoil > 0) s.turmoil = s.turmoil - 1 } catch (e) {} }
+            for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s.taxLevel > 1) s.taxLevel = 1; if (::dlvaCompat.unrestOf(s) > 0) ::dlvaCompat.addUnrest(s, -1) } catch (e) {} }
             local pid = I().promise("estate_charter", d.fid, d.fid, I().quarter() + 8, I().fname(f) + " grants its estates a charter: no tax above normal for two years.")
             st().estates[d.fid.tostring()] <- { promise = pid, until = I().quarter() + 8, q = I().quarter() }
         },
@@ -73,7 +74,7 @@ local function handlers() {
             local f = I().factionById(d.fid), towns = []
             for (local i = 0; i < f.settlementCount; i++) towns.append(f.settlement(i))
             towns.sort(function(a, b) { local x = 0, y = 0; try { x = a.population; y = b.population } catch (e) {} return y <=> x })
-            for (local i = 0; i < towns.len() && i < 3; i++) try { towns[i].turmoil = towns[i].turmoil + 2 } catch (e) {}
+            for (local i = 0; i < towns.len() && i < 3; i++) try { ::dlvaCompat.addUnrest(towns[i], 2) } catch (e) {}
             st().estates[d.fid.tostring()] <- { promise = "", until = I().quarter() + 8, q = I().quarter() }
             I().chronicle(I().fname(f) + " rejected the estates' demands. Its largest towns are in uproar.")
         },
@@ -83,14 +84,14 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.ownerConversionRate = s.ownerConversionRate * 0.5; if (s.turmoil > 0) s.turmoil = s.turmoil - 1 } catch (e) {}
+            try { local r = ::dlvaCompat.conversionRate(s); if (r != null) ::dlvaCompat.setConversionRate(s, r * 0.5); if (::dlvaCompat.unrestOf(s) > 0) ::dlvaCompat.addUnrest(s, -1) } catch (e) {}
             st().worship[d.region.tostring()] <- { policy = "rights", q = I().quarter(), fid = d.fid }
             I().chronicle("Local worship rights were granted at " + I().townName(s) + ".", d.region)
         },
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.ownerConversionRate = s.ownerConversionRate * 1.5; s.turmoil = s.turmoil + 1 } catch (e) {}
+            try { local r = ::dlvaCompat.conversionRate(s); if (r != null) ::dlvaCompat.setConversionRate(s, r * 1.5); ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             st().worship[d.region.tostring()] <- { policy = "enforced", q = I().quarter(), fid = d.fid }
             I().chronicle("The ruler's faith is enforced at " + I().townName(s) + ".", d.region)
         },
@@ -188,7 +189,7 @@ local function step(q) {
         // 12: worship (one town per faction per year)
         if (I().once("worship:" + fk + ":" + (q / 4))) {
             local rel = -1
-            try { rel = f.religionId } catch (e) {}
+            try { rel = ::dlvaCompat.faithId(f) } catch (e) {}
             if (rel >= 0) {
                 for (local i = 0; i < f.settlementCount; i++) {
                     local s = f.settlement(i), share = 1.0, rk = ""
@@ -217,7 +218,7 @@ local function step(q) {
             foreach (c in I().factions()) {
                 if (!I().alive(c) || c.id == p.id || c.id == e.id) continue
                 local same = false, sd = 0.0, nb = false
-                try { same = c.religionId == p.religionId; sd = c.standingTowards(p); nb = c.isNeighbourFaction(p) } catch (x) {}
+                try { same = ::dlvaCompat.sameFaith(c, p); sd = ::dlvaCompat.regard(c, p); nb = c.isNeighbourFaction(p) } catch (x) {}
                 if (same && nb && sd != null && sd > bestStanding && !atWar(c.id, p.id)) { local m = 0; try { m = c.money } catch (x) {} if (m > PATRON_GIFT * 3) { best = c; bestStanding = sd } }
             }
             if (best != null) {

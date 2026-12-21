@@ -10,6 +10,7 @@
 //   Costs, thresholds, wall chain names (core_building, castle).
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc, ::dlvaSettlementsDamage
 //
 // Settlements, on top of 01_event_engine.
@@ -65,13 +66,13 @@ local function handlers() {
             try { f.money = f.money - REPAIR_COST } catch (e) {}
             local b = walls(s)
             if (b != null) try { b.health = 100 } catch (e) {}
-            try { if (s.turmoil > 0) s.turmoil = s.turmoil - 1 } catch (e) {}
+            try { if (::dlvaCompat.unrestOf(s) > 0) ::dlvaCompat.addUnrest(s, -1) } catch (e) {}
             I().chronicle(I().fname(f) + " paid for urgent repairs at " + I().townName(s) + ".", d.region)
         },
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.turmoil = s.turmoil + 1 } catch (e) {}
+            try { ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             I().chronicle("The garrison of " + I().townName(s) + " was given emergency powers; the townsfolk resent it.", d.region)
         },
         ai = function(d) { local f = I().factionById(d.fid); try { return f.money > REPAIR_COST * 4 } catch (e) { return false } }
@@ -118,7 +119,7 @@ local function handlers() {
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.turmoil = s.turmoil + 1 } catch (e) {}
+            try { ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             local rv = st().revolts, k = d.region.tostring()
             if (k in rv) rv[k].stage = "suppressed"
             I().chronicle("The rising at " + I().townName(s) + " was put down by force.", d.region)
@@ -135,7 +136,7 @@ local function handlers() {
         decline = function(d) {
             foreach (rid in d.regions) {
                 local s = I().settlementOf(I().region(rid))
-                if (s != null && I().ownerId(s) == d.fid) try { s.turmoil = s.turmoil + 1 } catch (e) {}
+                if (s != null && I().ownerId(s) == d.fid) try { ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             }
             I().chronicle("Troops took winter quarters without pay; the towns they lodged in are angry.")
         },
@@ -226,7 +227,7 @@ local function step(q) {
                 try { kept = s.taxLevel <= 1 } catch (e) {}
                 foreach (pid in I().promisesOf("revolt_terms")) { local pr = I().promiseData(pid); if (pr != null && pr.debtor == rv.fid) I().settlePromise(pid, kept) }
                 if (kept) { I().chronicle("The rising at " + I().townName(s) + " has ended on its terms.", rid); S.revolts.$rawdelete(k) }
-                else { rv.stage = "mobilized"; try { s.turmoil = s.turmoil + 2 } catch (e) {} I().news("The rising resumes", "Taxes rose again at " + I().townName(s) + " and the rising has resumed.", [own], rid) }
+                else { rv.stage = "mobilized"; try { ::dlvaCompat.addUnrest(s, 2) } catch (e) {} I().news("The rising resumes", "Taxes rose again at " + I().townName(s) + " and the rising has resumed.", [own], rid) }
             } else if (rv.stage == "suppressed" && order >= LOW_ORDER) S.revolts.$rawdelete(k)
         }
         t.o = own; t.sg = sieged

@@ -9,6 +9,7 @@
 //   CFG only. It has no faction data.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine)
 //
 // Tidings and last stands. Needs the event engine (::dlvaInc).
@@ -28,8 +29,7 @@ local function st() { return I().store("tidings", { mark = {}, peak = {}, seat =
 local function allied(a, b) { try { return ::Campaign.current().checkStance(::Enum.DiplomaticRelation.alliance, a, b) } catch (e) { return false } }
 local function stand(f, seat) {
     local types = [], n = 0
-    for (local i = 0; i < seat.recruitPoolCount; i++) {
-        local p = seat.recruitPool(i), t = p == null ? null : ::units.at(p.unitTypeIndex)
+    foreach (t in ::dlvaCompat.recruitableTypes(seat)) {
         if (t == null || t.category == ::Enum.UnitCategory.ship || t.category == ::Enum.UnitCategory.siege || t.generalUnit || !t.hasOwnership(f.id)) continue
         types.append(t)
     }

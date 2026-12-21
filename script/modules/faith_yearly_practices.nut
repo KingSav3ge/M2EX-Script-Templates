@@ -18,6 +18,9 @@
 // NEEDS
 //   ::dlvaCustoms (03_customs_engine.nut), ::dlvaInc; favour effects write
 //   ::persistent.dlvaFaiths when faith_leaders_and_holy_wars.nut is loaded (and do nothing when it is not)
+//
+// ON REX
+//   Runs, but its texts are about the Pope, pilgrimages and monasteries: rewrite them for a Rome mod.
 // ============================================================================
 
 // ======================================================================== MODDER DATA

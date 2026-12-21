@@ -10,6 +10,7 @@
 //   ::dlvaIsAmericas (technology_spread), never a map coordinate, so a redrawn map cannot break it.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaAdopted, ::dlvaInc, ::persistent.dlvaTech
 //
 // Ventures, on top of 01_event_engine.
@@ -57,7 +58,7 @@ local function knows(f, tid) {
 }
 local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { return "" } }
 local function isRebel(f) { try { return f.name == "slave" } catch (e) { return true } }
-local function nudge(a, b, by) { try { local s = a.standingTowards(b); if (s != null) a.setStandingTowards(b, s + by) } catch (e) {} }
+local function nudge(a, b, by) { try { local s = ::dlvaCompat.regard(a, b); if (s != null) ::dlvaCompat.setRegard(a, b, s + by) } catch (e) {} }
 
 // Read by convoys_mercenaries_border_quarrels: has this region adopted a technique?
 ::dlvaAdopted <- function(regionId, tid) {
@@ -74,7 +75,7 @@ local function applyAdoption(s, r, tid) {
         try { fl = r.farmingLevel; r.farmingLevel = fl + 1 } catch (e) {}
         st().farm[k] <- fl + 1
     } else if (tid == "tech_movable_type_press") {
-        try { s.ownerConversionRate = s.ownerConversionRate * 1.25 } catch (e) {}
+        try { local r = ::dlvaCompat.conversionRate(s); if (r != null) ::dlvaCompat.setConversionRate(s, r * 1.25) } catch (e) {}
     }
 }
 
@@ -102,7 +103,7 @@ local function handlers() {
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (!inAmericas(I().region(d.region))) return
-            if (s != null) try { s.turmoil = s.turmoil + 1 } catch (e) {}
+            if (s != null) try { ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             st().venture[d.fid.tostring()] <- { region = d.region, kind = "crown", until = -1 }
             I().chronicle(I().fname(I().factionById(d.fid)) + " keeps " + I().townName(s) + " under direct crown rule.", d.region)
         },
@@ -122,7 +123,7 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.host)), from = I().factionById(d.from), me = I().factionById(d.fid)
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.population = s.population + s.population * 2 / 100; s.turmoil = s.turmoil + 1 } catch (e) {}
+            try { s.population = s.population + s.population * 2 / 100; ::dlvaCompat.addUnrest(s, 1) } catch (e) {}
             if (from != null && me != null) nudge(from, me, 0.15)
             I().chronicle(I().townName(s) + " takes in refugees from " + d.place + ".", d.host)
         },
@@ -216,7 +217,7 @@ local function step(q) {
     foreach (fk, f in holders) list.append(f)
     for (local i = 0; i < list.len(); i++) for (local j = i + 1; j < list.len(); j++) {
         local a = list[i], b = list[j], same = false
-        try { same = a.religionId == b.religionId } catch (e) {}
+        try { same = ::dlvaCompat.sameFaith(a, b) } catch (e) {}
         local key = a.id < b.id ? "" + a.id + "_" + b.id : "" + b.id + "_" + a.id
         if (!same || key in S.line || atWar(a.id, b.id) || !I().once("line:" + key)) continue
         local asker = I().isPlayer(b) ? b : a, other = asker == a ? b : a
@@ -245,7 +246,7 @@ local function step(q) {
         foreach (f in I().factions()) {
             if (!I().alive(f) || isRebel(f) || f.id == p.id || atWar(f.id, p.id)) continue
             local nb = true, sd = 0.0
-            try { nb = p.isNeighbourFaction(f); sd = f.standingTowards(p) } catch (e) {}
+            try { nb = p.isNeighbourFaction(f); sd = ::dlvaCompat.regard(f, p) } catch (e) {}
             if (!nb && sd != null && sd > 0.2) picks.append(f)
         }
         if (picks.len() > 0) {

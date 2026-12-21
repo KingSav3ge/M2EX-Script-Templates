@@ -16,6 +16,7 @@ an issue and let me know.
 2. Fill in the data table near the top of the file with your own factions, regions and units. The rows already there are
    examples that show the shape.
 3. Copy anything it needs. The top of each file lists it under NEEDS:
+   - `::dlvaCompat` is `00_compat.nut` (most modules need it)
    - `::dlvaInc` is `01_event_engine.nut`
    - `::dlvaOptionOn` is `02_options.nut`
    - `::dlvaCustoms` is `03_customs_engine.nut`
@@ -36,12 +37,31 @@ python tools/freevars.py my_module.nut
 
 Some AI scripts start in dry run: they only write to the log what they would do, until you switch them on.
 
+## Using them on REX (Rome)
+
+The same files run on REX, Rome: Total War's engine. `00_compat.nut` covers what Rome lacks:
+
+- **Unrest** (`Settlement.turmoil`): REX has no turmoil counter, so the turns are kept in script. While a town has turns
+  left, its governor gets `UNREST_POINTS` of unrest. Set `UNREST_MODE = "building"` to keep a hidden building standing
+  instead (give its EDB level a negative `order_bonus_fine`).
+- **Standing** between factions is kept in script, seeded from the diplomatic state. It never changes a stance by itself.
+- **Turns per year** are measured from the campaign year, because REX campaigns have no `timescale`.
+- **King's purse**: the stipend is added to the treasury each turn.
+- **No castles, crusades, papacy, recruitment pools or religions** on Rome: those calls answer false, 0 or nothing.
+  A dead faction can't be brought back, so revivals and pretender risings are refused.
+
+`00_compat.nut` picks the game by itself. If it ever guesses wrong, set `ENGINE` at its top. Each module with a
+difference says so under ON REX in its header. These five are Medieval II only and do nothing useful on REX:
+`faith_leaders_and_holy_wars`, `faith_waves`, `holy_cities`, `military_orders_events` and `unit_upgrades`.
+On REX the folder is `<Rome Total War>\script\modules\`.
+
 ## What's here
 
 ### Core services (load first)
 
 | File | What it does |
 | --- | --- |
+| `00_compat.nut` | One place for the members only Medieval II has, so the same modules run on M2EX and REX. On M2EX it calls the engine members; on REX it uses Rome's closest member, keeps the value in script, or answers neutrally. Most modules need it: install it with them. |
 | `00_panel_kit.nut` | Immediate-mode panel kit (::dlvaUI) rebuilt on the daRg overlay after M2EX dropped ::UI. Launcher strip of medallion buttons, one window at a time, tabs, bars, wrapped text, tooltips, wheel scroll. Screens call kit.register({id,title,tip,icon,order,draw=function(area){...}}). |
 | `01_event_engine.nut` | Shared services for event modules: engine-clock quarters, once-per-save receipts, an accept/decline card queue (one player card at a time, AI answers at once), a chronicle, news routing and promises with due dates. |
 | `03_customs_engine.nut` | Rules engine for customs of a faith or culture: other modules hand it a book of data (when, needs, cost, effects, outcomes) and it runs every faction each turn, raises cards and draws a panel page with the player's buttons. Every key is documented at its top. |

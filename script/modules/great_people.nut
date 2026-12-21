@@ -21,6 +21,7 @@
 //   and the keys dlva_gp_jazari, dlva_gp_jazari_desc and dlva_gp_jazari_effects_desc to export_ancillaries.txt.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine); more than 8 ancillaries need a raised limit (settlement_lordships)
 //
 // Great People - scholars, builders, poets, jurists, physicians, captains
@@ -131,7 +132,7 @@ local function grow(s, pct) { try { s.population = s.population + s.population *
 local LEGACY = {
     scholar = function(p, f) { grow(capitalOf(f), 5); return "Students still come to " + I().townName(capitalOf(f)) + " for the books left there." },
     jurist = function(p, f) {
-        for (local i = 0; i < f.settlementCount; i++) { try { local s = f.settlement(i); if (s.turmoil > 0) s.turmoil = s.turmoil > 2 ? s.turmoil - 2 : 0 } catch (e) {} }
+        for (local i = 0; i < f.settlementCount; i++) { try { local s = f.settlement(i); local u = ::dlvaCompat.unrestOf(s); if (u > 0) ::dlvaCompat.setUnrest(s, u > 2 ? u - 2 : 0) } catch (e) {} }
         return "The judgments are copied in every town, and quarrels end sooner."
     },
     physician = function(p, f) {
@@ -148,8 +149,8 @@ local LEGACY = {
         foreach (o in I().factions()) {
             try {
                 if (o.id == f.id || !I().alive(o) || faith(o) != mine) continue
-                local s = o.standingTowards(f)
-                if (s != null) o.setStandingTowards(f, s + 0.05 > 1.0 ? 1.0 : s + 0.05)
+                local s = ::dlvaCompat.regard(o, f)
+                if (s != null) ::dlvaCompat.setRegard(o, f, s + 0.05 > 1.0 ? 1.0 : s + 0.05)
             } catch (e) {}
         }
         return "The verses are sung at other courts, with your name in them."
@@ -164,7 +165,7 @@ local LEGACY = {
         return "The veterans drill the garrison of the capital as they were drilled."
     },
     mystic = function(p, f) {
-        try { local s = capitalOf(f), r = f.religionId, v = s.religion(r); if (v != null) s.setReligion(r, v + 0.05 > 1.0 ? 1.0 : v + 0.05) } catch (e) { log("faith: " + e) }
+        if (::dlvaCompat.hasFaiths()) try { local s = capitalOf(f), r = f.religionId, v = s.religion(r); if (v != null) s.setReligion(r, v + 0.05 > 1.0 ? 1.0 : v + 0.05) } catch (e) { log("faith: " + e) }
         return "Pilgrims come to the grave, and the faithful of the capital are more numerous."
     }
 }

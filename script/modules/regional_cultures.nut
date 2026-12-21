@@ -11,6 +11,7 @@
 //   per region (rcg_/rcs_ tags) because regional counters do not exist.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaUI
 //
 // Culture depth - the peoples of the realm  M2EX squi
@@ -32,7 +33,7 @@
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 local function dlvaTpy() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local DLVA_TPY = dlvaTpy()
@@ -90,7 +91,7 @@ local function rcOf(st) {
     return (n != null && n in REGION_RC) ? REGION_RC[n] : null
 }
 local function held(st) { try { return st.turnsOwned } catch (e) { return 0 } }
-local function addTurmoil(st, n) { try { st.turmoil = st.turmoil + n } catch (e) {} }
+local function addTurmoil(st, n) { try { ::dlvaCompat.addUnrest(st, n) } catch (e) {} }
 
 // ---------------------------------------------------------------- culture clash
 local function onTurn() {

@@ -26,6 +26,13 @@
 //             Switch: Options page, "Civil wars" (::dlvaOptionOn("civil_wars")).
 // Console: sq ::dlva_pretender_status()   sq ::dlva_pretender_force("byzantine_empire")
 // Log lines start with "[PRETENDER]". State: ::persistent via ::dlvaInc.store("pretenders").
+//
+// NEEDS
+//   ::dlvaCompat (00_compat.nut)
+//
+// ON REX
+//   A rising needs a dormant faction slot woken with Faction.status, which REX cannot write, so risings
+//   are refused ("slot refused") and the rest of the module stays quiet.
 // ============================================================================
 
 local CFG = {
@@ -76,7 +83,7 @@ local function chars(f) {
     try { for (local i = 0; i < f.characterCount; i++) { local c = f.character(i); if (c != null) out.append(c) } } catch (e) {}
     return out
 }
-local function isDormant(f) { try { return f.status != 0 && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { return false } }
+local function isDormant(f) { try { return ::dlvaCompat.statusOf(f) != 0 && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { return false } }
 local function nameOf(rec) {
     local a = "", b = ""
     try { a = rec.shortName } catch (e) {}
@@ -128,7 +135,7 @@ local function isCandidate(c) {
 }
 local function realmOk(f, ignoreCool) {
     try {
-        if (f.name == "slave" || f.status != 0 || (f.name in SLOTSET) || busy(f.name)) return false
+        if (f.name == "slave" || ::dlvaCompat.statusOf(f) != 0 || (f.name in SLOTSET) || busy(f.name)) return false
         if (f.settlementCount < CFG.minTowns || freeSlot(f) == null) return false
         if (!ignoreCool && (f.name in st().cool) && I().quarter() - st().cool[f.name] < CFG.coolQuarters) return false
         return true
@@ -166,10 +173,11 @@ local function rise(parent, c, why) {
             if (!g.isLeader() && !g.isHeir() && g.loyalty <= CFG.maxLoyalty) take.append(s)
         } catch (e) {}
     }
-    local was = 3; try { was = slot.status; slot.status = 0 } catch (e) { log("status: " + e); return "slot refused" }
+    local was = ::dlvaCompat.statusOf(slot)
+    if (!::dlvaCompat.setStatus(slot, 0)) { log("status: this game cannot wake a dead faction"); return "slot refused" }
     local moved = false
     try { moved = c.switchFaction(slot, true, true) != false && c.faction.id == slot.id } catch (e) { log("switchFaction: " + e) }
-    if (!moved) { try { slot.status = was } catch (e) {} return who + " could not change sides, nothing happened" }
+    if (!moved) { ::dlvaCompat.setStatus(slot, was); return who + " could not change sides, nothing happened" }
     local got = 0, govs = []
     foreach (s in take) {
         local g = null; try { g = s.governor } catch (e) {}
@@ -180,7 +188,7 @@ local function rise(parent, c, why) {
     }
     if (got == 0) {                   // undo: no landless ghost
         try { c.switchFaction(parent, true, true) } catch (e) {}
-        try { slot.status = was } catch (e) {}
+        ::dlvaCompat.setStatus(slot, was)
         return "no town changed hands, " + who + " stays loyal"
     }
     foreach (g in govs) { try { if (g.valid && g.faction.id == parent.id) g.switchFaction(slot, true, true) } catch (e) {} }
@@ -230,10 +238,10 @@ local function settle() {
         }
         local heldCap = false
         foreach (s in sTowns) { try { if (s.regionId == a.capRegion) heldCap = true } catch (e) {} }
-        if (parent != null && (heldCap || pTowns.len() < sTowns.len() || parent.status != 0)) {
+        if (parent != null && (heldCap || pTowns.len() < sTowns.len() || ::dlvaCompat.statusOf(parent) != 0)) {
             // the pretender wins: the rising folds back into the old realm under him
             local lord = findGeneral(slot, a.who)
-            if (parent.status != 0) try { parent.status = 0 } catch (e) {}
+            if (::dlvaCompat.statusOf(parent) != 0) ::dlvaCompat.setStatus(parent, 0)
             foreach (s in sTowns) give(s, parent)
             foreach (c in chars(slot)) { try { c.switchFaction(parent, true, true) } catch (e) {} }
             if (lord != null) try { parent.setLeader(lord.record, true) } catch (e) { log("crown: " + e) }
@@ -289,7 +297,7 @@ function dlva_pretender_status() {
     local out = "", n = 0
     foreach (slotName, a in st().active) out += "rising of " + a.who + " vs " + a.parent + " in " + slotName + " since " + I().label(a.q) + "\n"
     foreach (f in I().factions()) {
-        local ok = false; try { ok = f.status == 0 && f.settlementCount >= CFG.minTowns } catch (e) {}
+        local ok = false; try { ok = ::dlvaCompat.isAlive(f) && f.settlementCount >= CFG.minTowns } catch (e) {}
         if (!ok) continue
         foreach (c in chars(f)) if (isCandidate(c)) { n++; if (n <= 20) out += f.name + ": " + nameOf(c.record) + " loyalty " + S(c.record.loyalty) + ", " + S(c.army.unitCount) + " units\n" }
     }

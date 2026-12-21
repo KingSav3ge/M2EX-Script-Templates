@@ -73,6 +73,7 @@
 //     "subjects" (all but the capital), "marked:key", "unmarked:key"
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc, ::dlvaUI (optional), ::persistent.dlvaFaiths (optional, favour);
 //   exposes ::dlvaCustoms; state in ::persistent.dlvaInc.ns.customs_<book id>
 // ============================================================================
@@ -98,7 +99,7 @@ local function fname(f) { try { return f.name } catch (e) { return null } }
 local function shown(f) { try { local d = f.displayName; if (d != null && d != "") return d } catch (e) {} return S(fname(f)) }
 local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 local function faithOf(f) {
-    try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}
+    try { local n = ::dlvaCompat.faithName(f); if (n != "") return n } catch (e) {}
     return null
 }
 local function cultureOf(f) {
@@ -144,8 +145,8 @@ local function atWar(a, b) {
     return false
 }
 local function atWarAny(f) { foreach (o in living()) if (fname(o) != fname(f) && atWar(f, o)) return true; return false }
-local function turmoilOf(s) { try { return s.turmoil } catch (e) { return 0 } }
-local function addTurmoil(s, n) { try { local v = s.turmoil + n; s.turmoil = v < 0 ? 0 : v } catch (e) {} }
+local function turmoilOf(s) { try { return ::dlvaCompat.unrestOf(s) } catch (e) { return 0 } }
+local function addTurmoil(s, n) { try { ::dlvaCompat.addUnrest(s, n) } catch (e) {} }
 local function popOf(s) { try { return s.population } catch (e) { return 0 } }
 local function levelOf(s) { try { return s.level } catch (e) { return 9 } }
 local function hasPort(s) { try { if (s.hasPort) return true } catch (e) {} try { return s.port != null } catch (e) { return false } }
@@ -354,7 +355,7 @@ local function apply(book, c, eff, ctx) {
     } else if (d == "unrest") {
         local list = targets(book, eff, ctx); foreach (t in list) addTurmoil(t, eff.n); ctx.n = list.len()
     } else if (d == "calm") {
-        local list = targets(book, eff, ctx); foreach (t in list) try { t.turmoil = 0 } catch (e) {}; ctx.n = list.len()
+        local list = targets(book, eff, ctx); foreach (t in list) try { ::dlvaCompat.setUnrest(t, 0) } catch (e) {}; ctx.n = list.len()
     } else if (d == "grow") {
         local list = targets(book, eff, ctx); foreach (t in list) grow(t, eff.pct, opt(eff, "maxPop", null)); ctx.n = list.len()
     } else if (d == "trait") {

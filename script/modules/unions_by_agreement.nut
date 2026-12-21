@@ -9,6 +9,7 @@
 //   UNIONS and CFG.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine); ::dlva_form_force (formable_nations) and the faction_revival store are used when present
 //
 // Unions by agreement - close allies can join their crowns without a war.
@@ -51,7 +52,7 @@ local function bound(a, b) {
 }
 local function cost(m) { return CFG.flat + CFG.perTown * m.settlementCount }
 local function fits(a, b) {           // a may lead b
-    try { return a.religionId == b.religionId && a.settlementCount >= b.settlementCount * CFG.lead && bound(a, b) } catch (e) { return false }
+    try { return (!::dlvaCompat.hasFaiths() || ::dlvaCompat.sameFaith(a, b)) && a.settlementCount >= b.settlementCount * CFG.lead && bound(a, b) } catch (e) { return false }
 }
 
 // ---------------------------------------------------------------- the union itself
@@ -77,7 +78,7 @@ local function handOver(s, lead) {    // garrisons are sent away by a change of 
     } catch (e) { log("garrison: " + e) }
     try { if (s.changeOwner(lead, true) == false || s.owner.id != lead.id) return false } catch (e) { log("town: " + e); return false }
     try {
-        s.turmoil = s.turmoil + CFG.unrest
+        ::dlvaCompat.addUnrest(s, CFG.unrest)
         local a = s.army
         if (a == null) a = s.createGarrisonArmy()
         if (a != null && a.unitCount == 0) foreach (x in men) a.createUnitOfType(x[0], x[1], x[2], x[3], x[4])
@@ -119,7 +120,7 @@ I().handle("union", {
         if (row == null || !I().alive(a) || !I().alive(m) || !fits(a, m)) return
         if (a.money < cost(m)) { I().news("The treasury is short", "There is not enough gold to settle a union with " + I().fname(m) + ".", [a.id]); return }
         local yes = CFG.yesPct
-        try { yes += (m.standingTowards(a) * 40).tointeger() } catch (e) {}
+        try { yes += (::dlvaCompat.regard(m, a) * 40).tointeger() } catch (e) {}
         if (I().roll100() < yes) {
             if (!unite(row, a, m, true)) I().news("The union fails", "The treaty with " + I().fname(m) + " could not be carried out. Your gold is not spent.", [a.id])
         } else I().news("The union is refused", "The lords of " + I().fname(m) + " will not give up their own crown. They remain your allies, and you may ask again in a few years.", [a.id])

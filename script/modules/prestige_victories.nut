@@ -10,6 +10,7 @@
 //   HEG/HUBS/CROWNS tables, CFG turns, trait names.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaUI, ::dlvaVictoriesVolatile, ::persistent.dlvaFaiths, ::persistent.dlvaVictories
 //
 // Victories - prestige victories beyond descr_win_conditions.
@@ -38,7 +39,7 @@
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 local function dlvaTpy() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local DLVA_TPY = dlvaTpy()

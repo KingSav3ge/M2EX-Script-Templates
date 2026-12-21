@@ -11,6 +11,7 @@
 //   The your_*.tga names are placeholders: no pictures come with this pack.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaTitlesVolatile, ::persistent.dlvaTitles
 //
 // settlement titles - every settlement has a lordship, dlva_title_<settlement>
@@ -115,7 +116,7 @@ local function cultureOf(f) {
 }
 local function faithOf(f) {
     local id = -1
-    try { id = f.religionId } catch (e) {}
+    id = ::dlvaCompat.faithId(f)
     try { local n = ::game.religionName(id); if (n != null && n != "") return n.tolower() } catch (e) {}
     return (id >= 0 && id < RELIGIONS.len()) ? RELIGIONS[id] : ""
 }
@@ -145,7 +146,7 @@ local function sname(s) { try { local d = s.displayName; if (d != null && d != "
 local function titleWord(f, s) {
     local g = groupOf(f), t = tier(s), w = T[g][0][t]
     local castle = false
-    try { castle = s.isCastle } catch (e) {}
+    castle = ::dlvaCompat.isCastle(s)
     if (castle && g == "latin" && t < 2) w = "Castellan"
     local img = T[g][1][t], d = sname(s)
     if (d in ARMS && ARMS_GROUPS.indexof(g) != null) img = ARMS[d]

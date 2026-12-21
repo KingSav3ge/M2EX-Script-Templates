@@ -9,6 +9,7 @@
 //   STIPEND by settlement count. Rebel faction name (slave).
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc
 //
 // small-realm purse - a royal income floor for realms of one to three
@@ -17,6 +18,10 @@
 // Applied as Faction.kingsPurse = the realm's own purse + the stipend, re-applied
 // every quarter and on load (the realm's own purse is remembered the first time).
 // Rebels are excluded. Console: sq ::dlva_purse_probe()   Log: "[PURSE]".
+//
+// ON REX
+//   There is no king's purse: the stipend is added to the treasury at the faction's turn start, so it is
+//   not shown as income.
 // ============================================================================
 
 local P = "[PURSE] "
@@ -29,14 +34,14 @@ local function apply() {
     local S = st(), n = 0
     foreach (f in I().factions()) {
         local name = "", towns = 0, cur = 0
-        try { name = f.name; towns = f.settlementCount; cur = f.kingsPurse } catch (e) { continue }
+        try { name = f.name; towns = f.settlementCount; cur = ::dlvaCompat.kingsPurse(f) } catch (e) { continue }
         if (name == "slave" || name == "") continue
         local k = "f" + f.id
         local given = k in S.given ? S.given[k] : 0
         if (!(k in S.own)) S.own[k] <- cur - given
         local want = towns >= 1 && towns < STIPEND.len() ? STIPEND[towns] : 0
         if (want == given && cur == S.own[k] + given) continue
-        try { f.kingsPurse = S.own[k] + want; S.given[k] <- want; n++ } catch (e) { log("set failed for " + name + ": " + e) }
+        try { if (!::dlvaCompat.setKingsPurse(f, S.own[k] + want)) throw "refused"; S.given[k] <- want; n++ } catch (e) { log("set failed for " + name + ": " + e) }
     }
     if (n > 0) log("purse set for " + n + " realms")
 }
@@ -55,7 +60,7 @@ boot()
     local S = st()
     foreach (f in I().factions()) {
         local k = "f" + f.id
-        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + f.kingsPurse + " (+" + S.given[k] + ")") } catch (e) {}
+        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + ::dlvaCompat.kingsPurse(f) + " (+" + S.given[k] + ")") } catch (e) {}
     }
 }
 log("loaded")

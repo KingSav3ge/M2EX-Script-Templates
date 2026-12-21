@@ -26,7 +26,11 @@
 //   mod that adds a landless "bulgaria" and a "Tarnovo_Province" region. Base-game unit names are used.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine); ::dlvaOptionOn (02_options) when present
+//
+// ON REX
+//   Risings by a dead faction are refused (REX cannot write Faction.status); the faith change is skipped.
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -105,14 +109,15 @@ local function rise(r) {
     try { guard = ::units.generalUnit(f.id, false).index } catch (e) {}
     if (tile == null || guard < 0) { log(r.id + ": no free tile or bodyguard, waiting"); return false }
     try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
-    try { was = f.status; f.status = 0 } catch (e) { log("status: " + e); return false }
+    was = ::dlvaCompat.statusOf(f)
+    if (!::dlvaCompat.setStatus(f, 0)) { log(r.id + ": this game cannot bring a faction back"); return false }
     local army = spawn(f, r.leader, r.army, tile, guard, ctype)
-    if (army == null) { try { f.status = was } catch (e) {} log(r.id + ": no army, nothing changed"); return false }
+    if (army == null) { ::dlvaCompat.setStatus(f, was); log(r.id + ": no army, nothing changed"); return false }
     local given = false
     try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
     if (!given) {
         try { army.leader.kill() } catch (e) {}
-        try { f.status = was } catch (e) {}
+        ::dlvaCompat.setStatus(f, was)
         log(r.id + ": town not handed over, undone")
         return false
     }
@@ -125,14 +130,14 @@ local function rise(r) {
             if (o != null && o.owner.id == old.id && !o.isCapital && o.siegeCount == 0 && o.changeOwner(f, false) != false) taken.append(I().townName(o))
         } catch (e) { log(rn + ": " + e) }
     }
-    if ("faith" in r) { try { f.religionId = ::game.religionId(r.faith) } catch (e) { log("faith: " + e) } }
+    if ("faith" in r) { if (::dlvaCompat.hasFaiths()) try { f.religionId = ::game.religionId(r.faith) } catch (e) { log("faith: " + e) } }
     if ("purse" in r) { try { f.money = r.purse } catch (e) {} }
     if (("war" in r) && r.war && old.name != "slave") relate(f, old, "war")
     if ("friends" in r) foreach (n in r.friends) {
         local c = byName(n)
         if (c == null || landless(c)) continue
         relate(f, c, "peace")
-        try { f.setStandingTowards(c, 0.6); c.setStandingTowards(f, 0.6) } catch (e) {}
+        try { ::dlvaCompat.setRegard(f, c, 0.6); ::dlvaCompat.setRegard(c, f, 0.6) } catch (e) {}
     }
     st().done[r.id] <- I().quarter()
     local text = fill(r.text, taken[0], old.name == "slave" ? "their masters" : I().fname(old), joinList(taken))

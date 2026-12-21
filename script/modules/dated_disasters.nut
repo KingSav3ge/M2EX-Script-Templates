@@ -9,6 +9,7 @@
 //   SHOCKS rows (date, window, tiers of settlements, damage), MOD gate.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaSettlementsDamage, ::dlvaShocksVolatile, ::persistent.dlvaShocks
 //
 // Dated disasters that strike one place. The example entry: the Levant
@@ -161,7 +162,7 @@ local function strike(sh, q) {
         local hp = tier >= 2 ? 50 : 80
         if (b != null) try { if (b.health > hp) b.health = hp } catch (e) { log("wall damage failed: " + e) }
         try { st.population = st.population - st.population * (tier >= 2 ? 5 : 2) / 100 } catch (e) { log("population failed: " + e) }
-        try { st.turmoil = st.turmoil + (tier >= 2 ? 2 : 1) } catch (e) { log("turmoil failed: " + e) }
+        try { ::dlvaCompat.addUnrest(st, (tier >= 2 ? 2 : 1)) } catch (e) { log("turmoil failed: " + e) }
         try { if ("dlvaSettlementsDamage" in getroottable()) ::dlvaSettlementsDamage(r.id, sh.title) } catch (e) {}
         lines += "\n" + townName(st) + (tier >= 2 ? ": walls broken, many dead" : ": walls cracked, some dead")
         local oid = -1

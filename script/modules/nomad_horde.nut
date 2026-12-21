@@ -41,6 +41,9 @@
 // Console: sq ::dlva_horde_dry(true|false)   sq ::dlva_horde_list()
 // Log: "[HORDE]".
 // Idea credit: nomad hordes as in Rome: Total War - Barbarian Invasion and the REX survey.
+//
+// NEEDS
+//   ::dlvaCompat (00_compat.nut)
 // ============================================================================
 
 local PREFIX = "[HORDE] "
@@ -171,7 +174,7 @@ local function kin(f) {
     for (local i = 0; i < all && i < 400; i++) {
         local r = null
         try { r = f.characterRecord(i) } catch (e) { break }
-        if (r != null && truthy(get(r, "isAlive")) && truthy(get(r, "isFamilyMember")) && (whole(get(r, "status")) & 1) == 0) n++
+        if (r != null && truthy(get(r, "isAlive")) && truthy(get(r, "isFamilyMember")) && !(function() { try { return r.isLeader() } catch (e) { return false } })()) n++
     }
     return n
 }
@@ -181,7 +184,7 @@ local function check_family() {
     foreach (nm, _ in FAC) {
         local f = null
         try { f = c.factionByName(nm) } catch (e) {}
-        if (f == null || whole(get(f, "status")) >= 2) continue
+        if (f == null || ::dlvaCompat.statusOf(f) >= 2) continue
         if (kin(f) == 0) warn_once("kin" + nm, "WARNING " + nm + ": no family member besides the leader; it may die instead of becoming a horde")
     }
 }
@@ -309,7 +312,7 @@ local function on_turn(f) {
     local c = camp(), nm = fname(f)
     if (c == null || nm == null || !(nm in FAC)) return
     local turn = whole(get(c, "turnNumber")), s = state(nm)
-    local horde = truthy(get(f, "isHorde")), towns = whole(get(f, "settlementCount")), status = whole(get(f, "status"))
+    local horde = truthy(get(f, "isHorde")), towns = whole(get(f, "settlementCount")), status = ::dlvaCompat.statusOf(f)
     if (status >= 2) { if (!(nm in p.seen)) { p.seen[nm] <- true; say(nm + ": faction is dead (status " + status + ")") } return }
     if (horde && !s.horde) {
         s.horde = true; s.since = turn; s.rebirths++

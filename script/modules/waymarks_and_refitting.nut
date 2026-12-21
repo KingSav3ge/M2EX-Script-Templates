@@ -9,6 +9,7 @@
 //   names must be on the hidden_resources line of export_descr_buildings.txt.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc (01_event_engine)
 //
 // Waymarks - passes, marches, pilgrim roads and regional refitting.
@@ -106,7 +107,7 @@ local function bordersOtherFaith(r) {
             local q = r.neighbour(i)
             if (q == null || q.isBlocked || q.crossingCount < 1) continue
             local p = ownerOf(q.region)
-            if (p != null && p.name != "slave" && p.id != o.id && p.religionId != o.religionId) return true
+            if (p != null && p.name != "slave" && p.id != o.id && !::dlvaCompat.sameFaith(p, o)) return true
         }
     } catch (e) {}
     return false
@@ -157,9 +158,13 @@ local KEY = { k = null, said = false }
 local function raisable(s) {
     // unit record indexes this town can raise: one entry per active recruit line
     local out = {}
+    if (::dlvaCompat.isRex()) {           // Rome has no recruit lines: take what the town can recruit now
+        foreach (t in ::dlvaCompat.recruitableTypes(s)) try { out[t.index] <- true } catch (e) {}
+        return out
+    }
     try {
-        for (local i = 0; i < s.recruitCapabilityCount; i++) {
-            local t = s.recruitCapability(i)
+        for (local i = 0; i < ::dlvaCompat.capabilityCount(s); i++) {
+            local t = ::dlvaCompat.capability(s, i)
             if (t == null) continue
             if (KEY.k == null) {
                 foreach (k in ["unitTypeIndex", "unitIndex", "unitType", "typeIndex", "unit"]) if (KEY.k == null && (k in t) && typeof t[k] == "integer") KEY.k = k

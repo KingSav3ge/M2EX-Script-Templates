@@ -27,6 +27,9 @@
 // Best = blood of the leader first, then the one nearest 35 years old.
 // Rebels and the Papacy (which elects its popes) are left alone.
 // Console: sq ::dlva_succession_probe()   Log: "[HEIR]".
+//
+// NEEDS
+//   ::dlvaCompat (00_compat.nut)
 // ============================================================================
 
 local P = "[HEIR] "
@@ -181,7 +184,7 @@ local function callKinsman(f, L) {
 local function check(f) {
     local n = fname(f)
     if (n == "" || n == "slave" || n == "papal_states") return
-    try { if (f.status != 0 || f.settlementCount < 1) return } catch (e) { return }
+    try { if (!::dlvaCompat.isAlive(f) || f.settlementCount < 1) return } catch (e) { return }
     local L = null, H = null
     try { L = f.leader } catch (e) {}
     try { H = f.heir } catch (e) {}

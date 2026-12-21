@@ -27,12 +27,16 @@
 //   campaign; set CFG.billScale to 50 on a 4-turn year.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaUI (00_panel_kit, optional), ::dlvaSiegeReservesOwns (siege_reserves.nut, when
 //   present: towns it already reinforces raise no militia), ::persistent.dlvaRealm
 //
 // CREDIT
 //   DLV: Battlefield Balanced by Taiji and the Deus Lo Vult team. The systems and their numbers are
 //   theirs; this file is a new M2EX implementation of them. Keep this credit with any copy.
+//
+// ON REX
+//   Crusades, excommunication and freezing recruitment pools are skipped; the rest works.
 // ============================================================================
 
 // ======================================================================== MODDER DATA
@@ -84,7 +88,7 @@ local PLAGUE = { enabled = true, fromYear = 1346, spread = 4, portChance = 30, s
 // ==================================================================== END MODDER DATA
 
 local function tpyNow() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+    try { return ::dlvaCompat.turnsPerYear() } catch (e) {}
     return 2
 }
 local ORDER_SET = {}
@@ -159,7 +163,7 @@ local function playerFaction() {
     foreach (f in factions()) if (isPlayer(f)) return f
     return null
 }
-local function alive(f) { try { return f.valid && f.status == 0 && f.settlementCount > 0 } catch (e) { return false } }
+local function alive(f) { try { return f.valid && ::dlvaCompat.isAlive(f) && f.settlementCount > 0 } catch (e) { return false } }
 local function money(f) { try { return f.money } catch (e) { return 0 } }
 local function addMoney(f, n) {
     if (n == 0 || f == null) return
@@ -292,7 +296,7 @@ local function scoreTurn(f) {
                 local prev = factionById(st.previousOwnerId)
                 if (prev != null && !alive(prev) && fname(prev) != "slave") { addPoints("mil", 15, "destroyed " + fname(prev)); news("The last stronghold of " + S(prev.displayName) + " has fallen to us.") }
             } catch (e) {}
-            try { if (st.takenByCrusade != null) addPoints("mil", 10, "crusade target") } catch (e) {}
+            try { if (::dlvaCompat.takenByCrusade(st) != null) addPoints("mil", 10, "crusade target") } catch (e) {}
         }
     }
     foreach (rid, v in s.owned) if (!(rid in owned)) addPoints("gov", -5, "lost " + rid)
@@ -425,13 +429,13 @@ local function limitStep(f) {
     local over = s.usage > s.capacity
     if (over != s.frozen) news(over ? "The realm cannot support more troops: recruitment pools stop refilling until the army shrinks or the realm grows." : "The realm can support new troops again.", over, "Unit limit")
     s.frozen = over
-    foreach (st in settlements(f)) try { st.recruitPoolFrozen = over } catch (e) {}
+    foreach (st in settlements(f)) ::dlvaCompat.freezePools(st, over)
 }
 
 // ---------------------------------------------------------------- war
 local function excommunicationStep(f) {
     local ex = false
-    try { ex = f.isExcommunicated } catch (e) {}
+    try { ex = ::dlvaCompat.isExcommunicated(f) } catch (e) {}
     if (!ex || ORDER_FACTIONS.indexof(fname(f)) != null) return
     local gone = 0
     foreach (a in armies(f)) foreach (u in units(a)) {
@@ -442,7 +446,7 @@ local function excommunicationStep(f) {
 }
 local function crusadeStep(f) {
     local s = store(), c = null
-    try { c = ::Campaign.current().crusade } catch (e) {}
+    try { c = ::dlvaCompat.crusade() } catch (e) {}
     if (c == null) return
     local on = false; try { on = c.target != null } catch (e) {}
     local fn = fname(f)
@@ -450,7 +454,7 @@ local function crusadeStep(f) {
         if (!(fn in s.merc)) s.merc[fn] <- []
         foreach (a in armies(f)) foreach (u in units(a)) {
             local m = false, cr = false, id = 0
-            try { m = u.isMercenary; cr = u.isCrusading; id = u.id } catch (e) {}
+            try { m = u.isMercenary; cr = ::dlvaCompat.isCrusading(u); id = u.id } catch (e) {}
             if (m && cr && id != 0 && s.merc[fn].indexof(id) == null) s.merc[fn].append(id)
         }
         return
@@ -468,7 +472,7 @@ local function crusadeStep(f) {
 }
 local function crusadeWatch() {
     local s = store(), c = null
-    try { c = ::Campaign.current().crusade } catch (e) {}
+    try { c = ::dlvaCompat.crusade() } catch (e) {}
     local on = false; try { on = c != null && c.target != null } catch (e) {}
     if (s.crusOn && !on) s.crusEnd = turnNow()
     s.crusOn = on
@@ -559,7 +563,7 @@ local function blackDeath() {
             if (a == b || !alive(b) || fname(b) == "slave") continue
             local nb = false; try { nb = a.isNeighbourFaction(b) } catch (e) {}
             if (!nb) continue
-            try { local d = ::Campaign.current().diplomacyWith(a.id, b.id); if (d != null && d.standing > -PLAGUE.standingDrop) d.standing = d.standing - PLAGUE.standingDrop } catch (e) {}
+            try { local v = ::dlvaCompat.regard(a, b); if (v != null && v > -PLAGUE.standingDrop) ::dlvaCompat.setRegard(a, b, v - PLAGUE.standingDrop) } catch (e) {}
         }
     }
     news(fillN(PLAGUE.text, hit), true, PLAGUE.title)
@@ -588,7 +592,7 @@ local function trustedAllies(me) {
         local allied = false, standing = 0.0
         try { allied = c.checkStance(enumv("DiplomaticRelation", "alliance", 0), f, me) } catch (e) {}
         if (!allied) continue
-        try { standing = c.diplomacyWith(f.id, me.id).standing } catch (e) {}
+        try { standing = ::dlvaCompat.regard(f, me) } catch (e) {}
         if (standing <= 0.4) continue
         foreach (st in settlements(f)) {
             local x = st.tileX, y = st.tileY

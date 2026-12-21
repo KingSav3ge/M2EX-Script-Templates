@@ -9,6 +9,7 @@
 //   Costs, chance. Exposes ::dlvaGrantCharter for other modules. Needs 01_event_engine.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaAdopted, ::dlvaGrantCharter, ::dlvaInc
 //
 // Trade and War, on top of 01_event_engine.
@@ -43,7 +44,7 @@ local function escortCost(regionId) {
 }
 local function nudge(a, b, by) {
     local fa = I().factionById(a), fb = I().factionById(b)
-    try { local s = fa.standingTowards(fb); if (s != null) fa.setStandingTowards(fb, s + by) } catch (e) {}
+    try { local s = ::dlvaCompat.regard(fa, fb); if (s != null) ::dlvaCompat.setRegard(fa, fb, s + by) } catch (e) {}
 }
 
 // 28: other modules call this. holder gets rights at the port in regionId.
@@ -109,7 +110,7 @@ local function handlers() {
             nudge(d.holder, d.fid, -0.2)
             I().chronicle(I().fname(I().factionById(d.fid)) + " lets the charter at " + d.place + " lapse.")
         },
-        ai = function(d) { local h = I().factionById(d.holder), o = I().factionById(d.fid); try { return o.standingTowards(h) > 0 } catch (e) { return false } }
+        ai = function(d) { local h = I().factionById(d.holder), o = I().factionById(d.fid); try { return ::dlvaCompat.regard(o, h) > 0 } catch (e) { return false } }
     })
 }
 

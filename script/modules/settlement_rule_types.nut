@@ -9,6 +9,7 @@
 //   Building chain/level names (dlva_admin, dlva_admin_castle), effects in EDB, the choice rule.
 //
 // NEEDS
+//   ::dlvaCompat (00_compat.nut)
 //   ::dlvaInc
 //
 // Province administration - every settlement is held under one form of
@@ -29,6 +30,9 @@
 //  - A missing building (city/castle conversion) is put back each quarter.
 // Idea from Europa Barbarorum II's government buildings.
 // Console: sq ::dlva_province_probe()   Log: "[PROVINCE]".
+//
+// ON REX
+//   No castle levels (the _c chains) and no faith drift; the forms of rule work.
 // ============================================================================
 
 local P = "[PROVINCE] "
@@ -41,7 +45,7 @@ local CHAINS = ["dlva_admin", "dlva_admin_castle"]
 local DRIFT = 0.02
 
 local function key(s) { try { return "r" + s.regionId } catch (e) { return null } }
-local function levelFor(s, b) { local c = false; try { c = s.isCastle } catch (e) {} return LEVEL[b] + (c ? "_c" : "") }
+local function levelFor(s, b) { local c = ::dlvaCompat.isCastle(s) return LEVEL[b] + (c ? "_c" : "") }
 local function has(s, b) { try { return s.hasBuildingLevel(levelFor(s, b), true) } catch (e) { return false } }
 local function fname(f) { try { return f.name } catch (e) { return "" } }
 
@@ -57,7 +61,7 @@ local function place(s, b) {
 local function aiPick(f, s) {
     if (fname(f) == "slave") return "native"
     local share = 0.0, lvl = 0
-    try { local v = s.religion(f.religionId); if (v != null) share = v } catch (e) {}
+    if (::dlvaCompat.hasFaiths()) try { local v = s.religion(f.religionId); if (v != null) share = v } catch (e) {}
     try { lvl = s.level } catch (e) {}
     if (share < 0.5) return "native"
     return lvl >= 3 ? "governor" : "settlers"
@@ -107,7 +111,7 @@ local function conquered(f, s) {
 }
 
 local function drift(f, s) {
-    local r = -1; try { r = f.religionId } catch (e) {}
+    local r = ::dlvaCompat.faithId(f)
     if (r < 0) return
     try { local v = s.religion(r); if (v != null && v < 0.98) s.setReligion(r, v + DRIFT > 1.0 ? 1.0 : v + DRIFT) } catch (e) {}
 }
