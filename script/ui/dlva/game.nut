@@ -82,6 +82,14 @@ function hovered() {
   let pick = function(k) { try { return cm?[k] } catch (_e) { return null } }
   return { settlement = pick("hoveredSettlement"), fort = pick("hoveredFort"), character = pick("hoveredCharacter"), army = pick("hoveredArmy") }
 }
+// What the player has selected: { settlement, enemySettlement, fort, enemyFort, character, enemyCharacter }.
+function selected() {
+  let cm = ask(nativeUi(), "cardManager", null)
+  let pick = function(k) { try { return cm?[k] } catch (_e) { return null } }
+  return { settlement = pick("selectedSettlement"), enemySettlement = pick("selectedEnemySettlement"),
+    fort = pick("selectedFort"), enemyFort = pick("selectedEnemyFort"),
+    character = pick("selectedCharacter"), enemyCharacter = pick("selectedEnemyCharacter") }
+}
 let cursorOverGameUi = @() ask(squi(), "cursorOverGameUi", false)
 
 // ---------------------------------------------------------------- the game's own panels
@@ -149,7 +157,7 @@ let settlementLabels = @() has("settlementLabels") ? ask(hud, "settlementLabelSn
 return {
   hud, gameUi, ask, root, engine, has,
   screen, campaignMap, context, contextIs, movieMode, letterbox, screenSize, dpiScale, keepScene,
-  tileToScreen, settlementLabelScale, hoverTile, clickTile, hovered, cursorOverGameUi,
+  tileToScreen, settlementLabelScale, hoverTile, clickTile, hovered, selected, cursorOverGameUi,
   dialogRects, panelSide, panelCount, closePanels, restorePanels, element, isOpen, openScroll,
   showSettlement, showCharacter, showFaction, showRecruitment, showConstruction, showFinance, showMissions,
   toggleList, canEndTurn, endTurn, settlementScroll, characterScrollCharacter,

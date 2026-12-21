@@ -21,7 +21,9 @@
 //       A daRg window or overlay of your own; the same as ::uiTools.<key> = { module, ctl }, without a
 //       module file of its own.
 //   ::dlvaUIReg.dev = true turns on the dev overlay (tile inspector, frame rate; prefs.devKey toggles it).
-//   ::dlvaUIReg.prefs: the keys above.
+//   ::dlvaUIReg.openPanel(kind, obj) / closePanel(): the framework's own settlement, army, mercenary and
+//       battle report panels (see script/ui/dlva/scrolls.nut); there once the interface scene is up.
+//   ::dlvaUIReg.prefs: the keys above, plus nativeScrolls ("keep", "follow", "replace") and showBattleReport.
 //
 // Log lines start with "[DLVAUI]".
 // ============================================================================
@@ -30,7 +32,7 @@ if (!("dlvaUIReg" in getroottable())) {
     local R = {
         _mapMenu = [], _tooltips = [], _settings = [], _windows = {},
         dev = false,
-        prefs = { mapMenuKey = "MMB", mapMenuKey2 = null, devKey = "F10" }
+        prefs = { mapMenuKey = "MMB", mapMenuKey2 = null, devKey = "F10", nativeScrolls = "keep", showBattleReport = true }
     }
     local function log(m) { try { println("[DLVAUI] " + m) } catch (e) {} }
     R.mapMenu <- function(fn) { R._mapMenu.append(fn); return R._mapMenu.len() }

@@ -366,6 +366,8 @@ try {
 // lines, settings pages, windows, dev overlay) and the map-layer helpers (::dlvaMap).
 try { require("dlva.ui_registry") } catch (e) { log("ui_registry failed: " + e) }
 try { require("dlva.map_layers") } catch (e) { log("map_layers failed: " + e) }
+try { require("dlva.models") } catch (e) { log("models failed: " + e) }
+try { require("dlva.battle_stats") } catch (e) { log("battle_stats failed: " + e) }
 
 // In the classic UI the engine starts the interface scene only when a script asks for it. script/ui/main.nut
 // asks too, but that file is itself part of the scene: when the game starts in the classic UI it never runs,

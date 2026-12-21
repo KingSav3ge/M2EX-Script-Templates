@@ -18,6 +18,7 @@ let theme = require("ui.dlva.theme")
 let w = require("ui.dlva.widgets")
 let game = require("ui.dlva.game")
 let settings = require("ui.dlva.settings")
+let makePanels = require("ui.dlva.scrolls")
 
 let px = theme.px
 let said = {}
@@ -184,12 +185,16 @@ return function(R) {
     }
   }
 
+  // ---------------------------------------------------------------- settlement, army, mercenary, battle panels
+  let panels = makePanels(R)
+
   // ---------------------------------------------------------------- per frame
   let frame = {
     behavior = Behaviors.RtPropUpdate
     update = function() {
       pollTooltip()
       pollDev()
+      panels.poll()
       local keys = ""
       foreach (k, _ in R._windows)
         keys += k + ","
@@ -210,6 +215,6 @@ return function(R) {
       [prefs?.mapMenuKey2, openMapMenu],
       [prefs?.devKey, function() { R._devForced <- true; devOn.set(!devOn.get()) }]
     ].filter(@(h) h[0] != null && h[0] != "")
-    children = [frame, tipExtra, mapMenu, settingsWindow, devOverlay].extend(windows())
+    children = [frame, tipExtra, mapMenu, panels.component, settingsWindow, devOverlay].extend(windows())
   }
 }

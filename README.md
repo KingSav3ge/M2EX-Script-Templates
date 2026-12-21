@@ -109,6 +109,21 @@ Gameplay modules reach the always-on services through `::dlvaUIReg` (`script/dlv
 Map tints, map text, banners and models go through `::dlvaMap` (`script/dlva/map_layers.nut`): `tint`, `tintTile`,
 `commit`, `text`, `model`, `onTile`, `banner` and their `clear` calls.
 
+The framework also has its own panels, the same on both games (`ui/dlva/scrolls.nut`):
+
+```
+::dlvaUIReg.openPanel("settlement", settlement)   // population, growth, order, income, governor, buildings, garrison, faith or culture
+::dlvaUIReg.openPanel("army", army)               // general and units
+::dlvaUIReg.openPanel("mercenaries", settlement)  // what the region's mercenary pool can hire
+::dlvaUIReg.openPanel("battle")                   // kills, losses, routs and prisoners for both sides of the last battle
+```
+
+They draw plain tables from `::dlvaModel` (`script/dlva/models.nut`), which reads a settlement, army, unit, character,
+faction or mercenary pool once into ordinary data. `script/dlva/battle_stats.nut` takes a report when a battle ends
+(`::dlvaBattle.last`, `.history`, `.onReport(fn)`). The map's context menu offers all four. Set
+`::dlvaUIReg.prefs.nativeScrolls` to `"follow"` to open the settlement panel beside the game's own scroll, or
+`"replace"` to close the game's one; `prefs.showBattleReport = false` stops the report opening after each battle.
+
 None of this has been run in the game yet. All files pass the Quirrel compiler's syntax check and static analyser.
 
 Before you install an edited script, run the checkers on it:
