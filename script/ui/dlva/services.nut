@@ -62,9 +62,9 @@ return function(R) {
   }
 
   let mapMenu = @() {
-    watch = [menuOpen, menuItems]
+    watch = [menuOpen, menuItems, menuAt]
     size = [sw(100), sh(100)]
-    children = w.popup(menuOpen, w.menuItems(menuItems.get(), @() menuOpen.set(false)), { pos = menuAt })
+    children = w.popup(menuOpen, w.menuItems(menuItems.get(), @() menuOpen.set(false)), { pos = menuAt.get() })
   }
 
   // ---------------------------------------------------------------- tooltip extras

@@ -28,9 +28,25 @@ let draw = require("ui.dlva.draw")
 let px = theme.px
 
 // ---------------------------------------------------------------- helpers
-let isWatched = @(v) typeof v == "instance" && ("get" in v) && ("subscribe" in v)
+// A Watched or Computed. instanceof first: on a native frp instance a member test ("get" in v) is not
+// reliable, and a Watched that slips through as a plain value breaks daRg (e.g. "Unexpected 'pos' field type").
+let isWatched = function(v) {
+  if (typeof v != "instance")
+    return false
+  try { if (v instanceof Watched) return true } catch (_) {}
+  try { return ("get" in v) && ("set" in v || "subscribe" in v) } catch (_) {}
+  return false
+}
 let val = @(v) isWatched(v) ? v.get() : v
 let watching = @(...) vargv.filter(isWatched)
+// A pos option ([x, y] or a Watched [x, y]) as the array daRg wants; anything else is [0, 0].
+function posOf(v) {
+  local p = v
+  if (typeof p == "instance") {
+    try { p = p.get() } catch (_) { p = null }
+  }
+  return typeof p == "array" ? p : [0, 0]
+}
 // Call f with the arguments if it is set (an optional handler).
 function call(f, ...) {
   if (f != null)
@@ -610,7 +626,7 @@ function popup(isOpen, content, o = {}) {
       (o?.closeOnClickOutside ?? true) ? { size = [sw(100), sh(100)], pos = [0, 0], behavior = Behaviors.Button, onClick = @(...) close(), zOrder = 90 } : null
       {
         rendObj = ROBJ_BOX
-        pos = val(o?.pos) ?? [0, 0]
+        pos = posOf(o?.pos)
         fillColor = t.colour.popup
         borderColor = t.colour.borderHot
         borderWidth = px(1)
