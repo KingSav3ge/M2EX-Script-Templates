@@ -100,7 +100,7 @@ I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
 local function draw(a) {
     local k = K(), f = I().player()
     if (f == null) return
-    k.label("Fish feeds growth, wine calms unrest, luxuries and cloth pay dues, and a working gold or silver mine strikes coin. Grain has its own stores.", a.x, a.y, a.w, 26, 15, k.C.muted, -1)
+    k.label("Fish feeds growth, wine calms unrest, luxuries and cloth pay dues, and a gold or silver mine strikes coin.", a.x, a.y, a.w, 26, 15, k.C.muted, -1)
     if (!wanted("goods")) { k.label("Goods of the land are switched off in Options.", a.x, a.y + 30, a.w, 24, 15, k.C.warn, -1); return }
     if (last.owner != f.id || last.q < 0) { k.label("Your towns' goods are counted at the end of each turn.", a.x, a.y + 30, a.w, 24, 15, k.C.body, -1); return }
     k.label("Last turn your goods brought " + last.gold + " florins.", a.x, a.y + 30, a.w, 24, 16, k.C.gold, -1)

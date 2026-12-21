@@ -50,7 +50,15 @@ local function kept(key, f, fn) {
 }
 
 local function allied(a, b) { try { return ::Campaign.current().checkStance(::Enum.DiplomaticRelation.alliance, a, b) } catch (e) { return false } }
-local function fullName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+// Internal names: a key that stays the same in saves. fullName() is the name to show.
+local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+local function fullName(r) {
+    try {
+        local a = r.displayFirstName, b = r.displayLastName
+        if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
+    } catch (e) {}
+    return keyName(r).replace("_", " ")
+}
 local function same(a, b) { try { return a != null && b != null && a.index == b.index } catch (e) { return false } }
 local function heirOf(f) { try { return f.heir } catch (e) { return null } }
 local function waitLeft(f, act) {
@@ -215,14 +223,14 @@ local function rulers(q) {
         if (f.name == "slave" || !I().alive(f)) continue
         local r = f.leader           // already the character record, not the map character
         if (r == null) continue
-        local key = fullName(r) + "|" + r.birthYear, was = f.name in S ? S[f.name] : ""
+        local key = keyName(r) + "|" + r.birthYear, was = f.name in S ? S[f.name] : ""
         if (was == key) continue
         S[f.name] <- key
         if (was == "" || f.id == p.id || !wanted("rulers")) continue
         if (told2 < 2 && (allied(p, f) || p.isNeighbourFaction(f))) {
             told2++
             local seat = f.capital
-            I().news("A new ruler", fullName(r) + " now rules " + I().fname(f) + " in place of " + was.slice(0, was.indexof("|")) + ".", [p.id], seat == null ? -1 : seat.regionId)
+            I().news("A new ruler", fullName(r) + " now rules " + I().fname(f) + " in place of " + was.slice(0, was.indexof("|")).replace("_", " ") + ".", [p.id], seat == null ? -1 : seat.regionId)
         }
     }
 }

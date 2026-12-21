@@ -25,7 +25,7 @@
 // ::dlvaUIArt keys (see either 00_panel_kit.nut for a full example):
 //   engine   "m2ex" or "rex"
 //   dir      art folder, e.g. "data/ui_hd/dlva_panels/", or null to draw plain frames and icons without art files
-//   colours  { body, gold, muted, dim, good, bad, warn, ink } as [r, g, b]
+//   colours  { body, gold, muted, dim, good, bad, warn, ink, on } as [r, g, b]; "on" is the text of a selected tab
 //   window   { w, h } in design pixels
 //   back     [r, g, b, a] drawn solid under the window art, so the map never shows through it
 //   scrolls  names of the game's large scrolls; the launcher bar hides while one is open
@@ -116,6 +116,7 @@ if (!("kit" in ::dlvaUI)) {
     local function rgba(c, a = 255) { return [c[0], c[1], c[2], a] }
     local C = { body = [245, 230, 200], gold = [246, 204, 131], muted = [205, 186, 153], dim = [162, 143, 116],
                 good = [185, 221, 141], bad = [245, 153, 127], warn = [249, 195, 115], ink = [32, 23, 15] }
+    C.on <- ART == null ? C.ink : [255, 244, 214]   // text on a selected tab: the plain plaque is bright gold, the painted one dark bronze
     foreach (key, v in opt("colours", {})) C[key] <- v
     local K = {
         C = C, engine = opt("engine", ""), caps = opt("caps", {}),
@@ -174,7 +175,7 @@ if (!("kit" in ::dlvaUI)) {
         local hit = U.hitRect(x, y, w, h, tip, label + "|" + item)
         local hov = enabled && hit.hovered
         K.nine(!enabled ? "plaque9_off" : (active ? "plaque9_on" : (hov ? "plaque9_hot" : "plaque9")), x, y, w, h, 10)
-        local c = !enabled ? K.C.dim : (active ? K.C.ink : (hov ? [250, 236, 200] : K.C.body))
+        local c = !enabled ? K.C.dim : (active ? K.C.on : (hov ? [250, 236, 200] : K.C.body))
         U.label(label, x + 4, y, w - 8, h, "body", h >= 30 ? 16 : 14, rgba(c), 0)
         return enabled && hit.clicked
     }

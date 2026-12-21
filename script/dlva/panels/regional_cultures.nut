@@ -150,9 +150,9 @@ local function drawScreen(a) {
         local home = d.family == c
         k.card(x, cy, cw, rowH - 8, false)
         k.label(d.name, x + 14, cy + 6, 340, 26, 17, k.C.gold, -1, true)
-        k.label(r.towns + (r.towns == 1 ? " town" : " towns"), x + cw - 260, cy + 6, 120, 26, 14, k.C.body, 1)
+        k.label(r.towns + (r.towns == 1 ? " town" : " towns"), x + cw - 330, cy + 6, 120, 26, 14, k.C.body, 1)
         k.label(home ? "at home under you" : (r.unsettled == 0 ? "settled under your rule" : r.unsettled + " restless, " + ((r.longest + 3) / 4) + " years more"),
-            x + cw - 136, cy + 6, 126, 26, 12, home || r.unsettled == 0 ? k.C.good : k.C.warn, 1)
+            x + cw - 206, cy + 6, 196, 26, 12, home || r.unsettled == 0 ? k.C.good : k.C.warn, 1)
         if (("desc" in d) && d.desc != "") k.label(d.desc, x + 14, cy + 32, cw - 28, 22, 13, k.C.muted, -1)
         k.label(d.ethos + (d.traditions != "" ? ".  " + d.traditions : ""), x + 14, cy + 56, cw - 28, 22, 13, k.C.body, -1)
         k.label("Brings " + d.effects + (d.regiment != "" ? ".  Regiment: " + d.regiment : ""), x + 14, cy + 80, cw - 28, 22, 12, k.C.muted, -1)

@@ -147,9 +147,11 @@ local function playerFaction() {
 }
 local function displayName(f) {
     local n = fname(f)
+    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
     try { local t = ::game.stratText(n.toupper()); if (t != null && t != "") return t } catch (e) {}
     return n
 }
+local function shownName(n) { foreach (f in factions()) if (fname(f) == n) return displayName(f); return n }
 local function money(f) { try { return f.money } catch (e) { return 0 } }
 local function console(verb, rest) {
     // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
@@ -435,7 +437,7 @@ local function drawWorld(a) {
         local hit = k.hover(x, ry, rw, rowH - 8, line)
         k.card(x, ry, rw, rowH - 8, hit.hovered)
         k.image("tab_victories", x + 8, ry + 14, 44, 44)
-        k.label(e.fn, x + 62, ry + 4, rw - 230, 26, 17, k.C.gold, -1, true)
+        k.label(shownName(e.fn), x + 62, ry + 4, rw - 230, 26, 17, k.C.gold, -1, true)
         k.label(e.titles.len() + (e.titles.len() == 1 ? " victory" : " victories"), x + rw - 160, ry + 4, 150, 26, 13, k.C.muted, 1)
         k.para(line, x + 62, ry + 31, rw - 74, 39, 14)
     }

@@ -233,10 +233,19 @@ local function regionOwner(name) {
 local function regionLabel(name) {
     local s = regionSettlement(regionByName(name))
     if (s != null) {
+        try { local t = s.displayName; if (t != null && t != "") return t } catch (e) {}
         try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) {}
         try { return s.name } catch (e) {}
     }
     return name
+}
+// The name the player sees, for a faction or its internal name.
+local function shown(x) {
+    if (x == null) return "no one"
+    local f = x
+    if (typeof x == "string") { f = factionByName(x); if (f == null) return x }
+    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
+    return S(fname(f))
 }
 local function regionXY(name) {
     local s = regionSettlement(regionByName(name))
@@ -434,7 +443,7 @@ local function disputeElection(faith, tally, winner) {
     if (run == null || run.votes <= 0 || run.votes * 5 < wv * 4) return
     local a = factionByName(run.name), b = factionByName(winner)
     if (a == null || b == null || !atWar(a, b)) return
-    startSchism(faith, a, "rival", run.name + " refuses the vote of the " + councilName(faith) + " and names its own " + FAITHS[faith].title + ".")
+    startSchism(faith, a, "rival", shown(run.name) + " refuses the vote of the " + councilName(faith) + " and names its own " + FAITHS[faith].title + ".")
 }
 local function holdElection(faith, reason) {
     local s = store(), d = FAITHS[faith], c = councilState(faith), t = dlva_faiths_turn()
@@ -448,7 +457,7 @@ local function holdElection(faith, reason) {
         if (emp != null && faithOf(emp) == faith) {
             local en = fname(emp), top = tally.len() < 3 ? tally.len() : 3, chosen = tally[0].name
             for (local i = 0; i < top; i++) if (tally[i].name == en) chosen = en
-            if (chosen != winner) news("The Emperor at " + regionLabel(d.confirm) + " sets aside the vote and confirms " + chosen + ".")
+            if (chosen != winner) news("The Emperor at " + regionLabel(d.confirm) + " sets aside the vote and confirms " + shown(chosen) + ".")
             winner = chosen
         }
     }
@@ -458,8 +467,8 @@ local function holdElection(faith, reason) {
     local me = playerFaction()
     if (me != null && faithOf(me) == faith && fname(me) != winner && (faith in s.backing) && s.backing[faith] == winner) addFavour(me, 1)
     if (t == 0) log("turn 0: the " + councilName(faith) + " seats " + winner + " as " + d.title + " (" + tally[0].votes + " votes of " + tally.len() + " candidates)")
-    if (t > 0) news("The " + councilName(faith) + " elects the " + d.title + " of the " + FAITH_NAME[faith] + ": " + winner +
-        " (" + tally[0].votes + " votes" + (tally.len() > 1 ? ", next " + tally[1].name + " " + tally[1].votes : "") + ")" + (was == winner ? ", returned to office." : "."))
+    if (t > 0) news("The " + councilName(faith) + " elects the " + d.title + " of the " + FAITH_NAME[faith] + ": " + shown(winner) +
+        " (" + tally[0].votes + " votes" + (tally.len() > 1 ? ", next " + shown(tally[1].name) + " " + tally[1].votes : "") + ")" + (was == winner ? ", returned to office." : "."))
 }
 local function tickProtector(faith) {
     local d = FAITHS[faith], c = councilState(faith), t = dlva_faiths_turn()
@@ -468,7 +477,7 @@ local function tickProtector(faith) {
     local pn = prot == null ? null : fname(prot)
     if (pn != c.protector && t > 0) {
         if (pn == null) news("The " + d.title + " of the " + FAITH_NAME[faith] + " has no protector; the community scatters.")
-        else news("The " + d.title + " of the " + FAITH_NAME[faith] + " lives under the protection of " + pn + " at " + regionLabel(seat) + ".")
+        else news("The " + d.title + " of the " + FAITH_NAME[faith] + " lives under the protection of " + shown(pn) + " at " + regionLabel(seat) + ".")
     }
     if (pn != c.protector && t == 0) log("turn 0: the " + d.title + " of the " + FAITH_NAME[faith] + " is protected by " + S(pn))
     c.protector = pn; c.protectorSeat <- seat
@@ -578,9 +587,9 @@ function dlva_faiths_declare(faith, region, declarer) {
                        participants = { [fname(declarer)] = t }, owner = fname(owner) }
     setCounter(faith, 1)
     if (owner != null && fname(owner) != "slave" && !atWar(declarer, owner)) declareWar(declarer, owner)
-    local what = kind == "flower" ? "a Flower War on " + S(fname(owner)) + " at " + regionLabel(region) + ", for captives, not land" :
-                 (kind == "mandate" ? "the Mandate of Heaven against " + regionLabel(region) + " (" + S(fname(owner)) + ")" :
-                  "a holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(region) + " (" + S(fname(owner)) + ")")
+    local what = kind == "flower" ? "a Flower War on " + shown(owner) + " at " + regionLabel(region) + ", for captives, not land" :
+                 (kind == "mandate" ? "the Mandate of Heaven against " + regionLabel(region) + " (" + shown(owner) + ")" :
+                  "a holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(region) + " (" + shown(owner) + ")")
     news("The " + FAITHS[faith].title + " calls " + what + ". " + len + " turns.")
     return true
 }
@@ -590,7 +599,7 @@ function dlva_faiths_join(faith, f) {
     w.participants[n] <- dlva_faiths_turn(); addFavour(f, 2)
     local owner = regionOwner(w.target)
     if (owner != null && fname(owner) != "slave" && !atWar(f, owner)) declareWar(f, owner)
-    news(n + " joins the holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(w.target) + ".")
+    news(shown(n) + " joins the holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(w.target) + ".")
     return true
 }
 function dlva_faiths_leave(faith, f) {
@@ -615,8 +624,8 @@ local function endWar(faith, won, capturer) {
     if (won && capturer != null) { addFavour(capturer, 3); addMoney(capturer, CFG.victoryMoney) }
     s.wars.rawdelete(faith); s.cooldown[faith] <- dlva_faiths_turn() + CFG.cooldownTurns
     setCounter(faith, 0)
-    if (won && capturer == null) news("The Flower War against " + S(w.owner) + " ends with captives for the altars of the " + FAITH_NAME[faith] + ".")
-    else if (won) news("Victory: " + regionLabel(w.target) + " is taken for the " + FAITH_NAME[faith] + " by " + S(fname(capturer)) + ".")
+    if (won && capturer == null) news("The Flower War against " + shown(w.owner) + " ends with captives for the altars of the " + FAITH_NAME[faith] + ".")
+    else if (won) news("Victory: " + regionLabel(w.target) + " is taken for the " + FAITH_NAME[faith] + " by " + shown(capturer) + ".")
     else news("The holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(w.target) + " has failed.")
 }
 local function tickWar(faith) {
@@ -676,10 +685,10 @@ local function tickSchisms() {
     local sc = schisms(), s = store(), t = dlva_faiths_turn(), y = yearNow()
     foreach (faith, x in clone sc) {
         local b = factionByName(x.backer), l = leaderOf(faith), title = FAITHS[faith].title
-        if (b == null || !alive(b) || faithOf(b) != faith) { endSchism(faith, x.backer + " can no longer keep its claimant."); continue }
-        if (l != null && fname(l) == x.backer) { endSchism(faith, x.backer + " now holds the office of " + title + " itself."); continue }
-        if (l != null && !atWar(b, l)) { addFavour(b, 1); endSchism(faith, x.backer + " makes its peace with the " + title + "."); continue }
-        if (t >= x.end) { endSchism(faith, "the rival " + title + " backed by " + x.backer + " dies, and no successor is named."); continue }
+        if (b == null || !alive(b) || faithOf(b) != faith) { endSchism(faith, shown(x.backer) + " can no longer keep its claimant."); continue }
+        if (l != null && fname(l) == x.backer) { endSchism(faith, shown(x.backer) + " now holds the office of " + title + " itself."); continue }
+        if (l != null && !atWar(b, l)) { addFavour(b, 1); endSchism(faith, shown(x.backer) + " makes its peace with the " + title + "."); continue }
+        if (t >= x.end) { endSchism(faith, "the rival " + title + " backed by " + shown(x.backer) + " dies, and no successor is named."); continue }
         if (y > x.paidYear) { x.paidYear = y; addFavour(b, -1); addMoney(b, SCHISM.income) }
     }
     if (("catholic" in sc) || y < SCHISM.antipopeFrom || t % DLVA_TPY != 0) return
@@ -693,7 +702,7 @@ local function tickSchisms() {
         try { n = f.settlementCount } catch (e) {}
         if (n >= 4 && n > best) { best = n; pick = f }
     }
-    if (pick != null) startSchism("catholic", pick, "antipope", fname(pick) + ", at war with the Pope's protector, raises an antipope. Catholic Christendom is divided.")
+    if (pick != null) startSchism("catholic", pick, "antipope", shown(pick) + ", at war with the Pope's protector, raises an antipope. Catholic Christendom is divided.")
 }
 
 // ---------------------------------------------------------------- shared view for other modules
@@ -770,7 +779,7 @@ local function onTurn() {
     try {
         local a = e.faction, b = e.targetFaction
         local faith = faithOf(a)
-        if (faith != null && (faith in FAITHS)) { local l = leaderOf(faith); if (l != null && fname(l) == fname(b)) { addFavour(a, -3); news(fname(a) + " makes war on the " + FAITHS[faith].title + ": favour falls.") } }
+        if (faith != null && (faith in FAITHS)) { local l = leaderOf(faith); if (l != null && fname(l) == fname(b)) { addFavour(a, -3); news(shown(a) + " makes war on the " + FAITHS[faith].title + ": favour falls.") } }
     } catch (x) {}
 })
 
@@ -913,7 +922,7 @@ local function drawFaithTab(a, me) {
     local amLeader = l != null && fname(l) == fname(me)
     if (myFaith != "catholic") {
         k.label(d.title, x, y + 188, 300, 24, 16, k.C.body, 0)
-        k.label(l == null ? "The seat stands vacant" : (fname(l) + ", at " + regionLabel(seat)), x, y + 210, 300, 22, 14, k.C.muted, 0)
+        k.label(l == null ? "The seat stands vacant" : (shown(l) + ", at " + regionLabel(seat)), x, y + 210, 300, 22, 14, k.C.muted, 0)
         k.rule(x + 30, y + 240, 240)
         local fv = favour(me), lv = favourLevel(fv)
         if (amLeader) {
@@ -928,7 +937,7 @@ local function drawFaithTab(a, me) {
                 local can = money(me) >= CFG.donateCost && fv < 10
                 if (k.button("Send gifts  (" + CFG.donateCost + " florins)", x + 30, y + 350, 240, 34, can,
                         can ? "+1 favour with the " + d.title : (fv >= 10 ? "Your favour is already full." : "Your treasury cannot spare " + CFG.donateCost + " florins.")))
-                    act(function() { addMoney(me, -CFG.donateCost); addFavour(me, 1); news(fname(me) + " sends gifts to the " + d.title + ".") })
+                    act(function() { addMoney(me, -CFG.donateCost); addFavour(me, 1); news(shown(me) + " sends gifts to the " + d.title + ".") })
             }
         }
     }
@@ -940,7 +949,7 @@ local function drawFaithTab(a, me) {
         local o = regionOwner(r), held = o != null && faithOf(o) == myFaith
         k.card(cx, cy, cw, 50)
         k.label(regionLabel(r), cx + 10, cy + 4, cw - 20, 24, 15, held ? k.C.body : k.C.muted, -1)
-        k.label(S(fname(o)), cx + 10, cy + 26, cw - 20, 20, 12, held ? k.C.good : k.C.bad, -1)
+        k.label(shown(o), cx + 10, cy + 26, cw - 20, 20, 12, held ? k.C.good : k.C.bad, -1)
         cx += cw + 10; if (cx + cw > rx + rw) { cx = rx; cy += 58 }
     }
     if (cx != rx) cy += 58
@@ -950,7 +959,7 @@ local function drawFaithTab(a, me) {
         local o = regionOwner(r), held = o != null && faithOf(o) == myFaith
         k.card(cx, cy, cw, 50)
         k.label(regionLabel(r), cx + 10, cy + 4, cw - 20, 24, 15, held ? k.C.body : k.C.muted, -1)
-        local owner = (o == null) ? "Unheld" : fname(o)
+        local owner = (o == null) ? "Unheld" : shown(o)
         local religion = faithOf(o)
         if (!held && religion != null) owner += "  (" + S((religion in FAITH_NAME) ? FAITH_NAME[religion] : religion) + ")"
         k.hover(cx, cy, cw, 50, regionLabel(r) + " - " + owner)
@@ -979,7 +988,7 @@ local function drawFaithTab(a, me) {
         local hit = k.hover(rx, yy, rw - 34, rowH - 6, null)
         k.card(rx, yy, rw - 34, rowH - 6, hit.hovered)
         k.label(regionLabel(r), rx + 12, yy + 1, rw - 178, 20, 15, k.C.body, -1)
-        k.label("Held by " + S(fname(regionOwner(r))), rx + 12, yy + 20, rw - 178, 16, 13, k.C.muted, -1)
+        k.label("Held by " + shown(regionOwner(r)), rx + 12, yy + 20, rw - 178, 16, 13, k.C.muted, -1)
         if (k.button("Declare", rx + rw - 34 - 120, yy + 4, 110, rowH - 14, true, "Call the faithful to take " + regionLabel(r), false, r))
             act(function() { dlva_faiths_declare(myFaith, r, me) })
     }
@@ -1004,11 +1013,11 @@ local function drawCouncilTab(a, me) {
     if (faithFactions(faith).len() == 0) {
         k.label("No state keeps this faith.", x, yy, 320, 24, 15, k.C.body, 0); yy += 30
         k.para(c.protector == null ? "The " + d.title + " has no protector." :
-            "The " + d.title + " lives under the protection of " + c.protector + ", who draws a tribute of " + CFG.tribute + " florins every " + CFG.tributeEvery + " turns.",
+            "The " + d.title + " lives under the protection of " + shown(c.protector) + ", who draws a tribute of " + CFG.tribute + " florins every " + CFG.tributeEvery + " turns.",
             x + 20, yy, 280, 90, 13, k.C.muted)
         return
     }
-    k.label(d.title + ": " + (l == null ? "vacant" : fname(l)), x, yy, 320, 24, 16, k.C.body, 0); yy += 28
+    k.label(d.title + ": " + (l == null ? "vacant" : shown(l)), x, yy, 320, 24, 16, k.C.body, 0); yy += 28
     local left = c.next - t
     k.label(c.last < 0 ? "No election held yet" : "Elected turn " + c.last + " (" + c.reason + ")", x, yy, 320, 22, 12, k.C.muted, 0); yy += 24
     k.label("Next election in " + (left < 0 ? 0 : left) + " turns", x, yy, 320, 22, 14, k.C.body, 0); yy += 32
@@ -1018,7 +1027,7 @@ local function drawCouncilTab(a, me) {
         : "You have no priests to vote. Your holdings and favour count for " + ev.votes + " votes. Train priests to weigh more.", x + 20, yy, 280, 70, 13, k.C.muted)
     yy += 74
     local sch = schisms()
-    if (faith in sch) { k.para("Schism: " + sch[faith].backer + " backs a rival " + d.title + " (since turn " + sch[faith].since + ").", x + 20, yy, 280, 40, 13, k.C.warn); yy += 40 }
+    if (faith in sch) { k.para("Schism: " + shown(sch[faith].backer) + " backs a rival " + d.title + " (since turn " + sch[faith].since + ").", x + 20, yy, 280, 40, 13, k.C.warn); yy += 40 }
     if (d.rawin("confirm")) k.para("The Emperor at " + regionLabel(d.confirm) + " confirms one of the three names that lead the vote.", x + 20, yy, 280, 60, 12, k.C.muted)
     // right: projected vote and backing
     local rx = x + 340, rw = w - 340
@@ -1032,11 +1041,11 @@ local function drawCouncilTab(a, me) {
         local r = ui.proj[i], cy = top + (i - first) * rowH, cw = rw - 34
         local isMe = r.name == fname(me), backed = backing == r.name || (backing == null && isMe)
         k.card(rx, cy, cw, rowH - 8, backed)
-        k.label(r.name + (isMe ? "  (you)" : ""), rx + 12, cy, 260, rowH - 8, 15, isMe ? k.C.gold : k.C.body, -1)
+        k.label(shown(r.name) + (isMe ? "  (you)" : ""), rx + 12, cy, 260, rowH - 8, 15, isMe ? k.C.gold : k.C.body, -1)
         k.bar(rx + 280, cy + 14, cw - 440, 16, total > 0 ? r.votes.tofloat() / total : 0.0, k.C.gold)
         k.label(r.votes + "", rx + cw - 150, cy, 40, rowH - 8, 14, k.C.body, 1)
         if (!backed && k.button(isMe ? "Stand" : "Back", rx + cw - 100, cy + 6, 90, rowH - 20, true,
-                isMe ? "Put yourself forward; your electors vote for you." : "Your electors vote for " + r.name + ". Backing the winner raises your favour.", false, r.name))
+                isMe ? "Put yourself forward; your electors vote for you." : "Your electors vote for " + shown(r.name) + ". Backing the winner raises your favour.", false, r.name))
             act(function() { s.backing[faith] <- r.name; ui.projTurn = -1 })
     }
     if (ui.proj.len() == 0) k.para("No candidate holds a seat or holy city.", rx, top, rw, 40, 14, k.C.muted)
@@ -1072,10 +1081,10 @@ local function drawWarsTab(a, me) {
         local faith = c.faith, wr = c.war
         k.image(k.faithIcon(faith), x + 12, cy + 14, 80, 80)
         local wk = ("kind" in wr) ? wr.kind : "holy"
-        k.label((wk == "flower" ? "Flower War on " + S(wr.owner) : (wk == "mandate" ? "Mandate of Heaven: " + regionLabel(wr.target) : FAITH_NAME[faith] + " for " + regionLabel(wr.target))), x + 108, cy + 8, cw - 226, 30, 19, k.C.gold, -1, true)
+        k.label((wk == "flower" ? "Flower War on " + shown(wr.owner) : (wk == "mandate" ? "Mandate of Heaven: " + regionLabel(wr.target) : FAITH_NAME[faith] + " for " + regionLabel(wr.target))), x + 108, cy + 8, cw - 226, 30, 19, k.C.gold, -1, true)
         local left = wr.end - dlva_faiths_turn()
         k.label(left + " turns left", x + cw - 110, cy + 8, 98, 30, 14, left <= 3 ? k.C.warn : k.C.muted, 1)
-        k.label("Held by " + S(fname(regionOwner(wr.target))) + ".  Called by " + wr.declarer + ".", x + 108, cy + 38, cw - 120, 22, 13, k.C.body, -1)
+        k.label("Held by " + shown(regionOwner(wr.target)) + ".  Called by " + shown(wr.declarer) + ".", x + 108, cy + 38, cw - 120, 22, 13, k.C.body, -1)
         local names = []; foreach (n, _ in wr.participants) names.append(n)
         k.para("Joined: " + (names.len() == 0 ? "none yet" : join(names, ", ")), x + 108, cy + 62, cw - 260, 40, 12, k.C.muted)
         local mine = faithOf(me) == faith, joined = fname(me) in wr.participants
@@ -1102,14 +1111,14 @@ local function drawWorldTab(a, me) {
         if (cy + ch > y + h) break
         local war = warFor(faith)
         local c = d.rawin("native") ? null : councilState(faith)
-        local who = l != null ? fname(l) : ((c != null && c.protector != null) ? "under " + c.protector : "vacant")
+        local who = l != null ? shown(l) : ((c != null && c.protector != null) ? "under " + shown(c.protector) : "vacant")
         local hit = k.hover(cx, cy, cw, ch, d.title + " - " + who + (seat == null ? "." : ", at " + regionLabel(seat) + ".") +
             (war != null ? " Holy war running for " + regionLabel(war.target) + "." : ""))
         k.card(cx, cy, cw, ch, hit.hovered || faith == mine)
-        k.image(k.faithIcon(faith), cx + 10, cy + 10, 64, 64)
-        k.label(FAITH_NAME[faith], cx + 84, cy + 6, cw - (war != null ? 130 : 92), 24, 16, faith == mine ? k.C.gold : k.C.body, -1, true)
-        k.label(d.title + ": " + who, cx + 84, cy + 32, cw - 92, 22, 13, l == null ? k.C.dim : k.C.body, -1)
-        k.label(seat == null ? (councilName(faith) == null ? "no seat held" : councilName(faith)) : "at " + regionLabel(seat), cx + 84, cy + 54, cw - 92, 20, 12, k.C.muted, -1)
+        k.image(k.faithIcon(faith), cx + 8, cy + 16, 48, 48)
+        k.label(FAITH_NAME[faith], cx + 64, cy + 6, cw - (war != null ? 110 : 72), 24, 16, faith == mine ? k.C.gold : k.C.body, -1, true)
+        k.label(d.title + ": " + who, cx + 64, cy + 32, cw - 70, 22, 12, l == null ? k.C.dim : k.C.body, -1)
+        k.label(seat == null ? (councilName(faith) == null ? "no seat held" : councilName(faith)) : "at " + regionLabel(seat), cx + 64, cy + 54, cw - 70, 20, 12, k.C.muted, -1)
         if (war != null) k.image("tab_faiths", cx + cw - 40, cy + 8, 32, 32)
     }
 }

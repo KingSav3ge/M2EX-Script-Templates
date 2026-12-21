@@ -192,7 +192,7 @@ return function(ctl) {
         children = {
           rendObj = ROBJ_TEXTAREA
           behavior = Behaviors.TextArea
-          preformatted = FMT_KEEP_SPACES | FMT_IGNORE_TAGS
+          preformatted = FMT_IGNORE_TAGS   // line breaks stay; FMT_KEEP_SPACES would start wrapped lines with a space
           text = c[8]
           size = [c[3] * k, SIZE_TO_CONTENT]
           font = fontOf(c[5])

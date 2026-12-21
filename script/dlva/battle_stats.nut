@@ -43,8 +43,9 @@ if (!("dlvaBattle" in getroottable())) {
         return null
     }
     local function turnNow() {
-        try { return ::game.campaign().turnNumber } catch (e) {}
-        return -1
+        try { local n = ::Campaign.current().turnNumber; if (n != null) return n } catch (e) {}
+        try { local n = ::game.campaign().turnNumber; if (n != null) return n } catch (e) {}
+        return -1   // not in a campaign
     }
 
     B.snapshot <- function() {
@@ -59,7 +60,7 @@ if (!("dlvaBattle" in getroottable())) {
             local res = g(side, "result", -1)
             local out = { index = i, result = g(RESULTS, res, "undecided"), success = g(SUCCESS, g(side, "success", 0), ""),
                 factions = [], started = g(side, "startingSoldiers", 0), ended = 0,
-                killed = 0, lost = 0, routed = 0, prisoners = 0, armies = [] }
+                fielded = 0, killed = 0, lost = 0, routed = 0, prisoners = 0, armies = [] }
             for (local f = 0; f < g(side, "factionCount", 0); f++) {
                 local fac = callOn(side, "faction", null, f)
                 if (fac != null) out.factions.append(g(fac, "displayName") ?? g(fac, "name", "?"))
@@ -70,7 +71,7 @@ if (!("dlvaBattle" in getroottable())) {
                 if (ba == null) continue
                 local gen = g(ba, "general")
                 local rec = g(gen, "record")
-                local army = { general = g(rec, "fullName") ?? g(rec, "displayName") ?? "", generalKills = g(ba, "generalKills", 0),
+                local army = { general = g(rec, "displayName") ?? g(rec, "fullName") ?? "", generalKills = g(ba, "generalKills", 0),
                     generalsKilled = g(ba, "generalsKilled", 0), units = [] }
                 for (local u = 0; u < g(ba, "unitCount", 0); u++) {
                     local us = callOn(ba, "unitStats", null, u)
@@ -84,10 +85,13 @@ if (!("dlvaBattle" in getroottable())) {
                     out.routed += row.routed
                     out.prisoners += row.prisoners
                     out.ended += row.end
+                    out.fielded += row.start
                     army.units.append(row)
                 }
                 out.armies.append(army)
             }
+            // The engine's own starting count leaves out generals and their officers; the units' figures do not.
+            if (out.fielded > 0) out.started = out.fielded
             rep.sides.append(out)
         }
         return rep

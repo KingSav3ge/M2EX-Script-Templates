@@ -40,7 +40,15 @@ local function st() { return I().store("switch", { based = false, start = {}, se
 local view = { note = "", good = true }
 local cache = { age = 0, owner = -1, list = [] }
 
-local function fullName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+// Internal names: a key that stays the same in saves. fullName() is the name to show.
+local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+local function fullName(r) {
+    try {
+        local a = r.displayFirstName, b = r.displayLastName
+        if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
+    } catch (e) {}
+    return keyName(r).replace("_", " ")
+}
 local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
 local function ruler(f) { try { local r = f.leader; return r != null && r.isAlive ? r : null } catch (e) { return null } }
 local function join(a) { local o = ""; foreach (i, x in a) o += (i > 0 ? ", " : "") + x; return o }

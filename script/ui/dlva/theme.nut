@@ -64,7 +64,7 @@ function defaults() {
       bad = pick("bad", [245, 153, 127])
       warn = pick("warn", [249, 195, 115])
       ink = pick("ink", [32, 23, 15])
-      window = rgba(28, 23, 18, 240)
+      window = rgba(28, 23, 18)
       titleBar = rgba(58, 46, 32)
       panel = rgba(32, 24, 18)
       field = rgba(14, 12, 10)

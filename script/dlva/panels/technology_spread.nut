@@ -178,6 +178,7 @@ local function playerFaction() {
 }
 local function displayName(f) {
     local n = fname(f)
+    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
     try { local t = ::game.stratText(n.toupper()); if (t != null && t != "") return t } catch (e) {}
     return n
 }

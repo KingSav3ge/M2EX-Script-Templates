@@ -163,6 +163,13 @@ local function setTrait(r, t, level) {
 }
 local function leaderRec(f) { try { return f.leader } catch (e) { return null } }
 local function recName(r) { try { return r.fullName } catch (e) {} try { return r.displayName } catch (e) {} return "the ruler" }
+local function shownRec(r) {
+    try {
+        local a = r.displayFirstName, b = r.displayLastName
+        if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
+    } catch (e) {}
+    return recName(r).replace("_", " ")
+}
 local function kin(r) { try { return r.isFamilyMember } catch (e) { return false } }
 local function generals(f) {
     local out = []
@@ -184,7 +191,7 @@ local function shuffleTake(list, count) {
 }
 local function fill(text, ctx) {
     local reps = [["{faction}", shown(ctx.f)], ["{other}", ctx.o == null ? "" : shown(ctx.o)],
-        ["{town}", ctx.town == null ? "" : label(ctx.town)], ["{ruler}", recName(leaderRec(ctx.f))],
+        ["{town}", ctx.town == null ? "" : label(ctx.town)], ["{ruler}", shownRec(leaderRec(ctx.f))],
         ["{gold}", S(ctx.gold)], ["{n}", S(ctx.n)], ["{year}", S(ctx.year)]]
     foreach (rp in reps) {
         local at = text.indexof(rp[0])

@@ -131,7 +131,7 @@ function paragraph(text, o = {}) {
   let build = @() {
     rendObj = ROBJ_TEXTAREA
     behavior = Behaviors.TextArea
-    preformatted = (o?.tags ?? false) ? FMT_KEEP_SPACES : (FMT_KEEP_SPACES | FMT_IGNORE_TAGS)
+    preformatted = (o?.tags ?? false) ? 0 : FMT_IGNORE_TAGS   // no FMT_KEEP_SPACES: it starts wrapped lines with a space
     text = val(text) ?? ""
     size = [o?.width != null ? px(o.width) : flex(), SIZE_TO_CONTENT]
     font = t.font?[o?.font ?? "body"] ?? t.font.body
@@ -608,7 +608,7 @@ function multiline(value, o = {}) {
   let id = {}
   let edit = daRg?.EditableText != null ? daRg.EditableText(value.get()) : null
   let body = (o?.readOnly ?? false) || edit == null
-    ? @() { watch = value, rendObj = ROBJ_TEXTAREA, behavior = Behaviors.TextArea, preformatted = FMT_KEEP_SPACES | FMT_IGNORE_TAGS,
+    ? @() { watch = value, rendObj = ROBJ_TEXTAREA, behavior = Behaviors.TextArea, preformatted = FMT_IGNORE_TAGS,
         text = value.get(), size = [flex(), SIZE_TO_CONTENT], font = t.font.body, fontSize = px(t.fontSize.body), color = t.colour.text }
     : {
         rendObj = ROBJ_TEXTAREA
