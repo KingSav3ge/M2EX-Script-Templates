@@ -330,7 +330,7 @@ try { if (::Enum.UiContext.campaignLive == null) log("campaignLive is null") } c
 
 try {
     if (!("uiTools" in getroottable())) ::uiTools <- {}
-    ::uiTools.dlvaCompat <- { module = "ui.dlva_ui_compat", ctl = ::dlvaUI }
+    ::uiTools.dlvaCompat <- { module = "ui.panel_kit_renderer", ctl = ::dlvaUI }
     log("overlay registered")
 } catch (e) { log("uiTools unavailable: " + e) }
 
