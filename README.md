@@ -28,9 +28,10 @@ loads every module of that game's set. It holds no game logic of its own.
    not your mod folder. You can copy both sets; only the running game's set loads. Keep only `00_compat.nut` in
    `script/modules`.
 2. Fill in the data table near the top of the file with your own factions, regions and units. The rows already there are
-   examples that show the shape.
+   examples that show the shape. Where the set file is a few lines that require `dlva.panels.<name>`, the script is shared by
+   both games: its data table is in `script/dlva/panels/<name>.nut`.
 3. Copy anything it needs into the same set folder. The top of each file lists it under NEEDS:
-   - `::dlvaRex` is `00_core.nut` (REX set only; most REX modules need it)
+   - `::dlvaGame` is `script/dlva/game_core.nut`: the calls that differ between the two games. `::dlvaRex` is its Rome name (`rex/00_core.nut` loads it)
    - `::dlvaInc` is `01_event_engine.nut`
    - `::dlvaOptionOn` is `02_options.nut`
    - `::dlvaCustoms` is `03_customs_engine.nut`
@@ -51,7 +52,8 @@ uses `::UI` any more, so the kit draws only through daRg, on the overlay layer t
 tools. That makes it one framework for both games:
 
 - `script/dlva/panel_kit.nut` is the kit's code. It is the same for M2EX and REX; change how the kit works here.
-- `script/m2ex/00_panel_kit.nut` and `script/rex/00_panel_kit.nut` each fill `::dlvaUIArt` with that game's art folder,
+- `script/dlva/panels/art.nut` holds each game's defaults, and `script/m2ex/00_panel_kit.nut` and `script/rex/00_panel_kit.nut`
+  fill `::dlvaUIArt` from it, with that game's art folder,
   colours, window size, the scrolls that hide the launcher bar, the icons for `kit.iconFor()` (faiths on M2EX, cultures on
   REX), the bar's shelf and `caps`, then require the kit. Change one game's look here.
 - `script/ui/panel_kit_renderer.nut` turns what the screens draw into daRg elements every frame.
@@ -68,6 +70,29 @@ A screen registers once, from either set:
 renderer builds once per scene and puts in the window body (`ctx = { w, h, px }`). `require("daRg")` inside `view`, not at
 the top of the module. Ask `kit.has("finance")` (or `missions`, `faiths`, `cultures`, `settlementLabels`,
 `nativeRadarToggle`) where the two games' UIs differ.
+
+## The panel bundle: one switch for the whole set
+
+`script/dlva/panels/` holds the panel scripts once for both games. The set folders load the same files, so picking single
+scripts works as before. `script/dlva/panels.nut` loads them together, behind one switch that is off by default:
+
+- **On an engine that has the setting:** `ui_panels on` in your mod's `data/descr_caps_ex.txt`. The bundle is in the engine's
+  base scripts, so there is nothing to copy. Off, or with the line missing, nothing loads.
+- **On an engine without it:** copy `script/dlva/` and `script/ui/`, set `enabled = true` in `script/dlva/panels_config.nut` and
+  put `require("dlva.panels")` in a module of your own.
+
+On loads the panel kit and its launcher bar, the event engine, options, customs engine, ledger, realm systems, heir and
+council, court favour, ambitions, vassals, goods and changing crowns. They add game rules as well as screens (upkeep, favour, income
+from goods). `skip` in `panels_config.nut` leaves single panels out. `extra` adds the ones that need your own tables first:
+culture mechanics, regional cultures, prestige victories, technology spread, the opening book, ruler campaigns and, on Medieval
+II, unit upgrades and the two faith scripts.
+
+No art is needed: with `dir = null` the kit draws plain frames and lettered icons. For your own art, ship your copy of
+`script/dlva/panels/art.nut` with `dir` set. `sq ::dlva_panels_status()` lists what loaded. Do not turn the bundle on in a mod
+that already ships its own versions of these panels.
+
+Where the games differ, a script asks `::dlvaGame` (`port`, `regard`, `unrestOf`, `creedOf`, `weightOf`...). Medieval II shows choices
+as its accept / decline cards; Rome has none, so they wait on a Decisions page.
 
 ## The DLVA UI framework
 

@@ -24,7 +24,7 @@
 //
 // ::dlvaUIArt keys (see either 00_panel_kit.nut for a full example):
 //   engine   "m2ex" or "rex"
-//   dir      art folder, e.g. "data/ui_hd/dlva_panels/"
+//   dir      art folder, e.g. "data/ui_hd/dlva_panels/", or null to draw plain frames and icons without art files
 //   colours  { body, gold, muted, dim, good, bad, warn, ink } as [r, g, b]
 //   window   { w, h } in design pixels
 //   back     [r, g, b, a] drawn solid under the window art, so the map never shows through it
@@ -109,6 +109,10 @@ if (!("kit" in ::dlvaUI)) {
     local A = ("dlvaUIArt" in getroottable()) ? ::dlvaUIArt : {}
     local function opt(key, fallback) { return (key in A) ? A[key] : fallback }
     local ART = opt("dir", "data/ui_hd/dlva_panels/")
+    // dir = null: no art files. Frames, buttons and icons are drawn as flat shapes in these colours.
+    local PLAIN = { panel9 = [[28, 23, 18, 255], [184, 154, 90, 255], 4], bar9 = [[14, 12, 10, 255], [103, 78, 47, 255], 3],
+        plaque9 = [[74, 60, 42, 255], [140, 112, 70, 255], 4], plaque9_hot = [[106, 86, 64, 255], [255, 224, 160, 255], 4],
+        plaque9_on = [[246, 204, 131, 255], [255, 224, 160, 255], 4], plaque9_off = [[48, 42, 36, 255], [80, 66, 48, 255], 4] }
     local function rgba(c, a = 255) { return [c[0], c[1], c[2], a] }
     local C = { body = [245, 230, 200], gold = [246, 204, 131], muted = [205, 186, 153], dim = [162, 143, 116],
                 good = [185, 221, 141], bad = [245, 153, 127], warn = [249, 195, 115], ink = [32, 23, 15] }
@@ -124,14 +128,21 @@ if (!("kit" in ::dlvaUI)) {
     // Solid colour under the window art, so slightly see-through art does not let the map show.
     local BACK = opt("back", [25, 20, 15, 255])
 
-    K.art <- function(name) { return ART + name + ".png" }
-    K.image <- function(name, x, y, w, h, tint = 0xFFFFFFFF) { U.image(K.art(name), x, y, w, h, tint) }
+    K.art <- function(name) { return (ART == null ? "" : ART) + name + ".png" }
+    K.image <- function(name, x, y, w, h, tint = 0xFFFFFFFF) {
+        if (ART != null) { U.image(K.art(name), x, y, w, h, tint); return }
+        // a plain medallion with the icon's initial: "tab_ledger" shows L
+        local cut = name.indexof("_"), letter = (cut == null ? name : name.slice(cut + 1)).slice(0, 1).toupper()
+        U.box(x, y, w, h, [58, 46, 32, 255], tint == 0xFFFFFFFF ? [246, 204, 131, 255] : [140, 112, 70, 255], 2, (w < h ? w : h) / 2)
+        U.label(letter, x, y, w, h, "title", (h * 0.55).tointeger(), rgba(C.gold), 0)
+    }
     // The icon for a key of this game's icons table (a faith on M2EX, a culture on REX), or the fallback.
     K.iconFor <- function(key) { return (key != null && (key in ICONS)) ? ICONS[key] : FALLBACK_ICON }
     K.faithIcon <- K.iconFor   // the old name, kept for screens written before the kit was shared
     // Does this game's UI have it? Keys are in caps of ::dlvaUIArt; unknown keys answer false.
     K.has <- function(cap) { return (cap in K.caps) && K.caps[cap] == true }
     K.nine <- function(nm, x, y, w, h, b, tint = 0xFFFFFFFF) {
+        if (ART == null) { local p = (nm in PLAIN) ? PLAIN[nm] : PLAIN.panel9; U.box(x, y, w, h, p[0], p[1], 1, p[2]); return }
         local xs = [x, x + b, x + w - b], ws = [b, w - 2 * b, b]
         local ys = [y, y + b, y + h - b], hs = [b, h - 2 * b, b]
         local rn = ["t", "m", "b"], cn = ["l", "c", "r"]
@@ -151,7 +162,7 @@ if (!("kit" in ::dlvaUI)) {
     K.card <- function(x, y, w, h, hot = false) {
         U.box(x, y, w, h, hot ? [65, 46, 29, 255] : [32, 24, 18, 255], hot ? [204, 158, 96, 255] : [101, 77, 49, 255], 1, 4)
     }
-    K.rule <- function(x, y, w) { U.image(ART + "rule.png", x, y, w, 14) }
+    K.rule <- function(x, y, w) { if (ART == null) U.box(x, y + 6, w, 2, [140, 112, 70, 255], [140, 112, 70, 255], 0, 0); else U.image(ART + "rule.png", x, y, w, 14) }
     K.bar <- function(x, y, w, h, frac, col = null) {
         if (frac < 0) frac = 0.0; if (frac > 1) frac = 1.0
         K.nine("bar9", x, y, w, h, h / 2 < 6 ? h / 2 : 6)
