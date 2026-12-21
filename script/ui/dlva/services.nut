@@ -211,13 +211,17 @@ return function(R) {
   }
 
   let prefs = R?.prefs ?? {}
+  // daRg names mouse buttons "M:0" (left), "M:1" (right) and "M:2" (middle); the prefs may use the
+  // friendlier LMB / RMB / MMB, which daRg itself does not know.
+  let MOUSE = { LMB = "M:0", RMB = "M:1", MMB = "M:2" }
+  let key = @(k) type(k) == "string" ? (MOUSE?[k.toupper()] ?? k) : k
   return @() {
     watch = windowKeys
     size = [sw(100), sh(100)]
     hotkeys = [
-      [prefs?.mapMenuKey, openMapMenu],
-      [prefs?.mapMenuKey2, openMapMenu],
-      [prefs?.devKey, function() { R._devForced <- true; devOn.set(!devOn.get()) }]
+      [key(prefs?.mapMenuKey), openMapMenu],
+      [key(prefs?.mapMenuKey2), openMapMenu],
+      [key(prefs?.devKey), function() { R._devForced <- true; devOn.set(!devOn.get()) }]
     ].filter(@(h) h[0] != null && h[0] != "")
     children = [frame, tipExtra, mapMenu, panels.component, settingsWindow, devOverlay].extend(windows())
   }

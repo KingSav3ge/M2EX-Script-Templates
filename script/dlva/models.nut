@@ -102,7 +102,7 @@ if (!("dlvaModel" in getroottable())) {
             buildings.append({ chain = g(b, "chainName", ""), level = g(b, "level", 0), levelName = g(b, "levelName", ""), health = g(b, "health", 100) })
         }
         local region = null
-        try { region = ::game.region(g(s, "regionId", -1)) } catch (e) {}
+        try { region = ::stratMap.region(g(s, "regionId", -1)) } catch (e) {}
         local owner = M.faction(g(s, "owner"))
         return {
             name = g(s, "displayName") ?? g(s, "name", ""), id = g(s, "name", ""), region = g(region, "displayName") ?? g(region, "name", ""),
@@ -122,8 +122,8 @@ if (!("dlvaModel" in getroottable())) {
     // A region, a settlement, or a region id.
     M.mercenaries <- function(x) {
         local region = x
-        if (typeof x == "integer") { try { region = ::game.region(x) } catch (e) { region = null } }
-        else if (g(x, "mercenaryPool") == null && g(x, "regionId") != null) { try { region = ::game.region(x.regionId) } catch (e) { region = null } }
+        if (typeof x == "integer") { try { region = ::stratMap.region(x) } catch (e) { region = null } }
+        else if (g(x, "mercenaryPool") == null && g(x, "regionId") != null) { try { region = ::stratMap.region(x.regionId) } catch (e) { region = null } }
         local pool = g(region, "mercenaryPool")
         local out = { pool = g(pool, "name", ""), region = g(region, "displayName") ?? g(region, "name", ""), units = [] }
         local n = g(pool, "unitCount", 0)
