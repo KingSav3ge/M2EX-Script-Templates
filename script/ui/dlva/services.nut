@@ -165,7 +165,11 @@ return function(R) {
     let h = game.hovered()
     let name = function(o) { try { return o?.name ?? o?.shortName ?? (o == null ? "-" : "?") } catch (_e) { return "?" } }
     let ctxBits = game.context()
-    let text = $"engine {game.engine()}  screen {game.screen()}  context {ctxBits}\nsettlement {name(h.settlement)}  fort {name(h.fort)}\ncharacter {name(h.character)}\nmap mode {game.mapMode()}  {game.mapModeHover()}"
+    let rate = game.fps()
+    let tile = game.hoveredTile()
+    let where = tile == null ? "" : $"  tile {tile[0]},{tile[1]}"
+    let fpsText = rate == null ? "" : $"  {rate.tointeger()} fps"
+    let text = $"engine {game.engine()}  screen {game.screen()}  context {ctxBits}{fpsText}{where}\nsettlement {name(h.settlement)}  fort {name(h.fort)}\ncharacter {name(h.character)}\nmap mode {game.mapMode()}  {game.mapModeHover()}"
     if (text != devInfo.get())
       devInfo.set(text)
   }

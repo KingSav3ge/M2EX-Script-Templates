@@ -29,6 +29,7 @@ if (!("dlvaModel" in getroottable())) {
     }
     local function engineName() {
         try { return ::dlvaUIArt.engine } catch (e) {}
+        try { return ::scripting.port() == "romans" ? "rex" : "m2ex" } catch (e) {}
         return ""
     }
 

@@ -170,7 +170,8 @@ function robj(name) {
 let ROBJ_SHADER_ = robj("ROBJ_SHADER")
 let ROBJ_TARGET_ = robj("ROBJ_RENDER_TARGET")
 function artCap(name) {
-  try { return ::dlvaUIArt?.caps?[name] } catch (_e) { return null }
+  try { return ::dlvaUIArt?.caps?[name] } catch (_e) {}
+  try { return require("ui.art")?.kit?.caps?[name] } catch (_e) { return null }
 }
 let hasShaders = ROBJ_SHADER_ != null && ROBJ_TARGET_ != null && artCap("shaders") != false
 
