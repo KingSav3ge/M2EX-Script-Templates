@@ -91,6 +91,11 @@ let { theme, draw, widgets, game, settings } = require("ui.dlva")
   context, native panels and scrolls, end turn, the native tooltip, sprites, sounds, map modes, settlement labels,
   tile and screen positions, what is under the cursor. `game.has("finance")` says what this engine has.
 - `ui/dlva/settings.nut`: a settings page built from a table of items (bool, int, float, choice, text).
+- `ui/dlva/input.nut`: which keys and mouse buttons are held or were just pressed, key names, the clipboard, the frame
+  time and a per-frame hook. Key checks answer false while the player types in a text box.
+
+Two things the old `::UI` toolkit does have no counterpart here yet, because daRg cannot draw them without an engine
+change: playing a video inside a window (`UI.movie`), and drawing with a font file loaded at run time (`UI.loadFont`).
 
 Gameplay modules reach the always-on services through `::dlvaUIReg` (`script/dlva/ui_registry.nut`, loaded by the kit):
 

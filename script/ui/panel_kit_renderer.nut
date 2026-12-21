@@ -15,7 +15,7 @@
 
 let { sw, sh, Picture } = require("daRg")
 let { Fonts, Behaviors, Watched, hud } = require("ui.lib")
-let { min } = require("math")
+let { min, floor } = require("math")
 
 function premul(r, g, b, a) {
   a = a < 0 ? 0 : a > 255 ? 255 : a
@@ -118,13 +118,18 @@ return function(ctl) {
     }
   }
 
+  // Whole-pixel edges, so pieces that share an edge meet without a seam line.
+  let px = @(v) floor(v * k + 0.5)
+  let posOf = @(c) [px(c[1]), px(c[2])]
+  let sizeOf = @(c) [px(c[1] + c[3]) - px(c[1]), px(c[2] + c[4]) - px(c[2])]
+
   function element(c) {
     let t = c[0]
     if (t == "r") {
       return {
         rendObj = ROBJ_SOLID
-        pos = [c[1] * k, c[2] * k]
-        size = [c[3] * k, c[4] * k]
+        pos = posOf(c)
+        size = sizeOf(c)
         color = premul(c[5], c[6], c[7], c[8])
         stopMouse = false // Drawing only; the explicit hot-spot owns input.
       }
@@ -132,8 +137,8 @@ return function(ctl) {
     if (t == "i") {
       return {
         rendObj = ROBJ_IMAGE
-        pos = [c[1] * k, c[2] * k]
-        size = [c[3] * k, c[4] * k]
+        pos = posOf(c)
+        size = sizeOf(c)
         image = pic(c[5])
         color = c[6]
         stopMouse = false // Drawing only; the explicit hot-spot owns input.
@@ -142,8 +147,8 @@ return function(ctl) {
     if (t == "b") {
       return {
         rendObj = ROBJ_BOX
-        pos = [c[1] * k, c[2] * k]
-        size = [c[3] * k, c[4] * k]
+        pos = posOf(c)
+        size = sizeOf(c)
         fillColor = col(c[5])
         borderColor = col(c[6])
         borderWidth = c[7] * k

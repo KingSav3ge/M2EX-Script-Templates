@@ -12,7 +12,7 @@
 // table merged over the result, so any daRg property can be added.
 // ############################################################################
 
-let { Picture } = require("daRg")
+let { Picture, calc_str_box } = require("daRg")
 let { Behaviors } = require("ui.lib")
 let theme = require("ui.dlva.theme")
 
@@ -106,6 +106,23 @@ function nine(path, x, y, w, h, slice, o = {}) {
 }
 
 // Text in a box: align -1 left, 0 centre, 1 right. o: font, fontSize, color, shadow (bool), valign
+// How large a line of text will be drawn, as [w, h] in screen px (SqUI textSize). o: font, fontSize.
+function textSize(str, o = {}) {
+  let t = theme.of(o)
+  return calc_str_box(str, { font = o?.font ?? t.font.body, fontSize = o?.fontSize ?? theme.px(t.fontSize.body) })
+}
+
+// A picture's own size as [w, h] (SqUI imageSize), or null until it has loaded.
+function pictureSize(path) {
+  try {
+    let s = pic(path)?.getLoadedPicSize()
+    return s == null || s.x <= 0 ? null : [s.x, s.y]
+  }
+  catch (_e) {
+    return null
+  }
+}
+
 function text(str, x, y, w, h, o = {}) {
   let t = theme.of(o)
   let txt = {
@@ -285,6 +302,6 @@ function contrast(c) {
 
 return {
   hasShaders, pic, at, rect, box, frame, cmd, canvas, line, circle, roundedRect, image, nine, text, paragraph,
-  progressBar, progressRing, shader, target, straight, showTarget, blurPasses, frosted, radial, vignette, glow, roundedGradient, roundedClip,
+  progressBar, progressRing, shader, target, straight, showTarget, textSize, pictureSize, blurPasses, frosted, radial, vignette, glow, roundedGradient, roundedClip,
   clip, mask, transformed, rotate, scaled, faded, alpha, contrast
 }

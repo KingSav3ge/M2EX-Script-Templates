@@ -27,6 +27,7 @@
 //   dir      art folder, e.g. "data/ui_hd/dlva_panels/"
 //   colours  { body, gold, muted, dim, good, bad, warn, ink } as [r, g, b]
 //   window   { w, h } in design pixels
+//   back     [r, g, b, a] drawn solid under the window art, so the map never shows through it
 //   scrolls  names of the game's large scrolls; the launcher bar hides while one is open
 //   icons    { key = icon } for kit.iconFor(key); fallbackIcon when a key is missing
 //   shelf    { screenId = { name, page, parent } } to place screens on the bar
@@ -120,6 +121,8 @@ if (!("kit" in ::dlvaUI)) {
     if (!("dlvaUIArt" in getroottable())) log("no ::dlvaUIArt: using the default art folder, colours and no scroll list")
     local ICONS = opt("icons", {})
     local FALLBACK_ICON = opt("fallbackIcon", "tab_realm")
+    // Solid colour under the window art, so slightly see-through art does not let the map show.
+    local BACK = opt("back", [25, 20, 15, 255])
 
     K.art <- function(name) { return ART + name + ".png" }
     K.image <- function(name, x, y, w, h, tint = 0xFFFFFFFF) { U.image(K.art(name), x, y, w, h, tint) }
@@ -288,7 +291,7 @@ if (!("kit" in ::dlvaUI)) {
         local cw = 88, bh = 62, shown = K.tabs.filter(@(t) K.rootOf(t.id) == t.id), n = shown.len()
         local bw = cw * n + 16, bx = sz[0] - bw - 12, by = 8
         local barOn = !K.scrollUp() || K.open != null
-        if (barOn) U.box(bx, by, bw, bh, [20, 15, 11, 150], [120, 92, 58, 200], 1, 6)
+        if (barOn) U.box(bx, by, bw, bh, [20, 15, 11, 255], [120, 92, 58, 200], 1, 6)
         local cx = bx + 8
         // The game's own scrolls open under this corner: give way while one is up, unless one of your screens is open.
         if (barOn) foreach (t in shown) {
@@ -305,6 +308,7 @@ if (!("kit" in ::dlvaUI)) {
         if (K.toastFrames > 0 && K.toastText != null) {
             K.toastFrames--
             local tw = 760, tx = (sz[0] - tw) / 2
+            U.box(tx, by + bh + 12, tw, 64, BACK, BACK, 0, 0)
             K.nine("panel9", tx, by + bh + 12, tw, 64, 22)
             K.label(K.toastText, tx + 24, by + bh + 12, tw - 48, 64, 15, K.C.body, 0)
         }
@@ -317,6 +321,7 @@ if (!("kit" in ::dlvaUI)) {
         U._scope = tab.id
         U.hitRect(x, y, w, h, null, "window")
         U.box(x + 5, y + 9, w, h, [0, 0, 0, 148], [0, 0, 0, 0], 0, 8)
+        U.box(x, y, w, h, BACK, BACK, 0, 0)
         K.nine("panel9", x, y, w, h, 48)
         K.image(tab.icon, x + 37, y + 28, 64, 64)
         K.label(tab.title, x + 116, y + 27, w - 286, 44, 34, K.C.gold, -1, true)
@@ -331,7 +336,7 @@ if (!("kit" in ::dlvaUI)) {
         if (pages.len() > 3) drop = 46
         if (pages.len() > 1) foreach (i, p in pages) {
             local pid = p.id, pbw = 180, bx2 = x + w - 142 - (pages.len() - i) * (pbw + 8), by2 = y + 44
-            if (drop > 0) { pbw = (w - 68 - (pages.len() - 1) * 8) / pages.len(); if (pbw > 180) pbw = 180; bx2 = x + 34 + i * (pbw + 8); by2 = y + 110 }
+            if (drop > 0) { pbw = (w - 68 - (pages.len() - 1) * 8) / pages.len(); if (pbw > 180) pbw = 180; bx2 = x + 34 + i * (pbw + 8); by2 = y + 118 }
             if (K.button(("page" in p) ? p.page : p.title, bx2, by2, pbw, 34, true, p.tip, pid == tab.id, "page")) K.pending.append(function() { K.open = pid })
         }
         if (K.button("Close", x + w - 134, y + 44, 96, 34, true, "Return to the campaign map")) K.pending.append(function() { K.close() })

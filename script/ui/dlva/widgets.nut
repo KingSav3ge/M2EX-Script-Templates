@@ -24,6 +24,7 @@ let { Watched } = require("frp")
 let { Behaviors } = require("ui.lib")
 let theme = require("ui.dlva.theme")
 let draw = require("ui.dlva.draw")
+let keys = require("ui.dlva.input")
 
 let px = theme.px
 
@@ -446,6 +447,7 @@ function slider(value, o = {}) {
 }
 
 // A number with - and + (SqUI stepper); the wheel over it steps too. o: min, max, step, width, format,
+//    fastStep (the step while Shift is held; default ten steps),
 //    hotkeys (e.g. [["Up", fn]])
 function stepper(value, o = {}) {
   let t = theme.of(o)
@@ -453,7 +455,8 @@ function stepper(value, o = {}) {
   let hi = o?.max ?? 9999
   let step = o?.step ?? 1
   function by(n) {
-    local v = value.get() + n
+    let fast = keys.shift() ? (o?.fastStep ?? step * 10) : step
+    local v = value.get() + n * fast
     v = v < lo ? lo : v > hi ? hi : v
     if (v != value.get()) {
       value.set(v)
@@ -461,7 +464,7 @@ function stepper(value, o = {}) {
     }
   }
   return row([
-    button("-", @() by(-step), { small = true, width = 26, disabled = Watched(false) })
+    button("-", @() by(-1), { small = true, width = 26, disabled = Watched(false) })
     @() {
       watch = value
       rendObj = ROBJ_BOX
@@ -472,10 +475,10 @@ function stepper(value, o = {}) {
       halign = ALIGN_CENTER
       valign = ALIGN_CENTER
       behavior = Behaviors.WheelScroll
-      onWheelScroll = @(d) by(d > 0 ? step : -step)
+      onWheelScroll = @(d) by(d > 0 ? 1 : -1)
       children = label(fmt(value.get(), o?.format))
     }
-    button("+", @() by(step), { small = true, width = 26 })
+    button("+", @() by(1), { small = true, width = 26 })
   ], { gap = 2 }).__update(o?.hotkeys != null ? { hotkeys = o.hotkeys } : {})
 }
 
@@ -514,9 +517,11 @@ function progress(value, o = {}) {
 
 // ---------------------------------------------------------------- text entry
 // value: Watched string. o: width, maxChars, charMask, placeholder, password, readOnly, onChange,
-//    onReturn (Enter; text in hand), onEscape, history (array: Up / Down walk it), focus (true = take focus now)
+//    onReturn (Enter; text in hand), onEscape, history (array: Up / Down walk it), focus (true = take focus now),
+//    complete (function(text) -> the completed text or null; Tab calls it)
 function input(value, o = {}) {
   let t = theme.of(o)
+  let id = {}
   let hist = o?.history
   local histAt = -1
   function walk(d) {
@@ -526,10 +531,28 @@ function input(value, o = {}) {
     histAt = histAt < 0 ? 0 : histAt >= hist.len() ? hist.len() - 1 : histAt
     value.set(hist[hist.len() - 1 - histAt])
   }
+  function complete() {
+    let full = o.complete(value.get())
+    if (typeof full == "string" && full != value.get()) {
+      value.set(full)
+      call(o?.onChange, full)
+    }
+  }
+  // The text box keeps Up and Down from hotkeys, so they are read as raw keys (keyboard scan codes).
+  // ProcessKeyInput also hears keys while the box is not focused, hence the check.
+  function onKey(e) {
+    if (!keys.hasTextFocus(id))
+      return
+    if (hist != null && e.btnId == 0xC8) walk(1)
+    else if (hist != null && e.btnId == 0xD0) walk(-1)
+    else if (o?.complete != null && e.btnId == 0x0F) complete()
+  }
   let field = @() {
     watch = value
     rendObj = ROBJ_TEXT
-    behavior = (o?.readOnly ?? false) ? null : Behaviors.TextInput
+    behavior = (o?.readOnly ?? false) ? null
+      : hist == null && o?.complete == null ? Behaviors.TextInput
+      : [Behaviors.ProcessKeyInput, Behaviors.TextInput]
     size = flex()
     valign = ALIGN_CENTER
     font = t.font.body
@@ -545,7 +568,10 @@ function input(value, o = {}) {
       if (o?.keepFocus != true) set_kb_focus(null)
     }
     onEscape = function() { call(o?.onEscape); set_kb_focus(null) }
-    hotkeys = hist == null ? null : [["Up", @() walk(1)], ["Down", @() walk(-1)]]
+    onKeyPress = onKey
+    onFocus = @() keys.textFocus(id, true)
+    onBlur = @() keys.textFocus(id, false)
+    onDetach = @() keys.textFocus(id, false)
     onAttach = (o?.focus ?? false) ? @(elem) set_kb_focus(elem) : null
     children = o?.placeholder == null || value.get() != "" ? null
       : { rendObj = ROBJ_TEXT, text = o.placeholder, color = t.colour.dim, font = t.font.body, fontSize = px(t.fontSize.body), vplace = ALIGN_CENTER }
@@ -568,6 +594,7 @@ function input(value, o = {}) {
 function multiline(value, o = {}) {
   let t = theme.of(o)
   let daRg = require("daRg")
+  let id = {}
   let edit = daRg?.EditableText != null ? daRg.EditableText(value.get()) : null
   let body = (o?.readOnly ?? false) || edit == null
     ? @() { watch = value, rendObj = ROBJ_TEXTAREA, behavior = Behaviors.TextArea, preformatted = FMT_KEEP_SPACES | FMT_IGNORE_TAGS,
@@ -583,6 +610,9 @@ function multiline(value, o = {}) {
         maxChars = o?.maxChars ?? 4096
         onChange = function(et) { value.set(et.text); call(o?.onChange, et.text) }
         onReturn = o?.onReturn == null ? null : @() o.onReturn(value.get())
+        onFocus = @() keys.textFocus(id, true)
+        onBlur = @() keys.textFocus(id, false)
+        onDetach = @() keys.textFocus(id, false)
       }
   return {
     rendObj = ROBJ_BOX
