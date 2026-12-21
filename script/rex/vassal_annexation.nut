@@ -27,8 +27,8 @@
 // Console: sq ::dlva_annex_status()   sq ::dlva_annex_force("vassal")   Log: "[ANNEX]".
 //
 // REX SET
-//   Turns as a protectorate are counted by 00_core.nut from the time it is installed. Shared culture
-//   stands in for shared faith.
+//   Turns as a protectorate are counted by 00_core.nut from the time it is installed. Shared faith is
+//   shared belief, else shared culture.
 // ============================================================================
 local CFG = {
     frames = 60, rowH = 92,
@@ -68,7 +68,7 @@ local function vassalsOf(lord) {
 local function cost(v) { return CFG.flat + CFG.perTown * v.settlementCount }
 local function chance(v, lord) {
     local n = CFG.chance + (standing(v, lord) * CFG.perStanding).tointeger() + CFG.perYear * (years(heldQ(v, lord)) - CFG.years)
-    try { n += v.cultureId == lord.cultureId ? CFG.sameFaith : -CFG.otherFaith } catch (e) {}     // shared culture stands in for shared faith
+    try { n += ::dlvaRex.sameFaith(v, lord) ? CFG.sameFaith : -CFG.otherFaith } catch (e) {}     // belief, else culture
     return n < 5 ? 5 : (n > CFG.most ? CFG.most : n)
 }
 local function waitLeft(v, lord) {

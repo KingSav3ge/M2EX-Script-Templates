@@ -182,7 +182,7 @@ local function factionById(id) {
     return null
 }
 local function religionName(f) {
-    try { return ::game.cultureName(f.cultureId).tolower() } catch (e) {}
+    try { return ::dlvaRex.faithOf(f) } catch (e) {}
     return ""
 }
 local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { return "" } }

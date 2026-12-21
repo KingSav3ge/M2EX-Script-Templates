@@ -36,7 +36,7 @@
 // Log lines start with "[VICTORY]". Save state: ::persistent.dlvaVictories.
 //
 // REX SET
-//   Faith goals key on culture names.
+//   Faith goals key on the realm's belief, else its culture.
 // ============================================================================
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
@@ -140,8 +140,8 @@ local function alive(f) {
 local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 local function faithOf(f) {
     if (f == null) return null
-    // Rome has no faiths: the culture (descr_cultures.txt name) stands in
-    try { local n = ::game.cultureName(f.cultureId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}
+    // the strongest belief where the mod has beliefs, else the culture
+    try { local n = ::dlvaRex.faithOf(f); if (n != null && n != "") return n } catch (e) {}
     return null
 }
 local function playerFaction() {

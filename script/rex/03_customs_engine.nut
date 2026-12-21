@@ -78,7 +78,8 @@
 //   exposes ::dlvaCustoms; state in ::persistent.dlvaInc.ns.customs_<book id>
 //
 // REX SET
-//   Books are keyed by culture name (descr_cultures.txt), as Rome has no faiths.
+//   Books are keyed by the realm's faith: its strongest belief where the mod has beliefs
+//   (descr_beliefs.txt), else its culture name (descr_cultures.txt).
 // ============================================================================
 
 local P = "[CUSTOMS] "
@@ -102,7 +103,7 @@ local function fname(f) { try { return f.name } catch (e) { return null } }
 local function shown(f) { try { local d = f.displayName; if (d != null && d != "") return d } catch (e) {} return S(fname(f)) }
 local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 local function faithOf(f) {
-    try { local n = ::game.cultureName(f.cultureId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}   // Rome has no faiths: books are keyed by culture
+    try { local n = ::dlvaRex.faithOf(f); if (n != null && n != "") return n } catch (e) {}   // the belief (descr_beliefs.txt), else the culture
     return null
 }
 local function cultureOf(f) {
