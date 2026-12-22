@@ -433,7 +433,7 @@ local function openOn(u) {
     view.army = a; view.town = a.inSettlement(); view.pick = no; view.note = ""
     if (!K().isOpen("regiments")) K().toggle("regiments")
 }
-if ("dlvaMarks" in getroottable()) ::dlvaMarks.card("upgrade", function(u) {
+local function cardMark(u) {
     local n = typeName(u)
     if (!(n in PATHS) || u.experience < 1) return null
     local a = u.army, me = I().player(), s = a == null ? null : a.inSettlement()
@@ -447,6 +447,15 @@ if ("dlvaMarks" in getroottable()) ::dlvaMarks.card("upgrade", function(u) {
             onClick = @() openOn(u) } }
     }
     return seen[u.index].mark
-})
+}
+// The panels can load before 01_screen_marks.nut, so the mark is put up as soon as that file is there.
+local marked = false
+local function putMark() {
+    if (marked || !("dlvaMarks" in getroottable())) return
+    marked = true
+    ::dlvaMarks.card("upgrade", cardMark)
+}
+putMark()
+if (!marked) ::events.on("campaignTick", function(...) { if (!marked) putMark() })
 ::dlva_upgrades_status <- function() { local r = PATHS.len() + " units with paths; " + st().done + " player and " + st().ai + " AI upgrades"; log(r); return r }
 log("loaded: " + PATHS.len() + " units with paths")
