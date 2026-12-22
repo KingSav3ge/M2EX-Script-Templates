@@ -200,6 +200,7 @@ Nothing in the REX set has been played in game yet.
 | `grain_and_famine.nut` | Grain stores, shortage and famine stages judged against each town's own learned seasonal normal, paid relief, delivery contracts drawn at signing (reload-safe), displacement along protected routes. |
 | `settlement_rule_types.nut` | Form of rule per settlement (native / settlers / royal governor) kept as a building chain the script places; capture asks the human ruler, AI chooses by rule. Idea from EB II. |
 | `small_realm_income.nut` | Income floor for tiny realms via Faction.kingsPurse (own purse + stipend), re-applied each quarter and on load. |
+| `foraging.nut` | Armies in the open in an enemy region at war bring in a share of its settlement income: more on devastated land, less for small armies and for regions foraged turn after turn. Starts in dry run. |
 | `siege_aftermath_and_revolts.nut` | Settlement aftermath on the event engine: post-siege cards, market reopening, lasting damage, revolt stages, winter quarters. Every change is detected by comparing this quarter with the saved last quarter. |
 | `convoys_mercenaries_border_quarrels.nut` | Convoys for blockaded ports, mercenary arrears, frontier incidents between neighbours, port charters that survive succession only if honoured. |
 | `unit_upgrades.nut` | Veterans standing in a town that can recruit the better unit are re-equipped for gold and chevrons. Regiments can be named. AI realms use the same rules. |
@@ -210,6 +211,8 @@ Nothing in the REX set has been played in game yet.
 | `homeland_goals.nut` | Small or remote realms earn a seasonal return and a one-time goal for keeping their home town: working buildings, a garrison, a reserve in the treasury, trade with a partner. Examples: Venice, Egypt, Byzantium. |
 | `realm_systems.nut` | The campaign systems of DLV: Battlefield Balanced (Taiji and the DLV team): a per-turn bill, inflation, an economy score with sector crises and booms, shares and loans, government and military levels and defence spending that switch EDB counters, a troop limit, militia and rebels, an optional great plague, ally sight; with a Realm panel. Counter names, chains and units in a data block. |
 | `waymarks_and_refitting.nut` | Mountain passes, pilgrim roads and faith marches as hidden region resources for buildings; dated works by event counter; frontier posts show the land around; worn units refit at home way stations. |
+| `battle_loot.nut` | After a won battle, units may improve weapons or armour from captured gear; the chance follows the victory and the unit's experience. Starts in dry run. |
+| `realm_plague.nut` | Strikes one faction with the plague in all its settlements and characters, by console or from another script; can lift it from the settlements. |
 
 ### Faith
 
