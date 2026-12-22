@@ -12,7 +12,8 @@
 //   descr_campaign_db.xml: set destroy_empty_forts to false. Otherwise the game removes an empty fort after
 //   destroy_empty_forts_turns, and this script builds it again only after REBUILD turns.
 //   The AI doesn't know these forts pay, and orders small garrisons out of forts. GARRISON sends one of its cheapest
-//   units from the region's town into an empty estate, and HOLD takes that unit's movement each turn so it stays.
+//   units from the region's town to an empty estate, and HOLD takes that unit's movement each turn so it
+//   stays.
 //   An AI realm builds an estate only where its town has a unit to spare for it.
 //
 // NEEDS
@@ -164,7 +165,16 @@ local function man(f) {
         local best = spare(s)
         if (best == null) continue
         local name = best.type.name
-        if (f.splitArmy([best], e.x, e.y) == null) continue         // out of reach this turn
+        local a = f.splitArmy([best], e.x, e.y)
+        if (a == null) continue
+        // The AI calls back a stack that is still on the road, so it is set down next to the fort for the last step.
+        // Never write fort.army here: a garrison led by a captain stops the AI's turn for good.
+        local c = a.leader, at = null
+        foreach (d in AROUND) {
+            local t = ::stratMap.tile(e.x + d[0], e.y + d[1])
+            if (at == null && t != null && t.isLand && !t.isImpassable && t.characterCount == 0 && !t.hasSettlement && !t.hasFort && !t.hasPort && !t.hasRiver) at = t
+        }
+        if (c != null && at != null) try { if (c.relocate(at.x, at.y)) c.moveTo(e.x, e.y) } catch (x) { log("garrison: " + x) }
         sent++
         log(f.name + " sends " + name + " to the estate at " + k)
     }
