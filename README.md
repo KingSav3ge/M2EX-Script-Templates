@@ -159,9 +159,10 @@ The framework also has its own panels, the same on both games (`ui/dlva/scrolls.
 
 They draw plain tables from `::dlvaModel` (`script/dlva/models.nut`), which reads a settlement, army, unit, character,
 faction or mercenary pool once into ordinary data. `script/dlva/battle_stats.nut` takes a report when a battle ends
-(`::dlvaBattle.last`, `.history`, `.onReport(fn)`). The map's context menu offers all four. Set
+(`::dlvaBattle.last`, `.lastPlayer`, `.history`, `.onReport(fn)`). The map's context menu offers all four. Set
 `::dlvaUIReg.prefs.nativeScrolls` to `"follow"` to open the settlement panel beside the game's own scroll, or
-`"replace"` to close the game's one; `prefs.showBattleReport = false` stops the report opening after each battle.
+`"replace"` to close the game's one; the report opens by itself after a player's own
+battles; `prefs.showBattleReport = "all"` opens it after battles between AI factions too, and `false` never.
 
 None of this has been run in the game yet. All files pass the Quirrel compiler's syntax check and static analyser.
 
