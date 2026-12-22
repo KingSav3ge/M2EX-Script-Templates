@@ -11,7 +11,8 @@
 //   CONFIG below. LIVE = false (the default) only writes to the log which estates it would build.
 //   descr_campaign_db.xml: set destroy_empty_forts to false. Otherwise the game removes an empty fort after
 //   destroy_empty_forts_turns, and this script builds it again only after REBUILD turns.
-//   The AI holds and takes these forts by its own rules. It doesn't know they pay, so it may leave them empty.
+//   The AI doesn't know these forts pay. GARRISON sends one of its cheapest units from the region's town into an
+//   empty estate. The AI may order the unit away again; it is then sent another.
 //
 // NEEDS
 //   01_purse.nut, ::persistent.dlvaEstates
@@ -29,6 +30,8 @@ local CONFIG = {
     REBUILD = 10,               // turns before a fort that is gone, or a site that was refused, is tried again
     INCOME = 5,                 // florins for each point of the resource's trade value
     FREE_UNITS = 1,             // units whose upkeep is paid back; not used if the campaign has free upkeep in forts
+    GARRISON = 2,               // empty estates an AI realm mans each turn at most; 0 leaves it to the AI
+    KEEP_HOME = 4,              // units that stay in the town
     AI = true,
     PLAYER = true,
 }
@@ -126,6 +129,30 @@ local function pays(e, fort) {
     return out
 }
 
+// An AI realm mans its empty estates from the town of the region: never the general, engines or hired men.
+local function man(f) {
+    local sent = 0
+    foreach (k, e in store().forts) {
+        if (sent >= CONFIG.GARRISON) return
+        local fort = fortAt(e)
+        if (fort == null || fort.owner == null || fort.owner.id != f.id || (fort.army != null && fort.army.unitCount > 0)) continue
+        local r = ::stratMap.region(::stratMap.tile(e.x, e.y).regionId), s = r == null ? null : r.settlement
+        if (s == null || s.owner == null || s.owner.id != f.id || s.siegeCount > 0 || fort.siegeCount > 0) continue
+        local a = s.army, best = null
+        if (a == null || a.unitCount <= CONFIG.KEEP_HOME) continue
+        for (local i = 0; i < a.unitCount; i++) {
+            local u = a.unit(i)
+            if (u == null || u.general != null || u.isMercenary || u.type.category == ::Enum.UnitCategory.siege) continue
+            if (best == null || u.type.upkeep < best.type.upkeep) best = u
+        }
+        if (best == null) continue
+        local name = best.type.name
+        if (f.splitArmy([best], e.x, e.y) == null) continue         // out of reach this turn
+        sent++
+        log(f.name + " sends " + name + " to the estate at " + k)
+    }
+}
+
 ::events.on("FactionTurnStart", function(ev) {
     if (!active()) return
     local f = null
@@ -143,6 +170,7 @@ local function pays(e, fort) {
                 local p = pays(e, fort)
                 sum += p.trade + p.upkeep
             }
+            if (CONFIG.LIVE && !isPlayer(f)) man(f)
         }
     } catch (x) { log("turn: " + x) }
     try { if ("dlvaPurse" in getroottable()) ::dlvaPurse.put(f, "estates", sum); else if (sum > 0) log("01_purse.nut is missing: nothing is paid") }

@@ -26,6 +26,15 @@
 // Console: sq ::dlva_upgrades_status()   Log: "[UPGRADE]".
 // ============================================================================
 local MOD = null                  // AI upgrades run under this mod only (null: under any mod)
+// RULES: false or 0 keeps the rules above. For Tato's version, make every line here true, with least = 0.25.
+local RULES = {
+    ownLand = false,              // anywhere in your own land, as long as one of your towns has the better unit ready
+    nextTurn = false,             // ordered now and paid now, done when your next turn starts
+    halfChevrons = false,         // the unit keeps half its chevrons, instead of spending the number in PATHS
+    keepGear = false,             // weapon and armour upgrades are carried over, as far as the better unit can have them
+    least = 0.0,                  // never cheaper than this part of the better unit's price; the fee in CFG is then left out
+    people = 0                    // people the unit's town must have for each man in the unit; 0 doesn't ask
+}
 local CFG = { fee = 0.2, least = 150, shown = 3, aiFrom = 1184, aiPct = 25, aiMax = 2, aiReserve = 4 }
 // ======================================================================== MODDER DATA
 // The base game's units, drafted by tools/build_upgrade_paths.py from its unit and building files (it compares
@@ -171,7 +180,11 @@ local function I() { return ::dlvaInc }
 local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }      // 02_options, when present
 local function K() { return ::dlvaUI.kit }
 local function log(m) { try { println("[UPGRADE] " + m) } catch (e) {} }
-local function st() { return I().store("upgrades", { done = 0, ai = 0 }) }
+local function st() { 
+    local s = I().store("upgrades", { done = 0, ai = 0 })
+    if (!("orders" in s)) s.orders <- []              // RULES.nextTurn: [{ unit, faction, to, need, cost }]
+    return s
+}
 local function typeName(u) { try { return u.type.name } catch (e) { return "" } }
 local function shown(t) { try { return t.displayName } catch (e) { return "?" } }
 local warned = false
@@ -187,39 +200,97 @@ local function ready(s, t) {          // how many of a unit type the town could 
 local function price(from, to) {
     local n = to.recruitCost - from.recruitCost
     if (n < 0) n = 0
+    if (RULES.least > 0) {
+        local floor = to.recruitCost * RULES.least
+        return (n < floor ? floor : n).tointeger()
+    }
     n = (n + to.recruitCost * CFG.fee).tointeger()
     return n < CFG.least ? CFG.least : n
+}
+// The town that would supply the better unit: the one the unit stands in, or any of the realm's if RULES.ownLand.
+local function supplier(f, u, t) {
+    local a = u.army, here = a == null ? null : a.inSettlement()
+    if (here != null && ready(here, t) >= 1) return here
+    if (!RULES.ownLand || a == null || a.isNavy) return here
+    local r = ::stratMap.region(a.regionId)
+    if (r == null || r.faction == null || r.faction.id != f.id) return here
+    for (local i = 0; i < f.settlementCount; i++) {
+        local s = f.settlement(i)
+        if (s != null && s.siegeCount == 0 && ready(s, t) >= 1) return s
+    }
+    return here
+}
+local function waiting(u) {
+    foreach (o in st().orders) if (o.unit == u.id) return o
+    return null
 }
 // Every step open to this unit in principle: [{ t, need, cost, why }], why = "" when it can be done now.
 local function choices(f, s, u) {
     local out = [], from = u.type, n = typeName(u)
     if (!(n in PATHS)) return out
+    local own = RULES.ownLand || RULES.nextTurn || RULES.people > 0, order = RULES.nextTurn ? waiting(u) : null
     foreach (p in PATHS[n]) {
         if (out.len() >= CFG.shown) break
         local t = ::units.get(p[0])
         if (t == null || !t.hasOwnership(f.id)) continue
         local c = price(from, t), why = ""
-        if (s == null) why = "Must stand in one of your towns"
+        if (own) s = supplier(f, u, t)
+        if (order != null) why = order.to == p[0] ? "Ordered: ready next turn" : "Another upgrade is ordered"
+        else if (s == null) why = RULES.ownLand ? "Needs your own land and a town with one ready" : "Must stand in one of your towns"
         else if (s.siegeCount > 0) why = "The town is besieged"
         else if (ready(s, t) < 1) why = "This town has none ready to recruit"
         else if (u.experience < p[1]) why = "Needs " + p[1] + " chevrons"
         else if (f.money < c) why = "Not enough gold"
-        out.append({ t = t, need = p[1], cost = c, why = why })
+        else if (RULES.people > 0 && s.population < u.soldiers * RULES.people) why = "Too few people in the town"
+        out.append({ t = t, need = p[1], cost = c, why = why, town = s })
     }
     return out
 }
-local function upgrade(f, s, u, c) {
-    local old = u.type, men = u.soldiers, xp = u.experience
-    try { u.type = c.t } catch (e) { log("retype: " + e); return false }
-    if (typeName(u) != c.t.name) { log(old.name + " could not become " + c.t.name); return false }
+local function retype(u, t, need) {
+    local old = u.type, men = u.soldiers, xp = u.experience, gear = RULES.keepGear ? [u.armourLevel, u.weaponLevel] : null
+    try { u.type = t } catch (e) { log("retype: " + e); return false }
+    if (typeName(u) != t.name) { log(old.name + " could not become " + t.name); return false }
     try { if (men > u.soldiersMax) men = u.soldiersMax; if (u.soldiers != men) u.soldiers = men } catch (e) { log("men: " + e) }
-    try { u.experience = xp - c.need } catch (e) { log("chevrons: " + e) }
+    try { u.experience = RULES.halfChevrons ? xp / 2 : xp - need } catch (e) { log("chevrons: " + e) }
+    if (gear != null) {
+        try { if (u.armourLevel < gear[0]) u.armourLevel = gear[0] } catch (e) { log("armour: " + e) }
+        try { if (u.weaponLevel < gear[1]) u.weaponLevel = gear[1] } catch (e) { log("weapons: " + e) }
+    }
+    return true
+}
+local function upgrade(f, s, u, c) {
+    if (c.town != null) s = c.town
+    if (RULES.nextTurn) st().orders.append({ unit = u.id, faction = f.id, to = c.t.name, need = c.need, cost = c.cost })
+    else if (!retype(u, c.t, c.need)) return false
     f.money = f.money - c.cost
     try { s.setRecruitPool(c.t.index, ready(s, c.t) - 1.0) } catch (e) { log("pool: " + e) }
     return true
 }
 local function eligible(u) {
     try { return u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { return false }
+}
+
+// RULES.nextTurn: what the realm ordered last turn. A unit that left its land, or is gone, gets the gold back.
+local function carryOut(f) {
+    local all = st().orders, mine = all.filter(@(o) o.faction == f.id)
+    if (mine.len() == 0) return
+    local back = 0
+    foreach (o in mine) back += o.cost
+    st().orders = all.filter(@(o) o.faction != f.id)
+    for (local i = 0; i < f.armyCount; i++) {
+        local a = f.army(i), r = a == null || a.isNavy ? null : ::stratMap.region(a.regionId)
+        if (r == null || r.faction == null || r.faction.id != f.id) continue
+        for (local j = 0; j < a.unitCount; j++) {
+            local u = a.unit(j)
+            if (u == null) continue
+            foreach (o in mine) {
+                if (o.unit != u.id) continue
+                local was = typeName(u), t = ::units.get(o.to)
+                if (t != null && retype(u, t, o.need)) { back -= o.cost; log(f.name + ": " + was + " -> " + o.to) }
+            }
+        }
+    }
+    if (back > 0) f.money = f.money + back
 }
 
 // ---------------------------------------------------------------- AI realms
@@ -244,6 +315,7 @@ local function aiTurn(f) {
     try {
         if (MOD != null && ::game.modName() != MOD) return
         local f = e.faction
+        if (f != null && RULES.nextTurn) carryOut(f)
         if (f == null || I().isPlayer(f) || f.name == "slave" || !I().alive(f) || I().quarter() < CFG.aiFrom * 4) return
         if (wanted("ai_upgrades")) aiTurn(f)
     } catch (x) { log("ai: " + x) }
@@ -312,17 +384,17 @@ local function draw(a) {
     foreach (no, c in opts) {
         k.card(x, y, w, 104)
         k.text(shown(c.t), x + 12, y + 8, 17)
-        k.text(c.cost + " florins and " + c.need + " chevrons", x + 12, y + 32, 14, k.C.muted)
+        k.text(c.cost + " florins and " + (RULES.halfChevrons ? "half its" : c.need) + " chevrons", x + 12, y + 32, 14, k.C.muted)
         k.text(compared(u.type, c.t), x + 12, y + 54, 13, k.C.muted)
         k.text(c.why == "" ? "Ready" : c.why, x + 12, y + 76, 14, c.why == "" ? k.C.good : k.C.warn)
         if (k.button("Upgrade", x + w - 142, y + 14, 128, 36, c.why == "", null, false, "up" + no)) {
             local pickU = u, pickC = c, town = view.town
             k.pending.append(function() {
-                if (!pickU.valid || !town.valid) return
+                if (!pickU.valid || (town != null && !town.valid)) return
                 local was = shown(pickU.type), good = false
                 foreach (n in choices(me, town, pickU)) if (n.t.index == pickC.t.index && n.why == "") good = upgrade(me, town, pickU, n)
                 if (good) st().done++
-                view.note = good ? was + " are now " + shown(pickC.t) + "." : "The upgrade could not be made. Nothing was spent."
+                view.note = good ? was + (RULES.nextTurn ? " will be " : " are now ") + shown(pickC.t) + (RULES.nextTurn ? " next turn." : ".") : "The upgrade could not be made. Nothing was spent."
             })
         }
         y += 112
@@ -365,13 +437,13 @@ if ("dlvaMarks" in getroottable()) ::dlvaMarks.card("upgrade", function(u) {
     local n = typeName(u)
     if (!(n in PATHS) || u.experience < 1) return null
     local a = u.army, me = I().player(), s = a == null ? null : a.inSettlement()
-    if (s == null || me == null || a.faction == null || a.faction.id != me.id || !eligible(u)) return null
-    local sig = n + "," + u.experience + "," + me.money + "," + s.index + "," + s.siegeCount + "," + I().quarter()
+    if ((s == null && !RULES.ownLand) || me == null || a == null || a.faction == null || a.faction.id != me.id || !eligible(u)) return null
+    local sig = n + "," + u.experience + "," + me.money + "," + (s == null ? "field" + a.regionId : s.index + "," + s.siegeCount) + "," + I().quarter() + (RULES.nextTurn && waiting(u) != null ? ",ordered" : "") + (RULES.people > 0 && s != null ? "," + s.population : "")
     if (!(u.index in seen) || seen[u.index].sig != sig) {
         local best = null
         foreach (c in choices(me, s, u)) if (c.why == "") { best = c; break }
         seen[u.index] <- { sig = sig, mark = best == null ? null : { text = "^", colour = 0xFFFFC83C,
-            tip = ["Can become " + shown(best.t), compared(u.type, best.t), best.cost + " florins and " + best.need + " chevrons. Click to compare."],
+            tip = ["Can become " + shown(best.t), compared(u.type, best.t), best.cost + " florins and " + (RULES.halfChevrons ? "half its" : best.need) + " chevrons. Click to compare."],
             onClick = @() openOn(u) } }
     }
     return seen[u.index].mark
