@@ -100,47 +100,33 @@ local CFG = {
     tribute = 400,
 }
 
-// faith -> leader title, seats (regions, in priority order), holy cities (regions)
-// native = the engine runs this faith's holy war (shown, not scripted)
+// MODDER DATA: one row per religion of your descr_religions.txt. The rows below are the base game's five.
+//   title    what the faith's leader is called
+//   native   "crusade" / "jihad": the engine runs this faith's holy war (shown, not scripted)
+//   council  who elects the leader (leave out for a native faith)
+//   confirm  a region whose owner must agree to the election (optional)
+//   war      "holy" (the default: for a holy city in other hands), "flower" (raids on a neighbour for captives),
+//            "mandate" (a claim on a neighbour's city), "none" (this faith calls no wars)
+//   seats    regions that make their owner a candidate, in priority order
+//   holy     the faith's holy cities (regions)
+// A mod with more religions adds rows, for example:
+//   shia = { title = "Imam", council = "Council of the Ulama", seats = ["Baghdad_Province"], holy = ["Baghdad_Province", "Jedda_Province"] },
 local FAITHS = {
-    catholic  = { title = "Pope", native = "crusade", seats = ["Rome_Province"],
-                  holy = ["Jerusalem_Province", "Rome_Province", "Antioch_Province", "Alexandria_Province"] },
+    catholic  = { title = "Pope", native = "crusade", seats = ["Roman_Province"],
+                  holy = ["Jerusalem_Province", "Roman_Province", "Antioch_Province", "Alexandria_Province"] },
     islam     = { title = "Caliph", native = "jihad", seats = ["Baghdad_Province", "Cairo_Province"],
-                  holy = ["Mecca_Province", "Medina_Province", "Jerusalem_Province"] },
-    orthodox  = { title = "Ecumenical Patriarch", council = "Holy Synod", confirm = "Constantinople_Province", seats = ["Constantinople_Province", "Antioch_Province", "Vicus_Venedae_Province"],
+                  holy = ["Jedda_Province", "Jerusalem_Province", "Damascus_Province"] },
+    orthodox  = { title = "Ecumenical Patriarch", council = "Holy Synod", confirm = "Constantinople_Province",
+                  seats = ["Constantinople_Province", "Antioch_Province", "Kiev_Province"],
                   holy = ["Constantinople_Province", "Jerusalem_Province", "Antioch_Province", "Alexandria_Province"] },
-    oriental  = { title = "Catholicos", council = "Synods of Bishops", seats = ["Anazarbus_Province", "Olane_Province", "Alexandria_Province", "Axum_Province"],
-                  holy = ["Jerusalem_Province", "Olane_Province", "Alexandria_Province", "Lalibela_Province"] },
-    shia      = { title = "Imam", council = "Council of the Ulama", seats = ["Hilla_Province", "Qom_Province", "Qazvin_Province"],
-                  holy = ["Hilla_Province", "Mecca_Province", "Medina_Province", "Qom_Province", "Jerusalem_Province"] },
-    ibadi     = { title = "Imam of Oman", council = "Ibadi Ulama", seats = ["Sohar_Province", "Rhegma_Province"],
-                  holy = ["Sohar_Province", "Mecca_Province"] },
-    tengriism = { title = "Great Khan", council = "Kurultai", war = "mandate", seats = ["DLVA9_East_Upper_Irtysh_Region", "Ojum_Province"],
-                  holy = ["DLVA9_East_Upper_Irtysh_Region", "Ojum_Province"] },
-    pagan     = { title = "Krivis", council = "Gathering of Priests", seats = ["Gepidae_Kome_Province", "Kaunas_Province"],
-                  holy = ["Gepidae_Kome_Province", "Kaunas_Province"] },
-    african   = { title = "Ooni of Ife", council = "Council of Kingmakers", seats = ["DLVA8R_Ife_Core_Region", "DLVA8R_Benin_Core_Region"],
-                  holy = ["DLVA8R_Ife_Core_Region", "DLVA8R_Benin_Core_Region"] },
-    sun       = { title = "High Priest of Quetzalcoatl", council = "Council of Lords", war = "flower", seats = ["Amaxac_Tlalli_province", "Chiapan_Milli_province", "Holmul_Kax_province"],
-                  holy = ["Amaxac_Tlalli_province", "Chiapan_Milli_province", "Holmul_Kax_province"] },
-    spirit    = { title = "Great Sun", council = "Council of Elders", seats = ["Quarai_Bikeyand_province", "Quivira_Bikeyand_province", "Placetas_Lu_province"],
-                  holy = ["Quarai_Bikeyand_province", "Quivira_Bikeyand_province", "Placetas_Lu_province"] },
-    nestorian = { title = "Catholicos of the East", council = "Synod of Metropolitans", war = "none", seats = ["Baghdad_Province", "Mosul_Province", "Merv_Province"],
-                  holy = ["Baghdad_Province", "Mosul_Province"] },
-    judaism   = { title = "Exilarch", council = "Geonim of Sura and Pumbedita", war = "none", seats = ["Baghdad_Province", "Cairo_Province"],
-                  holy = ["Jerusalem_Province"] },
-    heretic   = { title = "Cathar Bishop of Toulouse", council = "Council of the Perfecti", war = "none", seats = ["Toulouse_Province"],
-                  holy = ["Toulouse_Province"] },
-    hinduism  = { title = "Shankaracharya of Dwarka", council = "Assembly of Acharyas", war = "none", seats = [],
-                  holy = [] },   // list your own region names
-    buddhism  = { title = "Elder of the Sangha", council = "Council of the Sangha", war = "none", seats = [],
-                  holy = [] },   // list your own region names
-    protestant = { title = "Presiding Superintendent", council = "General Synod", seats = ["Erfurt_Province"],
-                  holy = ["Erfurt_Province"] },
+    pagan     = { title = "High Priest", council = "Council of Lords", war = "flower",
+                  seats = ["Tenochtitlan_Province", "Tlaxcala_Province", "Cholula_Province"],
+                  holy = ["Tenochtitlan_Province", "Cholula_Province"] },
 }
-local FAITH_ORDER = ["catholic", "orthodox", "oriental", "nestorian", "islam", "shia", "ibadi", "judaism", "hinduism", "buddhism", "tengriism", "pagan", "african", "sun", "spirit", "heretic", "protestant"]
+// The order the faiths are listed in the window. A faith missing here is not shown.
+local FAITH_ORDER = ["catholic", "orthodox", "islam", "pagan"]
 // Only the faiths this game has: a row above for a religion that is not in the game's descr_religions.txt is left
-// out, so the same table serves the base game (five religions) and a mod with many. If the engine cannot list its
+// out, so the same table serves the base game and a mod with many. If the engine cannot list its
 // religions, every row stays.
 local function onlyGameFaiths() {
     local have = {}
@@ -159,10 +145,8 @@ local function onlyGameFaiths() {
     if (gone.len() > 0) log("faiths not in this game, left out: " + gone.len() + "; kept " + FAITHS.len())
 }
 onlyGameFaiths()
-local FAITH_NAME = { catholic = "Catholic", orthodox = "Orthodox", oriental = "Oriental Churches", islam = "Sunni Islam",
-    shia = "Shia Islam", ibadi = "Ibadi Islam", tengriism = "Tengri", pagan = "Baltic and Finnic Old Faiths",
-    african = "African Traditional Faiths", sun = "Sun Worship", spirit = "Local Spirit Traditions",
-    judaism = "Judaism", heretic = "Cathars", nestorian = "Church of the East", protestant = "Protestant", hinduism = "Hindu and Jain Faiths", buddhism = "Buddhism" }
+// The names shown for each faith: one per row of FAITHS.
+local FAITH_NAME = { catholic = "Catholic", orthodox = "Orthodox", islam = "Islam", pagan = "Old Faith", heretic = "Heretics" }
 
 // ---------------------------------------------------------------- state
 local function store() {
@@ -431,7 +415,7 @@ local function tallyElection(faith) {
 local SCHISM = { antipopeFrom = 1190, chance = 12, yearsLong = 6, yearsBetween = 10, income = 300 }
 local function yearNow() {
     try { local y = ::Campaign.current().year; if (y != null && y > 1000) return y.tointeger() } catch (e) {}
-    return 1180 + dlva_faiths_turn() / DLVA_TPY
+    return 1080 + dlva_faiths_turn() / DLVA_TPY
 }
 local function schisms() {
     local s = store()

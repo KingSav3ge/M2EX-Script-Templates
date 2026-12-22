@@ -17,7 +17,7 @@
 // Incidents core - shared services for the event modules
 // Loads before the others (its name sorts first).
 //
-//   Clock      quarter years from the turn counter : turn 0 = summer 1180, each
+//   Clock      quarter years from the turn counter : turn 0 = summer of the first year, each
 //              turn adds 4 / turns-per-year (2 at 2 turns a year). Seasons 0 winter,
 //              1 spring, 2 summer, 3 autumn; ::dlvaInc.covers(s) says if this turn spans s.
 //   Receipts   ::dlvaInc.once(key) is true exactly once per save.
@@ -45,7 +45,7 @@ local MOD = null                         // your mod folder name (::game.modName
 local CARDS = ::dlvaGame.port == "medieval2"   // accept / decline event cards are Medieval II only
 local CARD_PIC = "POINTS"                  // choice picture; Medieval II counts POINTS_accepted / POINTS_declined
 local LAST_Q = 1699 * 4 + 3
-local START_YEAR = 1180                   // fallback only: the campaign's own startYear is read first
+local START_YEAR = 1080                   // fallback only: the campaign's own startYear is read first
 local START_SEASON = 2                   // 0 winter, 1 spring, 2 summer, 3 autumn: the season of turn 0 (stock: summer)
 local NEWS_PER_TURN = 2                  // popups from ::dlvaInc.news each turn; the rest go to the chronicle
 local QUEUE_MAX = 3                      // cards that may wait; older ones take their default
@@ -99,7 +99,7 @@ local function quarter() {
     return n < 0 ? -1 : startQ() + n * qpt()
 }
 local SEASONS = ["winter", "spring", "summer", "autumn"]
-// winter is shown under the year it began in (winter 1180 = the turn after summer 1180)
+// winter is shown under the year it began in (winter 1080 = the turn after summer 1080)
 local function label(q) { return q < 0 ? "-" : (q % 4 == 0 ? S(q / 4 - 1) : S(q / 4)) + " " + SEASONS[q % 4] }
 local function covers(s) { local q = quarter(); if (q < 0) return false; return ((s - q % 4 + 4) % 4) < qpt() }
 local function isPlayer(f) { try { return f != null && (f.isPlayerControlled == 1 || f.isPlayerControlled == true) } catch (e) { return false } }

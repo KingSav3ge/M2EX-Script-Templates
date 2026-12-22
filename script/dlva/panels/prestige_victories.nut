@@ -29,7 +29,7 @@
 //             CFG.faithTurns turns.
 // Trade:      hold HUBS.min trade hubs and keep HUBS.money florins for HUBS.turns turns.
 // Crowns:     hold every region of an imperial crown.
-// Endurance:  still holding land in 1300 (turn CFG.enduranceTurn).
+// Endurance:  still holding land in the year CFG.enduranceYear.
 //
 // Screen: the crown medallion on the right edge of the campaign map, or console
 //         sq ::dlva_victories_toggle().  Probe: sq ::dlva_victories_probe()
@@ -53,43 +53,44 @@ local ui = { canvas = 0, open = false, tab = 0, font = null, title = null, toast
 local CFG = {
     holyTurns = T4(8),          // 2 years
     faithTurns = T4(40),        // 10 years
-    enduranceTurn = 480,        // 1300 summer from 1180 summer at 4 turns a year
+    enduranceYear = 1300,       // "Survivor of the Age": still holding land in this year
+    enduranceTurn = 480,        // used only when the campaign's year cannot be read
     eventPicture = "points",    // eventpics token for the popup
     reward = { hegemony = 5000, holy = 3000, faith = 4000, trade = 5000, crown = 8000, endurance = 2000 },
 }
 
-// ---------------------------------------------------------------- data (generated)
+// ======================================================================== MODDER DATA
+// Region names are those of descr_regions.txt. The rows below are the base game's grand campaign.
+// Hegemony: a realm that owns HEG.share of a macro-region's regions (and at least HEG.min) wins its title.
 local HEG = { share = 0.75, min = 4 }
 local MACRO = {
-    british_isles = { name = "British Isles", title = "King of the Isles", regions = ["Argyll_Province", "Caithness_Province", "Cheruscium_Province", "Cheshire_Province", "Cumberland_Province", "Devon_Province", "England_Province", "Essex_Province", "Gloucestershire_Province", "Gwynedd_Province", "Hampshire_Province", "Kent_Province", "Kerry_Province", "Lancashire_Province", "Leinster_Province", "Lincoln_Alt_Province", "London_Province", "Lothian_Province", "Meath_Province", "Monaoeda_Province", "Moray_Province", "Norfolk_Province", "Orcades_Province", "Perth_Province", "Powys_Province", "Shetland_Province", "Ulster_Province", "Yorkshire_Province", "ne_ireland_region"] },
-    north_atlantic = { name = "North Atlantic", title = "Lord of the Northern Seas", regions = ["DLVA8_Cape_Farewell_Coast_Region", "DLVA8_Eiriksfjord_District_Region", "DLVA8_Labrador_Interior_North_District_Region", "DLVA8_Paamiut_Coast_Region", "DLVA8_South_Baffin_Region", "DLVA8_Ungava_Interior_Region", "Islanda_Province", "TerraIncognita2_Province"] },
+    british_isles = { name = "British Isles", title = "King of the Isles", regions = ["Inverness_Province", "Edinburgh_Province", "York_Province", "Nottingham_Province", "London_Province", "Caernarvon_Province", "Dublin_Province"] },
+    iberia = { name = "Iberia", title = "Lord of all Spain", regions = ["Leon_Province", "Toledo_Province", "Pamplona_Province", "Zaragoza_Province", "Lisbon_Province", "Cordoba_Province", "Valencia_Province", "Granada_Province"] },
+    italy = { name = "Italy", title = "King of Italy", regions = ["Milan_Province", "Venice_Province", "Genoa_Province", "Bologna_Province", "Florence_Province", "Roman_Province", "Naples_Province", "Palermo_Province", "Cagliari_Province", "Ajaccio_Province"] },
+    levant = { name = "the Levant", title = "Lord of the Levant", regions = ["Antioch_Province", "Aleppo_Province", "Edessa_Province", "Damascus_Province", "Acre_Province", "Jerusalem_Province", "Gaza_Province"] },
     // Add your own rows in the same shape.
 }
+// Crowns: hold every region of a row to take its title.
 local CROWNS = {
-    roman_restoration = { title = "Restorer of the Roman Empire", regions = ["Rome_Province", "Constantinople_Province"] },
-    emperor_west = { title = "Emperor of the West", regions = ["Rome_Province", "New_Province20", "Milan_Province"] },
-    caliphate_restored = { title = "Restorer of the Caliphate", regions = ["Baghdad_Province", "Cairo_Province", "Damascus_Province", "Mecca_Province"] },
-    north_sea = { title = "Emperor of the North Sea", regions = ["London_Province", "Lund_Province", "Hordaland_Province"] },
+    roman_restoration = { title = "Restorer of the Roman Empire", regions = ["Roman_Province", "Constantinople_Province"] },
+    emperor_west = { title = "Emperor of the West", regions = ["Roman_Province", "Frankfurt_Province", "Milan_Province"] },
+    caliphate_restored = { title = "Restorer of the Caliphate", regions = ["Baghdad_Province", "Cairo_Province", "Damascus_Province", "Jedda_Province"] },
+    north_sea = { title = "Emperor of the North Sea", regions = ["London_Province", "Arhus_Province", "Oslo_Province"] },
     two_seas = { title = "Lord of the Two Seas", regions = ["Venice_Province", "Constantinople_Province", "Alexandria_Province"] },
-    shahanshah = { title = "King of Kings of Iran", regions = ["Isfahan_Province", "Ray1_Province", "Tabriz_Province", "Baghdad_Province"] },
-    all_rus = { title = "Tsar of all the Rus", regions = ["Vicus_Venedae_Province", "Novgorod_Province", "Agathyrsi_Province"] },
-    imperator_hispaniae = { title = "Imperator totius Hispaniae", regions = ["Toledo_Province", "Leon_Province", "Zaragoza_Province", "Lisbon_Province", "Seville_Province"] },
-    maghreb_caliph = { title = "Caliph of the West", regions = ["Dorath_Province", "Volubilis_Province", "Tunis_Province", "Seville_Province"] },
+    all_rus = { title = "Tsar of all the Rus", regions = ["Kiev_Province", "Novgorod_Province", "Moscow_Province"] },
+    imperator_hispaniae = { title = "Imperator totius Hispaniae", regions = ["Toledo_Province", "Leon_Province", "Zaragoza_Province", "Lisbon_Province", "Cordoba_Province"] },
+    maghreb_caliph = { title = "Caliph of the West", regions = ["Marrakesh_Province", "Algiers_Province", "Tunis_Province", "Cordoba_Province"] },
     outremer = { title = "King of Jerusalem and Egypt", regions = ["Jerusalem_Province", "Acre_Province", "Cairo_Province", "Alexandria_Province"] },
 }
-local HUBS = { min = 6, money = 40000, turns = 8, regions = ["Constantinople_Province", "Alexandria_Province", "Venice_Province", "Genoa_Province", "Acre_Province", "Kalos_Limen_Province", "Flanders_Province", "London_Province", "Hamburg_Province", "Novgorod_Province", "Baghdad_Province", "Aden_Province", "Hormuz_Province", "Sohar_Province", "DLVA8_EA_Horn_11_Region", "Seville_Province", "Tunis_Province", "Palermo_Province"] }
+// Trade: hold HUBS.min of these trading cities with HUBS.money florins for HUBS.turns turns.
+local HUBS = { min = 6, money = 40000, turns = 8, regions = ["Constantinople_Province", "Alexandria_Province", "Venice_Province", "Genoa_Province", "Acre_Province", "Caffa_Province", "Bruges_Province", "Antwerp_Province", "London_Province", "Hamburg_Province", "Novgorod_Province", "Baghdad_Province", "Cairo_Province", "Tunis_Province", "Palermo_Province", "Lisbon_Province"] }
+// Holy cities by faith (the names of descr_religions.txt). Keep it the same as the holy lists of
+// faith_leaders_and_holy_wars.nut if you use that panel too.
 local HOLY = {
-    catholic = ["Jerusalem_Province", "Rome_Province", "Antioch_Province", "Alexandria_Province"],
-    islam = ["Mecca_Province", "Medina_Province", "Jerusalem_Province"],
+    catholic = ["Jerusalem_Province", "Roman_Province", "Antioch_Province", "Alexandria_Province"],
+    islam = ["Jedda_Province", "Jerusalem_Province", "Damascus_Province"],
     orthodox = ["Constantinople_Province", "Jerusalem_Province", "Antioch_Province", "Alexandria_Province"],
-    oriental = ["Jerusalem_Province", "Olane_Province", "Alexandria_Province", "Lalibela_Province"],
-    shia = ["Hilla_Province", "Mecca_Province", "Medina_Province", "Qom_Province", "Jerusalem_Province"],
-    ibadi = ["Sohar_Province", "Mecca_Province"],
-    tengriism = ["DLVA9_East_Upper_Irtysh_Region", "Ojum_Province"],
-    pagan = ["Gepidae_Kome_Province", "Kaunas_Province"],
-    african = ["DLVA8R_Ife_Core_Region", "DLVA8R_Benin_Core_Region"],
-    sun = ["Amaxac_Tlalli_province", "Chiapan_Milli_province", "Holmul_Kax_province"],
-    spirit = ["Quarai_Bikeyand_province", "Quivira_Bikeyand_province", "Placetas_Lu_province"],
+    pagan = ["Tenochtitlan_Province", "Cholula_Province"],
 }
 
 // ---------------------------------------------------------------- state
@@ -104,6 +105,17 @@ local function store() {
     } catch (e) { log("persistent unavailable: " + e) }
     if (!("dlvaVictoriesVolatile" in getroottable())) ::dlvaVictoriesVolatile <- { won = {}, streak = {}, lastTurn = -1, news = [] }
     return ::dlvaVictoriesVolatile
+}
+// The campaign's year, and the year it began; null / the first year seen when the engine cannot say.
+local function yearNow() {
+    try { local y = ::Campaign.current().year; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    return null
+}
+local function startYear() {
+    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    local s = store()
+    if (!("year0" in s)) { local y = yearNow(); if (y == null) return 0; s.year0 <- y }
+    return s.year0
 }
 local function news(text) {
     local s = store()
@@ -307,9 +319,10 @@ local function checkFaction(f, t) {
                   "Every seat of this crown is yours. Your ruler takes the style " + c.title + ".")
     }
     // endurance
-    if (t >= CFG.enduranceTurn)
+    local yr = yearNow()
+    if (yr != null ? yr >= CFG.enduranceYear : t >= CFG.enduranceTurn)
         award(f, "endurance", "endurance", "Survivor of the Age",
-              "The year 1300 finds your realm still standing, when so many of 1180 have fallen.")
+              "The year " + CFG.enduranceYear + " finds your realm still standing, when so many others have fallen.")
 }
 
 local function onTurn() {
@@ -378,9 +391,11 @@ local function progress(f) {
                   frac = (frac(hubs, HUBS.min) + frac(cash, HUBS.money) + frac(tt, HUBS.turns)) / 3.0, sort = 61,
                   tip = "Hold " + HUBS.min + " trading cities with " + HUBS.money + " florins for " + HUBS.turns + " turns. Reward " + CFG.reward.trade + " florins." })
     local now = dlva_victories_turn()
-    rows.append({ won = hasWon(fn, "endurance"), kind = "endurance", label = "Survivor of the Age", sub = "Still stand in the year 1300",
-                  value = "turn " + now + " / " + CFG.enduranceTurn, frac = frac(now, CFG.enduranceTurn), sort = 99,
-                  tip = "Survive to turn " + CFG.enduranceTurn + ". Reward " + CFG.reward.endurance + " florins." })
+    local yr = yearNow(), y0 = startYear()
+    rows.append({ won = hasWon(fn, "endurance"), kind = "endurance", label = "Survivor of the Age", sub = "Still stand in the year " + CFG.enduranceYear,
+                  value = yr != null ? "year " + yr + " / " + CFG.enduranceYear : "turn " + now + " / " + CFG.enduranceTurn,
+                  frac = yr != null ? frac(yr - y0, CFG.enduranceYear - y0) : frac(now, CFG.enduranceTurn), sort = 99,
+                  tip = "Hold land until the year " + CFG.enduranceYear + ". Reward " + CFG.reward.endurance + " florins." })
     rows.sort(function(a, b) { if (a.won != b.won) return a.won ? -1 : 1; return a.sort <=> b.sort })
     return rows
 }

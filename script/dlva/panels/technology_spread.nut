@@ -19,7 +19,7 @@
 //
 //
 // Technology - faction-by-faction spread of military and civil techniques,
-// 1180-1550
+// from the campaign's first year on
 // The tables below were generated from a hand-edited table; here you edit them directly.
 //
 // Each round every faction rolls for each tech of its sphere that has reached
@@ -43,7 +43,7 @@
 //
 // Screen: "Technology" button under "Victories", or sq ::dlva_tech_toggle().
 // Console: sq ::dlva_tech_probe()   API check, logged;
-//          sq ::dlva_tech_grant("castile", "tech_oceanic_navigation")
+//          sq ::dlva_tech_grant("spain", "tech_oceanic_navigation")
 //          sq ::dlva_tech_force_turn()
 // Log lines start with "[TECH]". Save state: ::persistent.dlvaTech.
 // ============================================================================
@@ -80,53 +80,417 @@ local ui = { canvas = 0, open = false, font = null, title = null, toast = null, 
 
 // ---------------------------------------------------------------- settings
 local CFG = {
-    startYear = 1180, turnsPerYear = DLVA_TPY,
+    startYear = 1080, turnsPerYear = DLVA_TPY,   // used only when the campaign's year cannot be read
     ocean = true, oceanLoss = 0.5, norseLoss = 0.1,
     contact = true, contactRadius = 60,          // tiles
     epidemic = true, epiTurns = T4(12), epiSpread = 0.3, epiGarrisonLoss = 0.25,
     colonial = true, colonialCooldown = T4(20), colonialMoney = 8000,
-    colonialFactions = ["castile", "portugal", "aragon", "leon", "navarre", "england", "france", "venice", "genoa", "almohads", "ottomans", "rum", "sicily"],
+    colonialFactions = ["spain", "portugal", "england", "france", "venice", "moors", "turks", "sicily"],
     eventPicture = "points",
 }
 
-// ---------------------------------------------------------------- data
-local GEO = { contactX = 1400, norseY = 1488, reformY = 1195 }
+// ======================================================================== MODDER DATA
+// The rows below are the base game's grand campaign (its factions, regions, buildings and units).
+// GEO: contactX = Old World armies west of this tile column are in the New World; norseY = fleets north of this
+// row sail the northern route (lower losses); set it above the map's height when you have no such route.
+local GEO = { contactX = 40, norseY = 999, reformY = 999 }
 local PACE = { origin = 0.01, spread = 0.25 }
+// TECHS: year = earliest year; spheres = who can learn it; origins = homelands (MACRO_OF) where it is learned
+// first; baseP / neigh / war / port = the yearly chance and what a neighbour who knows it, a war with one, and a
+// port add; gates = [[building, level], ...] one of which the realm must have; unlocks / retires = units of
+// export_descr_unit.txt the realm may field, or stops fielding, once it knows the technique. Only the trebuchet
+// row changes recruitment here: the base game opens its own gunpowder units with the gunpowder_discovered event.
 local TECHS = [
-    { id = "tech_vertical_windmills", name = "Post and Vertical Windmills", year = 1185, spheres = ["europe"], origins = [], baseP = 0.006, neigh = 0.02, war = 0.0, port = 0.0, gates = [], contact = 0, unlocks = [], retires = [], desc = "Geared post windmills harness the wind on flatlands without fast rivers, and grain yields rise." },
-    { id = "tech_counterweight_siege", name = "Counterweight Trebuchet", year = 1190, spheres = ["europe", "mena"], origins = ["levant", "balkans", "anatolia", "italy"], baseP = 0.005, neigh = 0.025, war = 0.03, port = 0.0, gates = [["siege", 0], ["castle_siege", 0]], contact = 0, unlocks = ["NE Trebuchet", "EE Trebuchet", "GR Trebuchet", "ME Trebuchet", "AS Trebuchet"], retires = ["NE Mangonel", "EE Mangonel", "GR Mangonel", "ME Mangonel"], desc = "Heavy counterweight arms hurl great stones against the highest curtain walls." },
+    { id = "tech_vertical_windmills", name = "Post and Vertical Windmills", year = 1185, spheres = ["europe"], origins = ["british_isles", "france"], baseP = 0.006, neigh = 0.02, war = 0.0, port = 0.0, gates = [], contact = 0, unlocks = [], retires = [], desc = "Geared post windmills harness the wind on flatlands without fast rivers, and grain yields rise." },
+    { id = "tech_counterweight_siege", name = "Counterweight Trebuchet", year = 1190, spheres = ["europe", "mena"], origins = ["levant", "balkans", "anatolia", "italy"], baseP = 0.005, neigh = 0.025, war = 0.03, port = 0.0, gates = [["siege", 0], ["castle_siege", 0]], contact = 0, unlocks = ["NE Trebuchet", "EE Trebuchet", "GR Trebuchet", "ME Trebuchet", "AS Trebuchet"], retires = [], desc = "Heavy counterweight arms hurl great stones against the highest curtain walls." },
+    { id = "tech_sternpost_rudder", name = "Sternpost Rudder and Cog", year = 1200, spheres = ["europe"], origins = ["scandinavia", "germany", "british_isles"], baseP = 0.005, neigh = 0.02, war = 0.0, port = 0.02, gates = [["port", 0], ["castle_port", 0]], contact = 0, unlocks = [], retires = [], desc = "A rudder hung on the sternpost steers deep, round ships that carry more grain, wool and men." },
+    { id = "tech_paper_mills", name = "Paper Mills", year = 1150, spheres = ["mena", "europe"], origins = ["levant", "egypt", "iberia"], baseP = 0.004, neigh = 0.02, war = 0.0, port = 0.01, gates = [], contact = 0, unlocks = [], retires = [], desc = "Water-driven mills beat rags into paper, and chanceries and merchants keep cheaper records." },
+    { id = "tech_plate_armour", name = "Plate Armour", year = 1330, spheres = ["europe"], origins = ["italy", "germany"], baseP = 0.004, neigh = 0.03, war = 0.03, port = 0.0, gates = [["smith", 0], ["castle_smith", 0]], contact = 0, unlocks = [], retires = [], desc = "Shaped steel plates replace mail on the men who can pay for them." },
+    { id = "tech_gunpowder", name = "Gunpowder Artillery", year = 1320, spheres = ["europe", "mena"], origins = ["italy", "iberia", "anatolia", "levant"], baseP = 0.004, neigh = 0.03, war = 0.04, port = 0.0, gates = [["siege", 0], ["castle_siege", 0]], contact = 0, unlocks = [], retires = [], desc = "Saltpetre, sulphur and charcoal throw stone and iron shot from bound iron tubes." },
+    { id = "tech_pike_squares", name = "Pike Squares", year = 1420, spheres = ["europe"], origins = ["germany", "italy", "iberia"], baseP = 0.004, neigh = 0.03, war = 0.04, port = 0.0, gates = [["barracks", 0], ["castle_barracks", 0]], contact = 0, unlocks = [], retires = [], desc = "Deep blocks of drilled pikemen hold the field against any charge of horse." },
+    { id = "tech_printing", name = "The Printing Press", year = 1450, spheres = ["europe"], origins = ["germany"], baseP = 0.006, neigh = 0.04, war = 0.0, port = 0.01, gates = [], contact = 0, unlocks = [], retires = [], desc = "Movable metal type makes a hundred copies in the time a scribe makes one." },
+    { id = "tech_oceanic_navigation", name = "Oceanic Navigation", year = 1420, spheres = ["europe", "mena"], origins = ["iberia"], baseP = 0.003, neigh = 0.02, war = 0.0, port = 0.03, gates = [["port", 0]], contact = 0, unlocks = [], retires = [], desc = "The caravel, the quadrant and the wind charts of the Atlantic open the ocean to those who dare it." },
     // Add your own rows in the same shape.
 ]
+// SPHERE_OF: faction (descr_sm_factions.txt) -> sphere. A faction with no row learns nothing.
 local SPHERE_OF = {
-    abbasids = "mena",
-    abenaki_communities = "woodland",
+    england = "europe",
+    france = "europe",
+    hre = "europe",
+    spain = "europe",
+    venice = "europe",
+    sicily = "europe",
+    milan = "europe",
+    scotland = "europe",
+    byzantium = "europe",
+    russia = "europe",
+    denmark = "europe",
+    portugal = "europe",
+    poland = "europe",
+    hungary = "europe",
+    papal_states = "europe",
+    normans = "europe",
+    saxons = "europe",
+    moors = "mena",
+    turks = "mena",
+    egypt = "mena",
+    mongols = "mena",
+    timurids = "mena",
+    aztecs = "meso",
     // Add your own rows in the same shape.
 }
-local CONTACT_ACCESS = { africa_west = ["mena", "europe"], africa_east = ["mena"], africa_central = ["mena", "europe"] }
+// A sphere listed here can also learn the techniques of other spheres, but only after contact with them.
+local CONTACT_ACCESS = { meso = ["europe"] }
+// MACRO_OF: region -> homeland, for the origins of TECHS.
 local MACRO_OF = {
-    ["Abunis_Province"] = "steppe",
+    ["Inverness_Province"] = "british_isles",
+    ["Edinburgh_Province"] = "british_isles",
+    ["York_Province"] = "british_isles",
+    ["Nottingham_Province"] = "british_isles",
+    ["London_Province"] = "british_isles",
+    ["Caernarvon_Province"] = "british_isles",
+    ["Dublin_Province"] = "british_isles",
+    ["Paris_Province"] = "france",
+    ["Rheims_Province"] = "france",
+    ["Caen_Province"] = "france",
+    ["Rennes_Province"] = "france",
+    ["Angers_Province"] = "france",
+    ["Bordeaux_Province"] = "france",
+    ["Toulouse_Province"] = "france",
+    ["Marseille_Province"] = "france",
+    ["Dijon_Province"] = "france",
+    ["Metz_Province"] = "france",
+    ["Bruges_Province"] = "france",
+    ["Antwerp_Province"] = "france",
+    ["Hamburg_Province"] = "germany",
+    ["Magdeburg_Province"] = "germany",
+    ["Frankfurt_Province"] = "germany",
+    ["Nuremburg_Province"] = "germany",
+    ["Hohenstauffen_Province"] = "germany",
+    ["Innsbruck_Province"] = "germany",
+    ["Bern_Province"] = "germany",
+    ["Vienna_Province"] = "germany",
+    ["Prague_Province"] = "germany",
+    ["Breslau_Province"] = "germany",
+    ["Stettin_Province"] = "germany",
+    ["Milan_Province"] = "italy",
+    ["Venice_Province"] = "italy",
+    ["Genoa_Province"] = "italy",
+    ["Bologna_Province"] = "italy",
+    ["Florence_Province"] = "italy",
+    ["Roman_Province"] = "italy",
+    ["Naples_Province"] = "italy",
+    ["Palermo_Province"] = "italy",
+    ["Cagliari_Province"] = "italy",
+    ["Ajaccio_Province"] = "italy",
+    ["Leon_Province"] = "iberia",
+    ["Toledo_Province"] = "iberia",
+    ["Pamplona_Province"] = "iberia",
+    ["Zaragoza_Province"] = "iberia",
+    ["Lisbon_Province"] = "iberia",
+    ["Cordoba_Province"] = "iberia",
+    ["Valencia_Province"] = "iberia",
+    ["Granada_Province"] = "iberia",
+    ["Oslo_Province"] = "scandinavia",
+    ["Stockholm_Province"] = "scandinavia",
+    ["Arhus_Province"] = "scandinavia",
+    ["Helsinki_Province"] = "scandinavia",
+    ["Cracow_Province"] = "east_europe",
+    ["Thorn_Province"] = "east_europe",
+    ["Riga_Province"] = "east_europe",
+    ["Vilnius_Province"] = "east_europe",
+    ["Halych_Province"] = "east_europe",
+    ["Budapest_Province"] = "east_europe",
+    ["Zagreb_Province"] = "east_europe",
+    ["Bran_Province"] = "east_europe",
+    ["Iasi_Province"] = "east_europe",
+    ["Bucharest_Province"] = "east_europe",
+    ["Novgorod_Province"] = "rus",
+    ["Moscow_Province"] = "rus",
+    ["Smolensk_Province"] = "rus",
+    ["Kiev_Province"] = "rus",
+    ["Ryazan_Province"] = "rus",
+    ["Volga-Bulgar_Province"] = "rus",
+    ["Sarkel_Province"] = "rus",
+    ["Caffa_Province"] = "rus",
+    ["Constantinople_Province"] = "balkans",
+    ["Thessalonica_Province"] = "balkans",
+    ["Corinth_Province"] = "balkans",
+    ["Durazzo_Province"] = "balkans",
+    ["Sofia_Province"] = "balkans",
+    ["Ragusa_Province"] = "balkans",
+    ["Nicaea_Province"] = "anatolia",
+    ["Smyrna_Province"] = "anatolia",
+    ["Iconium_Province"] = "anatolia",
+    ["Caesarea_Province"] = "anatolia",
+    ["Trebizond_Province"] = "anatolia",
+    ["Adana_Province"] = "anatolia",
+    ["Tbilisi_Province"] = "anatolia",
+    ["Yerevan_Province"] = "anatolia",
+    ["Antioch_Province"] = "levant",
+    ["Aleppo_Province"] = "levant",
+    ["Edessa_Province"] = "levant",
+    ["Damascus_Province"] = "levant",
     ["Acre_Province"] = "levant",
+    ["Jerusalem_Province"] = "levant",
+    ["Gaza_Province"] = "levant",
+    ["Mosul_Province"] = "levant",
+    ["Baghdad_Province"] = "levant",
+    ["Jedda_Province"] = "levant",
+    ["Cairo_Province"] = "egypt",
+    ["Alexandria_Province"] = "egypt",
+    ["Dongola_Province"] = "egypt",
+    ["Marrakesh_Province"] = "maghreb",
+    ["Algiers_Province"] = "maghreb",
+    ["Tunis_Province"] = "maghreb",
+    ["Tripoli_Province"] = "maghreb",
+    ["Arguin_Province"] = "maghreb",
+    ["Timbuktu_Province"] = "maghreb",
+    ["Tenochtitlan_Province"] = "mexico",
+    ["Tlaxcala_Province"] = "mexico",
+    ["Cholula_Province"] = "mexico",
     // Add your own rows in the same shape.
 }
+// ADJ, COAST and RTILE below were drafted by tools/build_tech_geo.py from the campaign's map_regions.tga.
 local ADJ = {
-    ["Abaco_Lu_province"] = ["Florida_Cuba_Lu_province", "Potano_Lu_province"],
-    ["Abalessa_Province"] = ["Byntha_Province", "Geva_Province", "Ghadames_Province", "Gira_Province", "Sabae_Africa_Province", "Thabudis_Province", "Uddita_Province", "Vellegia_Province"],
-    // Add your own rows in the same shape.
+    ["Acre_Province"] = ["Antioch_Province", "Damascus_Province", "Jerusalem_Province"],
+    ["Adana_Province"] = ["Antioch_Province", "Caesarea_Province", "Edessa_Province", "Iconium_Province", "Trebizond_Province", "Yerevan_Province"],
+    ["Ajaccio_Province"] = [],
+    ["Aleppo_Province"] = ["Antioch_Province", "Damascus_Province", "Edessa_Province", "Jedda_Province"],
+    ["Alexandria_Province"] = ["Cairo_Province", "Gaza_Province", "Tripoli_Province"],
+    ["Algiers_Province"] = ["Marrakesh_Province", "Timbuktu_Province", "Tripoli_Province", "Tunis_Province"],
+    ["Angers_Province"] = ["Bordeaux_Province", "Caen_Province", "Dijon_Province", "Paris_Province", "Rennes_Province", "Toulouse_Province"],
+    ["Antioch_Province"] = ["Acre_Province", "Adana_Province", "Aleppo_Province", "Damascus_Province", "Edessa_Province"],
+    ["Antwerp_Province"] = ["Bruges_Province", "Frankfurt_Province", "Hamburg_Province", "Metz_Province"],
+    ["Arguin_Province"] = ["Marrakesh_Province", "Timbuktu_Province"],
+    ["Arhus_Province"] = ["Hamburg_Province"],
+    ["Baghdad_Province"] = ["Jedda_Province", "Mosul_Province", "Yerevan_Province"],
+    ["Bern_Province"] = ["Dijon_Province", "Hohenstauffen_Province", "Innsbruck_Province", "Metz_Province", "Milan_Province"],
+    ["Bologna_Province"] = ["Florence_Province", "Milan_Province", "Naples_Province", "Roman_Province", "Venice_Province"],
+    ["Bordeaux_Province"] = ["Angers_Province", "Pamplona_Province", "Rennes_Province", "Toulouse_Province", "Zaragoza_Province"],
+    ["Bran_Province"] = ["Bucharest_Province", "Budapest_Province", "Cracow_Province", "Iasi_Province", "Sofia_Province"],
+    ["Brazil"] = [],
+    ["Breslau_Province"] = ["Cracow_Province", "Frankfurt_Province", "Magdeburg_Province", "Prague_Province"],
+    ["Bruges_Province"] = ["Antwerp_Province", "Caen_Province", "Metz_Province", "Paris_Province", "Rheims_Province"],
+    ["Bucharest_Province"] = ["Bran_Province", "Iasi_Province", "Sofia_Province"],
+    ["Budapest_Province"] = ["Bran_Province", "Cracow_Province", "Prague_Province", "Sofia_Province", "Vienna_Province", "Zagreb_Province"],
+    ["Caen_Province"] = ["Angers_Province", "Bruges_Province", "Paris_Province", "Rennes_Province"],
+    ["Caernarvon_Province"] = ["London_Province", "Nottingham_Province", "York_Province"],
+    ["Caesarea_Province"] = ["Adana_Province", "Iconium_Province", "Trebizond_Province"],
+    ["Caffa_Province"] = ["Kiev_Province", "Sarkel_Province"],
+    ["Cagliari_Province"] = [],
+    ["Cairo_Province"] = ["Alexandria_Province", "Dongola_Province", "Gaza_Province", "Tripoli_Province"],
+    ["Caribbean_Isles"] = [],
+    ["Cholula_Province"] = ["Tenochtitlan_Province", "Tlaxcala_Province"],
+    ["Constantinople_Province"] = ["Sofia_Province", "Thessalonica_Province"],
+    ["Cordoba_Province"] = ["Granada_Province", "Leon_Province", "Lisbon_Province", "Toledo_Province", "Valencia_Province"],
+    ["Corinth_Province"] = ["Thessalonica_Province"],
+    ["Cracow_Province"] = ["Bran_Province", "Breslau_Province", "Budapest_Province", "Halych_Province", "Iasi_Province", "Magdeburg_Province", "Prague_Province", "Stettin_Province", "Thorn_Province"],
+    ["Damascus_Province"] = ["Acre_Province", "Aleppo_Province", "Antioch_Province", "Jedda_Province", "Jerusalem_Province"],
+    ["Dijon_Province"] = ["Angers_Province", "Bern_Province", "Marseille_Province", "Metz_Province", "Milan_Province", "Paris_Province", "Rheims_Province", "Toulouse_Province"],
+    ["Dongola_Province"] = ["Cairo_Province", "Tripoli_Province"],
+    ["Dublin_Province"] = [],
+    ["Durazzo_Province"] = ["Ragusa_Province", "Thessalonica_Province", "Zagreb_Province"],
+    ["Edessa_Province"] = ["Adana_Province", "Aleppo_Province", "Antioch_Province", "Jedda_Province", "Mosul_Province", "Yerevan_Province"],
+    ["Edinburgh_Province"] = ["Inverness_Province", "York_Province"],
+    ["Florence_Province"] = ["Bologna_Province", "Genoa_Province", "Milan_Province", "Roman_Province"],
+    ["Frankfurt_Province"] = ["Antwerp_Province", "Breslau_Province", "Hamburg_Province", "Hohenstauffen_Province", "Magdeburg_Province", "Metz_Province", "Nuremburg_Province", "Prague_Province"],
+    ["Gaza_Province"] = ["Alexandria_Province", "Cairo_Province", "Jedda_Province", "Jerusalem_Province"],
+    ["Genoa_Province"] = ["Florence_Province", "Marseille_Province", "Milan_Province"],
+    ["Granada_Province"] = ["Cordoba_Province"],
+    ["Halych_Province"] = ["Cracow_Province", "Iasi_Province", "Kiev_Province", "Thorn_Province", "Vilnius_Province"],
+    ["Hamburg_Province"] = ["Antwerp_Province", "Arhus_Province", "Frankfurt_Province", "Magdeburg_Province", "Stettin_Province"],
+    ["Helsinki_Province"] = ["Novgorod_Province"],
+    ["Hohenstauffen_Province"] = ["Bern_Province", "Frankfurt_Province", "Innsbruck_Province", "Metz_Province", "Nuremburg_Province"],
+    ["Iasi_Province"] = ["Bran_Province", "Bucharest_Province", "Cracow_Province", "Halych_Province", "Kiev_Province"],
+    ["Iconium_Province"] = ["Adana_Province", "Caesarea_Province", "Nicaea_Province", "Smyrna_Province", "Trebizond_Province"],
+    ["Innsbruck_Province"] = ["Bern_Province", "Hohenstauffen_Province", "Milan_Province", "Nuremburg_Province", "Venice_Province", "Vienna_Province"],
+    ["Inverness_Province"] = ["Edinburgh_Province"],
+    ["Isle_of_Crete"] = [],
+    ["Isle_of_Cyprus"] = [],
+    ["Isle_of_Rhodes"] = [],
+    ["Jedda_Province"] = ["Aleppo_Province", "Baghdad_Province", "Damascus_Province", "Edessa_Province", "Gaza_Province", "Jerusalem_Province", "Mosul_Province"],
+    ["Jerusalem_Province"] = ["Acre_Province", "Damascus_Province", "Gaza_Province", "Jedda_Province"],
+    ["Kiev_Province"] = ["Caffa_Province", "Halych_Province", "Iasi_Province", "Ryazan_Province", "Sarkel_Province", "Vilnius_Province"],
+    ["Leon_Province"] = ["Cordoba_Province", "Lisbon_Province", "Toledo_Province"],
+    ["Lisbon_Province"] = ["Cordoba_Province", "Leon_Province"],
+    ["London_Province"] = ["Caernarvon_Province", "Nottingham_Province"],
+    ["Magdeburg_Province"] = ["Breslau_Province", "Cracow_Province", "Frankfurt_Province", "Hamburg_Province", "Stettin_Province"],
+    ["Marrakesh_Province"] = ["Algiers_Province", "Arguin_Province", "Timbuktu_Province"],
+    ["Marseille_Province"] = ["Dijon_Province", "Genoa_Province", "Milan_Province", "Toulouse_Province"],
+    ["Metz_Province"] = ["Antwerp_Province", "Bern_Province", "Bruges_Province", "Dijon_Province", "Frankfurt_Province", "Hohenstauffen_Province", "Rheims_Province"],
+    ["Milan_Province"] = ["Bern_Province", "Bologna_Province", "Dijon_Province", "Florence_Province", "Genoa_Province", "Innsbruck_Province", "Marseille_Province", "Venice_Province"],
+    ["Moscow_Province"] = ["Novgorod_Province", "Ryazan_Province", "Smolensk_Province", "Volga-Bulgar_Province"],
+    ["Mosul_Province"] = ["Baghdad_Province", "Edessa_Province", "Jedda_Province", "Yerevan_Province"],
+    ["Naples_Province"] = ["Bologna_Province", "Roman_Province"],
+    ["Nicaea_Province"] = ["Iconium_Province", "Smyrna_Province", "Trebizond_Province"],
+    ["North_America"] = [],
+    ["Nottingham_Province"] = ["Caernarvon_Province", "London_Province", "York_Province"],
+    ["Novgorod_Province"] = ["Helsinki_Province", "Moscow_Province", "Riga_Province", "Smolensk_Province", "Vilnius_Province"],
+    ["Nuremburg_Province"] = ["Frankfurt_Province", "Hohenstauffen_Province", "Innsbruck_Province", "Prague_Province", "Vienna_Province"],
+    ["Oslo_Province"] = ["Stockholm_Province"],
+    ["Palermo_Province"] = [],
+    ["Pamplona_Province"] = ["Bordeaux_Province", "Toledo_Province", "Zaragoza_Province"],
+    ["Paris_Province"] = ["Angers_Province", "Bruges_Province", "Caen_Province", "Dijon_Province", "Rheims_Province"],
+    ["Prague_Province"] = ["Breslau_Province", "Budapest_Province", "Cracow_Province", "Frankfurt_Province", "Nuremburg_Province", "Vienna_Province"],
+    ["Ragusa_Province"] = ["Durazzo_Province", "Venice_Province", "Zagreb_Province"],
+    ["Rennes_Province"] = ["Angers_Province", "Bordeaux_Province", "Caen_Province"],
+    ["Rheims_Province"] = ["Bruges_Province", "Dijon_Province", "Metz_Province", "Paris_Province"],
+    ["Riga_Province"] = ["Novgorod_Province", "Thorn_Province", "Vilnius_Province"],
+    ["Roman_Province"] = ["Bologna_Province", "Florence_Province", "Naples_Province"],
+    ["Ryazan_Province"] = ["Kiev_Province", "Moscow_Province", "Sarkel_Province", "Smolensk_Province", "Vilnius_Province", "Volga-Bulgar_Province"],
+    ["Sarkel_Province"] = ["Caffa_Province", "Kiev_Province", "Ryazan_Province", "Tbilisi_Province", "Volga-Bulgar_Province"],
+    ["Smolensk_Province"] = ["Moscow_Province", "Novgorod_Province", "Ryazan_Province", "Vilnius_Province"],
+    ["Smyrna_Province"] = ["Iconium_Province", "Nicaea_Province"],
+    ["Sofia_Province"] = ["Bran_Province", "Bucharest_Province", "Budapest_Province", "Constantinople_Province", "Thessalonica_Province", "Zagreb_Province"],
+    ["Stettin_Province"] = ["Cracow_Province", "Hamburg_Province", "Magdeburg_Province", "Thorn_Province"],
+    ["Stockholm_Province"] = ["Oslo_Province"],
+    ["Tbilisi_Province"] = ["Sarkel_Province", "Trebizond_Province", "Yerevan_Province"],
+    ["Tenochtitlan_Province"] = ["Cholula_Province"],
+    ["Thessalonica_Province"] = ["Constantinople_Province", "Corinth_Province", "Durazzo_Province", "Sofia_Province", "Zagreb_Province"],
+    ["Thorn_Province"] = ["Cracow_Province", "Halych_Province", "Riga_Province", "Stettin_Province", "Vilnius_Province"],
+    ["Timbuktu_Province"] = ["Algiers_Province", "Arguin_Province", "Marrakesh_Province", "Tripoli_Province"],
+    ["Tlaxcala_Province"] = ["Cholula_Province"],
+    ["Toledo_Province"] = ["Cordoba_Province", "Leon_Province", "Pamplona_Province", "Valencia_Province", "Zaragoza_Province"],
+    ["Toulouse_Province"] = ["Angers_Province", "Bordeaux_Province", "Dijon_Province", "Marseille_Province", "Zaragoza_Province"],
+    ["Trebizond_Province"] = ["Adana_Province", "Caesarea_Province", "Iconium_Province", "Nicaea_Province", "Tbilisi_Province", "Yerevan_Province"],
+    ["Tripoli_Province"] = ["Alexandria_Province", "Algiers_Province", "Cairo_Province", "Dongola_Province", "Timbuktu_Province", "Tunis_Province"],
+    ["Tunis_Province"] = ["Algiers_Province", "Tripoli_Province"],
+    ["Valencia_Province"] = ["Cordoba_Province", "Toledo_Province", "Zaragoza_Province"],
+    ["Venice_Province"] = ["Bologna_Province", "Innsbruck_Province", "Milan_Province", "Ragusa_Province", "Vienna_Province", "Zagreb_Province"],
+    ["Vienna_Province"] = ["Budapest_Province", "Innsbruck_Province", "Nuremburg_Province", "Prague_Province", "Venice_Province", "Zagreb_Province"],
+    ["Vilnius_Province"] = ["Halych_Province", "Kiev_Province", "Novgorod_Province", "Riga_Province", "Ryazan_Province", "Smolensk_Province", "Thorn_Province"],
+    ["Volga-Bulgar_Province"] = ["Moscow_Province", "Ryazan_Province", "Sarkel_Province"],
+    ["Yerevan_Province"] = ["Adana_Province", "Baghdad_Province", "Edessa_Province", "Mosul_Province", "Tbilisi_Province", "Trebizond_Province"],
+    ["York_Province"] = ["Caernarvon_Province", "Edinburgh_Province", "Nottingham_Province"],
+    ["Zagreb_Province"] = ["Budapest_Province", "Durazzo_Province", "Ragusa_Province", "Sofia_Province", "Thessalonica_Province", "Venice_Province", "Vienna_Province"],
+    ["Zaragoza_Province"] = ["Bordeaux_Province", "Pamplona_Province", "Toledo_Province", "Toulouse_Province", "Valencia_Province"],
 }
-local COAST = { ["Abaco_Lu_province"] = true, ["Acoma_Bikeyand_province"] = true, /* TEMPLATE-DATA: 653 more removed */ }
-local AMERICAS = { ["Abaco_Lu_province"] = true, ["Acoma_Bikeyand_province"] = true, /* TEMPLATE-DATA: 312 more removed */ }
+local COAST = { ["Acre_Province"] = true, ["Adana_Province"] = true, ["Ajaccio_Province"] = true, ["Alexandria_Province"] = true, ["Algiers_Province"] = true, ["Antioch_Province"] = true, ["Antwerp_Province"] = true, ["Arguin_Province"] = true, ["Arhus_Province"] = true, ["Bologna_Province"] = true, ["Bordeaux_Province"] = true, ["Brazil"] = true, ["Bruges_Province"] = true, ["Bucharest_Province"] = true, ["Caen_Province"] = true, ["Caernarvon_Province"] = true, ["Caffa_Province"] = true, ["Cagliari_Province"] = true, ["Cairo_Province"] = true, ["Caribbean_Isles"] = true, ["Cholula_Province"] = true, ["Constantinople_Province"] = true, ["Cordoba_Province"] = true, ["Corinth_Province"] = true, ["Damascus_Province"] = true, ["Dongola_Province"] = true, ["Dublin_Province"] = true, ["Durazzo_Province"] = true, ["Edinburgh_Province"] = true, ["Florence_Province"] = true, ["Gaza_Province"] = true, ["Genoa_Province"] = true, ["Granada_Province"] = true, ["Hamburg_Province"] = true, ["Helsinki_Province"] = true, ["Iasi_Province"] = true, ["Iconium_Province"] = true, ["Inverness_Province"] = true, ["Isle_of_Crete"] = true, ["Isle_of_Cyprus"] = true, ["Isle_of_Rhodes"] = true, ["Jedda_Province"] = true, ["Jerusalem_Province"] = true, ["Kiev_Province"] = true, ["Leon_Province"] = true, ["Lisbon_Province"] = true, ["London_Province"] = true, ["Marrakesh_Province"] = true, ["Marseille_Province"] = true, ["Naples_Province"] = true, ["Nicaea_Province"] = true, ["North_America"] = true, ["Nottingham_Province"] = true, ["Novgorod_Province"] = true, ["Oslo_Province"] = true, ["Palermo_Province"] = true, ["Pamplona_Province"] = true, ["Ragusa_Province"] = true, ["Rennes_Province"] = true, ["Riga_Province"] = true, ["Roman_Province"] = true, ["Sarkel_Province"] = true, ["Smyrna_Province"] = true, ["Sofia_Province"] = true, ["Stettin_Province"] = true, ["Stockholm_Province"] = true, ["Tbilisi_Province"] = true, ["Tenochtitlan_Province"] = true, ["Thessalonica_Province"] = true, ["Thorn_Province"] = true, ["Timbuktu_Province"] = true, ["Tlaxcala_Province"] = true, ["Toledo_Province"] = true, ["Toulouse_Province"] = true, ["Trebizond_Province"] = true, ["Tripoli_Province"] = true, ["Tunis_Province"] = true, ["Valencia_Province"] = true, ["Venice_Province"] = true, ["Yerevan_Province"] = true, ["York_Province"] = true, ["Zaragoza_Province"] = true }
+// The New World: regions whose peoples meet the Old World only when it arrives.
+local AMERICAS = { ["Tenochtitlan_Province"] = true, ["Tlaxcala_Province"] = true, ["Cholula_Province"] = true,
+    ["North_America"] = true, ["Caribbean_Isles"] = true, ["Brazil"] = true }
 ::dlvaIsAmericas <- function(regionName) { return regionName in AMERICAS }   // inventions_charters_envoys reads this
 local RTILE = {
-    ["Abaco_Lu_province"] = [1218, 612],
-    ["Abalessa_Province"] = [2521, 626],
-    // Add your own rows in the same shape.
+    ["Acre_Province"] = [251, 57],
+    ["Adana_Province"] = [246, 76],
+    ["Ajaccio_Province"] = [131, 92],
+    ["Aleppo_Province"] = [257, 73],
+    ["Alexandria_Province"] = [230, 38],
+    ["Algiers_Province"] = [103, 66],
+    ["Angers_Province"] = [102, 126],
+    ["Antioch_Province"] = [251, 73],
+    ["Antwerp_Province"] = [120, 144],
+    ["Arguin_Province"] = [31, 20],
+    ["Arhus_Province"] = [141, 166],
+    ["Baghdad_Province"] = [291, 70],
+    ["Bern_Province"] = [129, 119],
+    ["Bologna_Province"] = [143, 105],
+    ["Bordeaux_Province"] = [97, 114],
+    ["Bran_Province"] = [196, 114],
+    ["Brazil"] = [7, 75],
+    ["Breslau_Province"] = [163, 143],
+    ["Bruges_Province"] = [115, 143],
+    ["Bucharest_Province"] = [201, 109],
+    ["Budapest_Province"] = [172, 122],
+    ["Caen_Province"] = [104, 134],
+    ["Caernarvon_Province"] = [94, 157],
+    ["Caesarea_Province"] = [245, 85],
+    ["Caffa_Province"] = [233, 117],
+    ["Cagliari_Province"] = [132, 76],
+    ["Cairo_Province"] = [235, 32],
+    ["Caribbean_Isles"] = [23, 159],
+    ["Cholula_Province"] = [2, 131],
+    ["Constantinople_Province"] = [213, 92],
+    ["Cordoba_Province"] = [71, 80],
+    ["Corinth_Province"] = [191, 71],
+    ["Cracow_Province"] = [174, 136],
+    ["Damascus_Province"] = [259, 64],
+    ["Dijon_Province"] = [121, 122],
+    ["Dongola_Province"] = [228, 2],
+    ["Dublin_Province"] = [90, 162],
+    ["Durazzo_Province"] = [175, 87],
+    ["Edessa_Province"] = [265, 80],
+    ["Edinburgh_Province"] = [102, 174],
+    ["Florence_Province"] = [142, 100],
+    ["Frankfurt_Province"] = [138, 139],
+    ["Gaza_Province"] = [249, 44],
+    ["Genoa_Province"] = [133, 104],
+    ["Granada_Province"] = [77, 73],
+    ["Halych_Province"] = [192, 140],
+    ["Hamburg_Province"] = [141, 154],
+    ["Helsinki_Province"] = [188, 186],
+    ["Hohenstauffen_Province"] = [132, 126],
+    ["Iasi_Province"] = [205, 125],
+    ["Iconium_Province"] = [232, 76],
+    ["Innsbruck_Province"] = [143, 120],
+    ["Inverness_Province"] = [99, 181],
+    ["Isle_of_Crete"] = [202, 57],
+    ["Isle_of_Cyprus"] = [241, 65],
+    ["Isle_of_Rhodes"] = [214, 65],
+    ["Jedda_Province"] = [268, 13],
+    ["Jerusalem_Province"] = [254, 51],
+    ["Kiev_Province"] = [217, 139],
+    ["Leon_Province"] = [74, 104],
+    ["Lisbon_Province"] = [55, 88],
+    ["London_Province"] = [109, 147],
+    ["Magdeburg_Province"] = [148, 147],
+    ["Marrakesh_Province"] = [55, 54],
+    ["Marseille_Province"] = [120, 99],
+    ["Metz_Province"] = [125, 131],
+    ["Milan_Province"] = [136, 111],
+    ["Moscow_Province"] = [235, 169],
+    ["Mosul_Province"] = [281, 79],
+    ["Naples_Province"] = [157, 82],
+    ["Nicaea_Province"] = [216, 88],
+    ["North_America"] = [19, 175],
+    ["Nottingham_Province"] = [107, 155],
+    ["Novgorod_Province"] = [202, 179],
+    ["Nuremburg_Province"] = [147, 132],
+    ["Oslo_Province"] = [142, 187],
+    ["Palermo_Province"] = [150, 70],
+    ["Pamplona_Province"] = [90, 101],
+    ["Paris_Province"] = [113, 131],
+    ["Prague_Province"] = [157, 136],
+    ["Ragusa_Province"] = [168, 95],
+    ["Rennes_Province"] = [94, 130],
+    ["Rheims_Province"] = [119, 133],
+    ["Riga_Province"] = [181, 174],
+    ["Roman_Province"] = [147, 90],
+    ["Ryazan_Province"] = [244, 158],
+    ["Sarkel_Province"] = [258, 134],
+    ["Smolensk_Province"] = [212, 162],
+    ["Smyrna_Province"] = [209, 73],
+    ["Sofia_Province"] = [194, 99],
+    ["Stettin_Province"] = [155, 155],
+    ["Stockholm_Province"] = [167, 183],
+    ["Tbilisi_Province"] = [278, 109],
+    ["Tenochtitlan_Province"] = [3, 116],
+    ["Thessalonica_Province"] = [190, 85],
+    ["Thorn_Province"] = [169, 151],
+    ["Timbuktu_Province"] = [68, 10],
+    ["Tlaxcala_Province"] = [4, 146],
+    ["Toledo_Province"] = [78, 90],
+    ["Toulouse_Province"] = [105, 104],
+    ["Trebizond_Province"] = [258, 104],
+    ["Tripoli_Province"] = [150, 40],
+    ["Tunis_Province"] = [136, 63],
+    ["Valencia_Province"] = [92, 83],
+    ["Venice_Province"] = [146, 108],
+    ["Vienna_Province"] = [163, 124],
+    ["Vilnius_Province"] = [189, 158],
+    ["Volga-Bulgar_Province"] = [281, 163],
+    ["Yerevan_Province"] = [278, 101],
+    ["York_Province"] = [106, 164],
+    ["Zagreb_Province"] = [160, 108],
+    ["Zaragoza_Province"] = [93, 95],
 }
-local LANDING = ["Naucalpan_Milli_province", "Teotlal_Milli_province", "Pinar_Lu_province", "DLVA8_Sao_Francisco_Northern_Reach_Region", "Mayaimi_Lu_province", "Quirigua_Ha_province"]
-local OCEAN = {
-    [312] = [1677, 2214],
-    [313] = [1674, 2214],
-    // Add your own rows in the same shape.
-}
+// Where AI sea powers land first.
+local LANDING = ["Caribbean_Isles", "North_America", "Brazil"]
+// OCEAN: map row -> [first, last] column of open ocean on that row, where fleets without oceanic navigation lose
+// crew. Empty here: the base game keeps the Atlantic closed itself until the world is known to be round.
+local OCEAN = {}
+// ==================================================================== END MODDER DATA
 
 // ---------------------------------------------------------------- state
 local function store() {
@@ -156,7 +520,14 @@ local function turnNo() {
     try { return ::Campaign.current().turnNumber } catch (e) {}
     return 0
 }
-local function yearNow() { return CFG.startYear + turnNo() / CFG.turnsPerYear }
+local function yearNow() {
+    try { local y = ::Campaign.current().year; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    return CFG.startYear + turnNo() / CFG.turnsPerYear
+}
+local function firstYear() {
+    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    return CFG.startYear
+}
 local function factions() {
     local out = []
     try {
@@ -392,7 +763,7 @@ local function testCounterNames() {
 }
 
 // ---------------------------------------------------------------- learning
-local POWDER = ["tech_early_gunpowder", "tech_eu_gunpowder_bombards"]
+local POWDER = ["tech_gunpowder"]
 local function counterNow(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { return -1 } }
 local function worldCounters() {
     local s = store(), on = false
@@ -648,7 +1019,7 @@ local function rows(me) {
         local e = eligible(fn, t)
         if (e == null) continue
         local has = hasTech(fn, t.id), val = "", p = 0.0, state = 0
-        if (has) { val = "Learned " + (CFG.startYear + store().has[fn][t.id] / CFG.turnsPerYear); state = 0 }
+        if (has) { val = "Learned " + (firstYear() + store().has[fn][t.id] / CFG.turnsPerYear); state = 0 }
         else if (y < t.year) { val = "Not before " + t.year; state = 2 }
         else {
             p = chance(fn, t); state = 1

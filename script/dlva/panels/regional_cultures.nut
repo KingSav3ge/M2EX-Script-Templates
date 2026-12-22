@@ -18,8 +18,8 @@
 // module in <game>\script\modules\. The tables below were generated;
 // here you edit them directly.
 //
-// Each of the 77 regional cultures carries an ethos and up to three traditions
-// (from CK3), applied as building effects in its own regions (EDB, core
+// Each regional culture carries an ethos and up to three traditions,
+// applied as building effects in its own regions (EDB, core
 // buildings, gated on the region's rcg/rcs tags), and a cultural regiment
 // recruited there by realms that own the unit.
 // Culture clash: once a year a town of a regional culture that sits outside the
@@ -43,14 +43,64 @@ local function log(m) { try { println(P + m) } catch (e) {} }
 local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
 local CFG = { clashTurns = T4(80), clashTurmoil = 1 }   // 20 years
 
+// ======================================================================== MODDER DATA
+// REGION_RC: region (as named in descr_regions.txt) -> the people who live there (a key of RC). A region with
+// no row has no regional culture. The rows below use the base game's grand campaign.
 local REGION_RC = {
-    ["Abaco_Lu_province"] = "caribbean",
-    ["Abalessa_Province"] = "tuareg",
+    ["London_Province"] = "english",
+    ["Nottingham_Province"] = "english",
+    ["York_Province"] = "english",
+    ["Dublin_Province"] = "celtic",
+    ["Caernarvon_Province"] = "celtic",
+    ["Inverness_Province"] = "celtic",
+    ["Edinburgh_Province"] = "celtic",
+    ["Oslo_Province"] = "norse",
+    ["Stockholm_Province"] = "norse",
+    ["Arhus_Province"] = "norse",
+    ["Leon_Province"] = "castilian",
+    ["Toledo_Province"] = "castilian",
+    ["Pamplona_Province"] = "castilian",
+    ["Zaragoza_Province"] = "castilian",
+    ["Lisbon_Province"] = "castilian",
+    ["Cordoba_Province"] = "andalusian",
+    ["Granada_Province"] = "andalusian",
+    ["Valencia_Province"] = "andalusian",
+    ["Novgorod_Province"] = "rus",
+    ["Smolensk_Province"] = "rus",
+    ["Kiev_Province"] = "rus",
+    ["Moscow_Province"] = "rus",
+    ["Ryazan_Province"] = "rus",
+    ["Constantinople_Province"] = "roman",
+    ["Nicaea_Province"] = "roman",
+    ["Thessalonica_Province"] = "roman",
+    ["Corinth_Province"] = "roman",
+    ["Smyrna_Province"] = "roman",
+    ["Trebizond_Province"] = "roman",
+    ["Antioch_Province"] = "levantine",
+    ["Aleppo_Province"] = "levantine",
+    ["Damascus_Province"] = "levantine",
+    ["Acre_Province"] = "levantine",
+    ["Jerusalem_Province"] = "levantine",
+    ["Gaza_Province"] = "levantine",
+    ["Tenochtitlan_Province"] = "nahua",
+    ["Tlaxcala_Province"] = "nahua",
+    ["Cholula_Province"] = "nahua",
     // Add your own rows in the same shape.
 }
+// RC: one row per people. family = the culture of descr_cultures.txt it belongs to (a ruler of that culture is at
+// home there and sees no unrest); regiment = a unit of export_descr_unit.txt, named in the window; ethos,
+// traditions and effects are the text shown. The script does not grant the effects: give them in
+// export_descr_buildings.txt, gated on a hidden resource you place in the same regions.
 local RC = {
-    english = { name = "English", ethos = "Bureaucratic", traditions = "Chivalry, Castle keepers, Longbow competitions", effects = "law and order, seasoned cavalry recruits, cheaper stone building, seasoned archer recruits", regiment = "Longbowmen", family = "northern_european", desc = "Anglo-Norman lords over English shires, wool towns and the common law of the king's courts." },
-    celtic = { name = "Gaelic and Brythonic", ethos = "Courtly", traditions = "Pastoralists, Maritime mercantilism, Monastic communities", effects = "contentment, healthier towns, trade income, stronger faith", regiment = "Irish Kerns", family = "northern_european", desc = "Clans of Ireland, Wales and the Highlands, ruled by kin, bards and old law, keen to raid." },
+    english = { name = "English", ethos = "Bureaucratic", traditions = "Chivalry, Castle keepers, Longbow competitions", effects = "law and order, cheaper stone building, seasoned archer recruits", regiment = "Longbowmen", family = "northern_european", desc = "Anglo-Norman lords over English shires, wool towns and the common law of the king's courts." },
+    celtic = { name = "Gaelic and Brythonic", ethos = "Courtly", traditions = "Pastoralists, Monastic communities, Clan levies", effects = "contentment, healthier towns, stronger faith", regiment = "Irish Kerns", family = "northern_european", desc = "Clans of Ireland, Wales and the Highlands, ruled by kin, bards and old law, keen to raid." },
+    norse = { name = "Norse", ethos = "Bellicose", traditions = "Seafarers, Things and assemblies, Coastal raiders", effects = "trade income, cheaper ships, seasoned infantry recruits", regiment = "Viking Raiders", family = "northern_european", desc = "Farmers, traders and raiders of the fjords and the Baltic shore, free men who speak at the thing." },
+    castilian = { name = "Iberian Christian", ethos = "Stoic", traditions = "Frontier settlers, Military orders, Transhumance", effects = "faster growth, seasoned cavalry recruits, cheaper walls", regiment = "Jinetes", family = "southern_european", desc = "Frontier kingdoms of the north, pushing their herds and their charters south with every generation." },
+    andalusian = { name = "Andalusian", ethos = "Courtly", traditions = "Irrigated gardens, Houses of learning, Silk and leather workers", effects = "farm income, trade income, contentment", regiment = "Granadine Jinetes", family = "middle_eastern", desc = "Cities of gardens, scholars and craftsmen, ruled by emirs who pay for peace or for African armies." },
+    rus = { name = "Rus", ethos = "Communal", traditions = "River traders, Boyar councils, Forest clearers", effects = "trade income, law and order, faster growth", regiment = "Boyar Sons", family = "eastern_european", desc = "Princes and their retinues along the great rivers, with merchant towns that answer to their own assemblies." },
+    roman = { name = "Roman", ethos = "Bureaucratic", traditions = "Imperial offices, Themes, Icon painters", effects = "law and order, tax income, stronger faith", regiment = "Varangian Guard", family = "greek", desc = "The Greek-speaking heirs of Rome: an emperor, a civil service and soldier-farmers on the land." },
+    levantine = { name = "Levantine", ethos = "Egalitarian", traditions = "Caravan cities, Many faiths, Fortified hill towns", effects = "trade income, healthier towns, cheaper walls", regiment = "Mamluks", family = "middle_eastern", desc = "Old trading cities between desert and sea, used to many faiths and to a new master every century." },
+    nahua = { name = "Nahua", ethos = "Spiritual", traditions = "Chinampa farming, Flower wars, Tribute lists", effects = "farm income, seasoned infantry recruits, stronger faith", regiment = "Jaguar Warriors", family = "mesoamerican", desc = "City states of the high valley, bound by tribute, markets and wars fought for captives." },
     // Add your own rows in the same shape.
 }
 
