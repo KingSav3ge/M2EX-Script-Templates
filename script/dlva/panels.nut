@@ -27,6 +27,10 @@ local PANELS = ["realm_ledger", "realm_systems", "court_heir_and_council", "cour
 local EXTRA = ["culture_mechanics", "regional_cultures", "prestige_victories", "technology_spread", "opening_book",
     "ruler_campaigns", "unit_upgrades", "faith_leaders_and_holy_wars", "faith_yearly_practices"]
 local MEDIEVAL = ["unit_upgrades", "faith_leaders_and_holy_wars", "faith_yearly_practices"]
+// Extras that run on both games but whose data block ships filled for Medieval II's grand campaign. On Rome they
+// load (a mod's own copy, with its own data, takes the file's place) and the log says the data is the mod's to give.
+local MEDIEVAL_DATA = ["culture_mechanics", "regional_cultures", "prestige_victories", "technology_spread", "opening_book",
+    "ruler_campaigns"]
 
 local STATE = { on = false, why = "", loaded = [], failed = [] }
 local CFG = { enabled = null, skip = [], extra = [] }
@@ -56,7 +60,11 @@ if (STATE.on) {
         foreach (n in CFG.extra) {
             if (EXTRA.indexof(n) == null) log("extra: there is no panel called " + n)
             else if (rome && MEDIEVAL.indexof(n) != null) log("extra: " + n + " is for Medieval II only")
-            else load(n)
+            else {
+                if (rome && MEDIEVAL_DATA.indexof(n) != null)
+                    log("extra: " + n + " ships with Medieval II data; on Rome give it your own (copy the file into your mod's script/dlva/panels and fill its data block)")
+                load(n)
+            }
         }
     } catch (e) { log("could not start: " + e) }
     log("on (" + STATE.why + "): " + STATE.loaded.len() + " parts loaded, " + STATE.failed.len() + " failed")
