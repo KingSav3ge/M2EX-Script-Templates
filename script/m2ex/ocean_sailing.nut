@@ -40,6 +40,8 @@ local function apply(...) {
 }
 
 ::events.on("campaignMapLoaded", apply)
+// a script loaded while the map is opening is too late for that first event
+apply()
 
 getroottable().ocean_sailing_info <- function() {
     say("deep sea " + ::game.groundMoveCost(::Enum.StrategyGroundType.deepSea)

@@ -15,7 +15,8 @@
 // SETTINGS (DATA)
 //   on         false switches the crossing off
 //   strip      width in tiles of the crossing at each edge
-//   land       arrival column, counted from the opposite edge. Keep it above strip + 6, or a fleet could bounce back
+//   land       arrival column, counted from the opposite edge. Keep it above strip + reach, or a fleet could bounce back
+//   reach      how far from the arrival tile to look for free sea when that tile is taken or is land
 //   from_year  first year the crossing is open; null = always
 //   wait       campaign ticks a fleet must stand still first. Moving a fleet that is still sailing would break its
 //              route, so don't lower this much
@@ -33,6 +34,7 @@ local DATA = {
     on = true
     strip = 8
     land = 16
+    reach = 3
     from_year = null
     wait = 30
     every = 5
@@ -76,6 +78,24 @@ local function in_crossing(x, w) { return x < DATA.strip || x >= w - DATA.strip 
 local function arrival(x, w) { return x < DATA.strip ? w - 1 - DATA.land : DATA.land }
 local function key_of(c) { return "" + c.index + ":" + c.generation }
 
+// Free open sea at a tile or at most `reach` tiles away, as {x, y}, or null. The engine's findValidTileNear isn't used,
+// because it never offers the tile asked for and can offer land.
+local function is_free_sea(x, y) {
+    local t = ::stratMap.tile(x, y)
+    return t != null && !t.isLand && !t.isImpassable && !t.hasDock && t.characterCount == 0
+}
+local function sea_near(x, y, reach) {
+    for (local r = 0; r <= reach; r++) {
+        for (local dy = -r; dy <= r; dy++) {
+            for (local dx = -r; dx <= r; dx++) {
+                if (dx != r && dx != -r && dy != r && dy != -r) continue
+                if (is_free_sea(x + dx, y + dy)) return { x = x + dx, y = y + dy }
+            }
+        }
+    }
+    return null
+}
+
 // a fleet's admiral when the fleet is free to be moved, else null
 local function free_admiral(a) {
     if (a == null || !a.isNavy || a.isBlockadingPort || a.inBattle) return null
@@ -88,7 +108,7 @@ local function cross(c, w) {
     local fromX = c.x, y = c.y, toX = arrival(fromX, w)
     local at = "" + fromX + "," + y
     if (at in p.refused) return false
-    local spot = ::stratMap.findValidTileNear(toX, y, c.typeId)
+    local spot = sea_near(toX, y, DATA.reach)
     if (spot == null || in_crossing(spot.x, w)) {
         p.refused[at] <- true
         say("no free sea opposite " + at + " (looked near " + toX + "," + y + ")")
@@ -99,7 +119,7 @@ local function cross(c, w) {
         say("dry run: the fleet at " + at + " would cross to " + spot.x + "," + spot.y)
         return false
     }
-    if (c.relocate(spot.x, spot.y) != true || c.x == fromX) {
+    if (c.relocate(spot.x, spot.y) != true || in_crossing(c.x, w)) {
         p.refused[at] <- true
         say("the engine refused to move the fleet from " + at + " to " + spot.x + "," + spot.y)
         return false
@@ -108,7 +128,7 @@ local function cross(c, w) {
     say("fleet crossed from " + at + " to " + c.x + "," + c.y + ", movement left " + c.movementPoints)
     // One step away from the edge replaces any route left over from before the crossing. With no movement left the
     // engine answers false but still takes the step as next turn's order, so the answer isn't checked.
-    local step = ::stratMap.findValidTileNear(c.x + (fromX < DATA.strip ? -1 : 1), c.y, c.typeId)
+    local step = sea_near(c.x + (fromX < DATA.strip ? -1 : 1), c.y, 1)
     if (step != null && !in_crossing(step.x, w)) c.moveTo(step.x, step.y)
     try { ::game.camera.jumpTo(c.x, c.y) } catch (e) { warn_once("camera", "camera: " + e) }
     return true
@@ -169,15 +189,12 @@ getroottable().world_edge_test <- function() {
     for (local i = 0; i < f.armyCount; i++) {
         local c = free_admiral(f.army(i))
         if (c == null) continue
+        local w = map_width()
         for (local d = 0; d < h; d++) {
             foreach (y in [c.y + d, c.y - d]) {
-                if (y < 0 || y >= h) continue
-                local s = ::stratMap.findValidTileNear(2, y, c.typeId)
-                if (s == null || s.x >= DATA.strip) continue
-                local o = ::stratMap.findValidTileNear(arrival(s.x, map_width()), y, c.typeId)
-                if (o == null) continue
-                say("test: fleet moved from " + c.x + "," + c.y + " to " + s.x + "," + s.y + ", now wait for it to cross")
-                local ok = c.relocate(s.x, s.y)
+                if (!is_free_sea(2, y) || sea_near(arrival(2, w), y, DATA.reach) == null) continue
+                local from = "" + c.x + "," + c.y, ok = c.relocate(2, y)
+                say("test: fleet moved from " + from + " to " + c.x + "," + c.y + ", now wait for it to cross")
                 ::game.camera.jumpTo(c.x, c.y)
                 return ok
             }
