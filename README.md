@@ -305,6 +305,7 @@ Nothing in the REX set has been played in game yet.
 
 | File | What it does |
 | --- | --- |
+| `random_start.nut` | At the start of a new campaign it draws random starting towns, armies and capitals for every realm and writes the plan to the log. With LIVE on it carries the plan out: towns, generals, agents, fleets and garrisons. Starts in dry run. Idea by emperorofthegreatunknown. |
 | `colonies_and_revolts.nut` | Colony / breakaway chain using dormant faction slots (dead_until_resurrected): when a crown holds enough of a zone, hand the slot those settlements, make it a client (vassal), raise an army, rename it; later revolts turn the slot against its crown and defect local generals. |
 | `formable_nations.nut` | Formable nations as scripted unions (M2EX cannot create factions): when a faction holds every required region group, it is renamed in place (re-applied every load), juniors hand over their last towns, treasury grant, event counter formed_<id>. |
 | `natural_wonders.nut` | The first time one of your family stands at a wonder (by region, settlement, tile or trait) the court hears of it, with a picture and an optional trait. Stock-map wonders as examples. |
