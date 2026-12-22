@@ -46,6 +46,28 @@ return function(ctl) {
   local reported = false
   local tipOwner = null
   local scrollAreas = []
+  local probeFrames = 0
+  local probeDone = false
+  // Has the kit's art folder any pictures in this game? Asked of the window frame picture every frame:
+  // 1500 frames without a size means no. An engine build whose getLoadedPicSize cannot be read leaves the art alone.
+  function probeArt() {
+    let path = ctl?._artProbe
+    if (probeDone || path == null || path == "")
+      return
+    probeFrames++
+    try {
+      let s = pic(path).getLoadedPicSize()
+      if (s != null && s.x > 0)
+        probeDone = true
+      else if (probeFrames > 1500) {
+        probeDone = true
+        ctl._noArt = true
+      }
+    }
+    catch (_e) {
+      probeDone = true
+    }
+  }
   let views = {} // declarative screens, by id, for this scene
 
   function onMap() {
@@ -89,6 +111,7 @@ return function(ctl) {
       ctl._live = onMap()
       local now = []
       if (ctl._live) {
+        probeArt()
         try {
           now = ctl._run()
         }

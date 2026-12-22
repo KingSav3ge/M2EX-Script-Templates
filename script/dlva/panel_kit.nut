@@ -111,6 +111,9 @@ if (!("kit" in ::dlvaUI)) {
     local A = ("dlvaUIArt" in getroottable()) ? ::dlvaUIArt : {}
     local function opt(key, fallback) { return (key in A) ? A[key] : fallback }
     local ART = opt("dir", "data/ui_hd/dlva_panels/")
+    // The renderer loads _artProbe (the window frame picture). If it never loads, the art folder is not in
+    // this game (the scripts are running under another mod): _noArt is set and the kit draws the plain look instead.
+    U._artProbe <- null; U._noArt <- false
     // dir = null: no art files. Frames, buttons and icons are drawn as flat shapes in these colours.
     local PLAIN = { panel9 = [[28, 23, 18, 255], [184, 154, 90, 255], 4], bar9 = [[14, 12, 10, 255], [103, 78, 47, 255], 3],
         plaque9 = [[74, 60, 42, 255], [140, 112, 70, 255], 4], plaque9_hot = [[106, 86, 64, 255], [255, 224, 160, 255], 4],
@@ -372,6 +375,7 @@ if (!("kit" in ::dlvaUI)) {
         if (!live) return
         local sz = U.screenSize()
         spriteTick++
+        if (ART != null && U._noArt) { log("no pictures in " + ART + " here: drawing the plain look"); ART = null; C.on = C.ink }
         // The bar is a ledge on the HUD's right part: the game's round buttons on a strip of the HUD's own
         // stone, as wide as the part under it. A button's name is its tooltip, as for the game's own buttons.
         // With no HUD to stand on (or dock.corner = "top") the same strip sits in the top-right corner.
@@ -393,6 +397,7 @@ if (!("kit" in ::dlvaUI)) {
             by = r.y - bh
         }
         local barOn = n > 0 && (!K.scrollUp() || K.open != null)
+        U._artProbe = ART != null ? K.art("panel9_mc") : null
         K.dock.x = bx; K.dock.y = by; K.dock.w = bw; K.dock.h = bh; K.dock.on = barOn; K.dock.top = r == null
         K.dock.keep0 = r == null || r.keep0 > bx ? bx : r.keep0; K.dock.keep1 = r == null || r.keep1 < bx + bw ? bx + bw : r.keep1
         // The game's own scrolls can reach this corner: give way while one is up, unless one of your screens is open.
