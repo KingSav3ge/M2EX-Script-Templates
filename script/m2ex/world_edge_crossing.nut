@@ -1,5 +1,5 @@
 // ============================================================================
-// world_edge_crossing.nut  (not yet run in game)
+// world_edge_crossing.nut  (worked in play, December 2026)
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Lets the player's fleets sail off the east or west edge of a world map and arrive on the other side, on the same
