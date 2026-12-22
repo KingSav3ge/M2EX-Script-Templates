@@ -13,6 +13,7 @@
 //   armies_at_home_and_veteran_names.nut, or units are refilled twice.
 //
 // NEEDS
+//   Materials beside gold: switch on 01_stores.nut. A unit gets no men when its materials run out.
 //   The "+" needs 01_screen_marks.nut and the UI framework; the refill works without them.
 // Console: sq ::dlva_refill_status()   Log: "[REFILL]".
 // ============================================================================
@@ -26,6 +27,7 @@ local CONFIG = {
     ORDER = 0.5,                // the same for public order
     FULL_ORDER = 100,           // public order at which nothing is lost
     COST = 1.0,                 // part of the recruitment price paid for each man; 0 makes them free
+    GOODS = 1.0,                // part of the unit's materials used for each man, if 01_stores.nut is on
     KEEP = 0,                   // the treasury is never taken below this
     AI = true,
     PLAYER = true,
@@ -66,6 +68,12 @@ local function men(u, rate) {
     if (n < 1) n = 1
     return n > gone ? gone : n
 }
+// Materials for n men: null when the stores are switched off or the unit needs none.
+local function goods(u, n) {
+    if (!("dlvaStores" in getroottable()) || !::dlvaStores.active()) return null
+    local g = ::dlvaStores.forMen(u.type, n.tofloat() / u.soldiersMax * CONFIG.GOODS)
+    return g.len() == 0 ? null : g
+}
 local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST * n / u.soldiersMax + 0.5).tointeger() }
 
 ::events.on("FactionTurnStart", function(e) {
@@ -83,6 +91,8 @@ local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST 
                 local u = a.unit(j), n = men(u, p.rate)
                 if (n == 0) continue
                 local had = u.soldiers, c = price(u, n)
+                local g = goods(u, n)
+                if (g != null && !::dlvaStores.has(f, g)) continue
                 if (c > 0 && f.money - (CONFIG.LIVE ? 0 : gold) - c < CONFIG.KEEP) continue
                 if (CONFIG.LIVE) {
                     u.soldiers = had + n
@@ -90,6 +100,8 @@ local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST 
                     if (n <= 0) continue
                     c = price(u, n)
                     if (c > 0) f.money = f.money - c
+                    g = goods(u, n)
+                    if (g != null) ::dlvaStores.take(f, g)
                 }
                 all += n; gold += c
             }
@@ -109,9 +121,12 @@ local function mark(u) {
     if (n == 0) return null
     local c = price(u, n)
     if (c > 0 && f.money - c < CONFIG.KEEP) return { text = "+", colour = 0xFF909090, tip = ["No new men: they would cost " + c + " florins."] }
+    local g = goods(u, n)
+    if (g != null && !::dlvaStores.has(f, g)) return { text = "+", colour = 0xFF909090, tip = ["No new men: they would need " + ::dlvaStores.text(g) + "."] }
     local tip = [n + (n == 1 ? " man joins" : " men join") + " next turn" + (c > 0 ? " for " + c + " florins" : ""),
         (p.town ? "Inside your settlement: " + pct(CONFIG.IN_TOWN) : "In your own land: " + pct(CONFIG.OWN_LAND)) + " of full strength at best",
         "People of your faith: " + pct(p.faith)]
+    if (g != null) tip.append("Materials: " + ::dlvaStores.text(g))
     if (p.order < 1.0) tip.append("Lowered by poor public order")
     return { text = "+", colour = 0xFF7CFC7C, tip = tip }
 }

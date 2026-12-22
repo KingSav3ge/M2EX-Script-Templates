@@ -11,7 +11,10 @@
 //   CONFIG below. LIVE = false (the default) only writes to the log which estates it would build.
 //   descr_campaign_db.xml: set destroy_empty_forts to false. Otherwise the game removes an empty fort after
 //   destroy_empty_forts_turns, and this script builds it again only after REBUILD turns.
-//   The AI holds and takes these forts by its own rules. It doesn't know they pay, so it may leave them empty.
+//   The AI doesn't know these forts pay, and orders small garrisons out of forts. GARRISON sends one of its cheapest
+//   units from the region's town to an empty estate, and HOLD takes that unit's movement each turn so it
+//   stays.
+//   An AI realm builds an estate only where its town has a unit to spare for it.
 //
 // NEEDS
 //   01_purse.nut, ::persistent.dlvaEstates
@@ -29,6 +32,9 @@ local CONFIG = {
     REBUILD = 10,               // turns before a fort that is gone, or a site that was refused, is tried again
     INCOME = 5,                 // florins for each point of the resource's trade value
     FREE_UNITS = 1,             // units whose upkeep is paid back; not used if the campaign has free upkeep in forts
+    GARRISON = 2,               // empty estates an AI realm mans each turn at most; 0 leaves it to the AI
+    HOLD = true,                // a lone unit without a general stays in an AI realm's estate; false lets the AI move it
+    KEEP_HOME = 4,              // units that stay in the town
     AI = true,
     PLAYER = true,
 }
@@ -62,6 +68,17 @@ local function wanted(m) {
 local function fortAt(e) { local t = ::stratMap.tile(e.x, e.y); return t == null ? null : t.fort }
 local AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
 
+// The unit an AI town could send: never the general, engines or hired men. null when it can't spare one.
+local function spare(s) {
+    local a = s.army, best = null
+    if (a == null || a.unitCount <= CONFIG.KEEP_HOME) return null
+    for (local i = 0; i < a.unitCount; i++) {
+        local u = a.unit(i)
+        if (u == null || u.general != null || u.isMercenary || u.type.category == ::Enum.UnitCategory.siege) continue
+        if (best == null || u.type.upkeep < best.type.upkeep) best = u
+    }
+    return best
+}
 local function build(f, m, region) {
     local spots = CONFIG.ON_RESOURCE ? [[0, 0]] : []
     spots.extend(AROUND)
@@ -81,6 +98,7 @@ local function found(f, now) {
         local s = f.settlement(i), r = s == null ? null : ::stratMap.region(s.regionId)
         if (r == null || r.faction == null || r.faction.id != f.id) continue
         if (CONFIG.REGIONS != null && !has(CONFIG.REGIONS, r.name)) continue
+        if (CONFIG.LIVE && CONFIG.GARRISON > 0 && !isPlayer(f) && spare(s) == null) continue
         for (local j = 0; j < r.resourceCount && made < CONFIG.PER_TURN && S.forts.len() < CONFIG.MAX_ESTATES; j++) {
             local m = r.resource(j)
             if (m == null || !wanted(m) || (m.hasMine && !m.mineBuilt)) continue
@@ -126,6 +144,42 @@ local function pays(e, fort) {
     return out
 }
 
+// Keeps a lone unit in its estate: without movement points it can't follow the AI's order to leave.
+local function hold(f) {
+    foreach (e in store().forts) {
+        local fort = fortAt(e), a = fort == null ? null : fort.army
+        if (a == null || fort.owner == null || fort.owner.id != f.id || a.unitCount != 1) continue
+        local u = a.unit(0)
+        if (u != null && u.general == null) u.movePoints = 0
+    }
+}
+// An AI realm mans its empty estates from the town of the region.
+local function man(f) {
+    local sent = 0
+    foreach (k, e in store().forts) {
+        if (sent >= CONFIG.GARRISON) return
+        local fort = fortAt(e)
+        if (fort == null || fort.owner == null || fort.owner.id != f.id || (fort.army != null && fort.army.unitCount > 0)) continue
+        local r = ::stratMap.region(::stratMap.tile(e.x, e.y).regionId), s = r == null ? null : r.settlement
+        if (s == null || s.owner == null || s.owner.id != f.id || s.siegeCount > 0 || fort.siegeCount > 0) continue
+        local best = spare(s)
+        if (best == null) continue
+        local name = best.type.name
+        local a = f.splitArmy([best], e.x, e.y)
+        if (a == null) continue
+        // The AI calls back a stack that is still on the road, so it is set down next to the fort for the last step.
+        // Never write fort.army here: a garrison led by a captain stops the AI's turn for good.
+        local c = a.leader, at = null
+        foreach (d in AROUND) {
+            local t = ::stratMap.tile(e.x + d[0], e.y + d[1])
+            if (at == null && t != null && t.isLand && !t.isImpassable && t.characterCount == 0 && !t.hasSettlement && !t.hasFort && !t.hasPort && !t.hasRiver) at = t
+        }
+        if (c != null && at != null) try { if (c.relocate(at.x, at.y)) c.moveTo(e.x, e.y) } catch (x) { log("garrison: " + x) }
+        sent++
+        log(f.name + " sends " + name + " to the estate at " + k)
+    }
+}
+
 ::events.on("FactionTurnStart", function(ev) {
     if (!active()) return
     local f = null
@@ -142,6 +196,10 @@ local function pays(e, fort) {
                 if (fort == null || fort.owner == null || fort.owner.id != f.id) continue
                 local p = pays(e, fort)
                 sum += p.trade + p.upkeep
+            }
+            if (CONFIG.LIVE && !isPlayer(f)) {
+                man(f)
+                if (CONFIG.HOLD) hold(f)
             }
         }
     } catch (x) { log("turn: " + x) }

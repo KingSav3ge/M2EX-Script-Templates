@@ -11,6 +11,7 @@
 //   Register handlers by type name (persistent state cannot hold functions).
 //
 // NEEDS
+//   accept and decline buttons on event cards: docs/accept_decline_cards.md (plain Medieval II has none)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc, ::dlvaIncVolatile, ::persistent.dlvaInc
 //
