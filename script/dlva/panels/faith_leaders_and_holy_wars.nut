@@ -139,6 +139,26 @@ local FAITHS = {
                   holy = ["Erfurt_Province"] },
 }
 local FAITH_ORDER = ["catholic", "orthodox", "oriental", "nestorian", "islam", "shia", "ibadi", "judaism", "hinduism", "buddhism", "tengriism", "pagan", "african", "sun", "spirit", "heretic", "protestant"]
+// Only the faiths this game has: a row above for a religion that is not in the game's descr_religions.txt is left
+// out, so the same table serves the base game (five religions) and a mod with many. If the engine cannot list its
+// religions, every row stays.
+local function onlyGameFaiths() {
+    local have = {}
+    try {
+        for (local i = 0; i < 64; i++) {
+            local n = ::game.religionName(i)
+            if (n == null || n.tostring() == "") break
+            have[n.tostring().tolower()] <- true
+        }
+    } catch (e) {}
+    if (have.len() == 0) return
+    local gone = []
+    foreach (k, v in FAITHS) if (!(k in have)) gone.append(k)
+    foreach (k in gone) FAITHS.rawdelete(k)
+    for (local i = FAITH_ORDER.len() - 1; i >= 0; i--) if (!(FAITH_ORDER[i] in have)) FAITH_ORDER.remove(i)
+    if (gone.len() > 0) log("faiths not in this game, left out: " + gone.len() + "; kept " + FAITHS.len())
+}
+onlyGameFaiths()
 local FAITH_NAME = { catholic = "Catholic", orthodox = "Orthodox", oriental = "Oriental Churches", islam = "Sunni Islam",
     shia = "Shia Islam", ibadi = "Ibadi Islam", tengriism = "Tengri", pagan = "Baltic and Finnic Old Faiths",
     african = "African Traditional Faiths", sun = "Sun Worship", spirit = "Local Spirit Traditions",
