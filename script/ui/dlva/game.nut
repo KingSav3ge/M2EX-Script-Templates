@@ -11,6 +11,8 @@
 // caps says what this game has (from ::dlvaUIArt.caps): game.has("finance").
 // ############################################################################
 
+let { sw, sh } = require("daRg")
+
 let gameUi = (function() {
   try {
     return require("game.ui")
@@ -90,7 +92,7 @@ let contextIs = function(group) {
 }
 let movieMode = @() hook("screen", "movieMode", "movieMode", false)
 let letterbox = @() hook("screen", "letterbox", "letterbox", 0)
-let screenSize = @() ask(squi(), "screenSize", [0, 0])
+let screenSize = @() [sw(100), sh(100)]
 let dpiScale = @() ask(squi(), "dpiScale", 1.0)
 let keepScene = @(keep = true) ask(hud, "keepScene", false, keep)
 
