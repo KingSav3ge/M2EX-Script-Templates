@@ -234,6 +234,8 @@ Nothing in the REX set has been played in game yet.
 | `ai_personalities.nut` | Living AI personalities: a behaviour vector summed from six layers (base type, world era, ambition, ruler temperament, trait quirks, mood drift) that drives production personas, betrayal tag, agent/region biases (aiTurn) and stance to every faction (calculateLtgd). Switches Faction.aiLabel mid-game. |
 | `ai_rebel_push.nut` | Sends a strong idle AI army at a weak rebel town next door, and the nearest one against rebels in its own land. Starts in dry run: it only logs until you switch it on. |
 | `ai_navy.nut` | Gives idle AI fleets one order a turn: blockade an enemy port it can hold, attack a weaker enemy fleet nearby, or sail home. Starts in dry run. |
+| `ocean_sailing.nut` | Sets what a deep-sea and a shallow-sea tile cost a ship, so open ocean can be quicker to cross than coastal water, for fleets with troops aboard too. Not run in game. |
+| `world_edge_crossing.nut` | Lets the player's fleets sail off the east or west edge of a world map and arrive on the other side, with the troops they carry. Not run in game. |
 | `nomad_horde.nut` | Steppe factions that lose their last town become roaming hordes instead of dying, using the engine's own horde code, with limits on rebirths and turns and a nudge for idle hordes. Starts in dry run. |
 | `ai_siege_and_invasion_watch.nut` | Logs AI sieges that could be ended by assault, and which armies could gather against an invader. Gives no orders. |
 | `ai_solvency.nut` | An AI realm deep in debt stands down the troops it cannot pay, at home, mercenaries and green troops first; hopeless debt is written down once it earns again. |
