@@ -68,6 +68,14 @@ local function dlvaRnd() {
 }
 local function log(m) { try { println(P + m) } catch (e) {} }
 local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
+// A sphere key as a name: "middle_eastern" reads "Middle eastern".
+local function sphereName(key) {
+    local t = S(key)
+    if (t == "") return t
+    local out = ""
+    for (local i = 0; i < t.len(); i++) { local ch = t.slice(i, i + 1); out += ch == "_" ? " " : ch }
+    return out.slice(0, 1).toupper() + out.slice(1)
+}
 local ui = { canvas = 0, open = false, font = null, title = null, toast = null, toastFrames = 0, pending = null, scroll = 0 }
 
 // ---------------------------------------------------------------- settings
@@ -725,7 +733,7 @@ local function drawScreen(a) {
     local got = k.tabRow(["Techniques", "Chronicle"], a.x, a.y, ui.tab, 200, 34,
         ["Browse your sphere's techniques by era. Select one to see what it unlocks.", "Who learned what, and when"])
     if (got >= 0) act(function() { ui.tab = got })
-    k.label("The year " + yearNow() + "   Sphere: " + S(sphereOf(fn)), a.x + 420, a.y, a.w - 420, 34, 14, k.C.muted, 1)
+    k.label("The year " + yearNow() + "   Sphere: " + sphereName(sphereOf(fn)), a.x + 420, a.y, a.w - 420, 34, 14, k.C.muted, 1)
     local b = { x = a.x, y = a.y + 50, w = a.w, h = a.h - 50 }
     if (ui.tab == 1) drawChronicle(b)
     else drawTechniques(b, me)
@@ -735,3 +743,9 @@ try {
         tip = "Technology: techniques of your sphere, their chances and what they bring", draw = drawScreen })
 } catch (e) { log("panel kit unavailable: " + e) }
 function dlva_tech_toggle() { try { return ::dlvaUI.kit.toggle("tech") } catch (e) { return false } }
+
+// Console commands and calls from other modules: a plain `function` is local to this file, so name them at the root.
+::dlva_tech_probe <- dlva_tech_probe
+::dlva_tech_force_turn <- dlva_tech_force_turn
+::dlva_tech_grant <- dlva_tech_grant
+::dlva_tech_toggle <- dlva_tech_toggle

@@ -476,3 +476,9 @@ function dlva_victories_probe() {
 }
 function dlva_victories_force_turn() { store().lastTurn = -1; onTurn() }
 log("loaded")
+
+// Console commands and calls from other modules: a plain `function` is local to this file, so name them at the root.
+::dlva_victories_turn <- dlva_victories_turn
+::dlva_victories_toggle <- dlva_victories_toggle
+::dlva_victories_probe <- dlva_victories_probe
+::dlva_victories_force_turn <- dlva_victories_force_turn

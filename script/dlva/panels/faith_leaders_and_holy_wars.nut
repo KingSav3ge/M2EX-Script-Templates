@@ -1158,3 +1158,12 @@ function dlva_faiths_probe() {
 }
 function dlva_faiths_force_turn() { store().lastTurn = -1; onTurn() }
 log("loaded")
+
+// Console commands and calls from other modules: a plain `function` is local to this file, so name them at the root.
+::dlva_faiths_turn <- dlva_faiths_turn
+::dlva_faiths_declare <- dlva_faiths_declare
+::dlva_faiths_join <- dlva_faiths_join
+::dlva_faiths_leave <- dlva_faiths_leave
+::dlva_faiths_toggle <- dlva_faiths_toggle
+::dlva_faiths_probe <- dlva_faiths_probe
+::dlva_faiths_force_turn <- dlva_faiths_force_turn

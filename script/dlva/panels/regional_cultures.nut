@@ -171,3 +171,7 @@ function dlva_peoples_probe() {
     return "see system.log.txt"
 }
 log("loaded")
+
+// Console commands and calls from other modules: a plain `function` is local to this file, so name them at the root.
+::dlva_peoples_toggle <- dlva_peoples_toggle
+::dlva_peoples_probe <- dlva_peoples_probe

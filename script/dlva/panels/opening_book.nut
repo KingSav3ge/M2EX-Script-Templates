@@ -97,10 +97,10 @@ local function draw(a) {
     if (S.page < S.list.len()) {
         local c = S.list[S.page]
         k.text(c.head, x, a.y, 28, k.C.gold, true)
-        foreach (p in c.paras) {
-            k.para(p[1], x, y, 800, p[0] * 24 + 12, 18)
-            y += p[0] * 24 + 12
-        }
+        // one flowing text: the paragraphs wrap by themselves, so a long one cannot run into the next
+        local body = ""
+        foreach (p in c.paras) body += (body == "" ? "" : "\n\n") + p[1]
+        k.para(body, x, y, 800, a.h - 46 - 60, 18)
     } else {
         k.text(BOOK.NOTES_TAB, x, a.y, 28, k.C.gold, true)
         k.feed("opening_notes", S.notes, x, y, 820, 524)
