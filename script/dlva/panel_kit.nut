@@ -303,9 +303,10 @@ if (!("kit" in ::dlvaUI)) {
     // size = button size, side = "left" (over the radar) or "right", clear = [outer, inner] HUD px left free at
     // the ledge's two ends (the message column, a button that stands above the HUD), corner = "top" to keep the
     // bar in the top-right corner instead.
-    // The defaults are Medieval II's: 6 clear rows above its HUD art, and the message column at the left edge.
+    // The defaults are Medieval II's: 6 clear rows above its HUD art, the message column at the left edge, and the
+    // missions button at the radar part's inner end, which stands above the HUD and 10 px past the part (over).
     local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
-        side = "left", clear = [48, 0], size = 42, corner = "hud" }
+        side = "left", clear = [48, 47], over = 10, size = 42, corner = "hud" }
     foreach (key, v in opt("dock", {})) DOCK[key] <- v
     if (!("panel" in DOCK)) DOCK.panel <- DOCK.side == "left" ? "STRAT_HUD_LEFT" : "STRAT_HUD_RIGHT"
     // One of the game's own sprites: { picture, width, height }, or null. Pages load late, so a miss is asked again.
@@ -334,7 +335,9 @@ if (!("kit" in ::dlvaUI)) {
                 local pw = (p == null ? 281 : p.width) * sx / k, out = DOCK.clear[0] * sx / k, inn = DOCK.clear[1] * sx / k
                 local right = (e.screenX + e.screenWidth) / k
                 r = { y = (e.screenY + DOCK.top * sy) / k, x0 = e.screenX / k + out, x1 = e.screenX / k + pw - inn }
-                if (DOCK.side != "left") { r.x0 = right - pw + inn; r.x1 = right - out }
+                // keep0..keep1: the run windows stay out of, the HUD part and whatever stands past its inner end
+                r.keep0 <- e.screenX / k; r.keep1 <- e.screenX / k + pw + DOCK.over * sx / k
+                if (DOCK.side != "left") { r.x0 = right - pw + inn; r.x1 = right - out; r.keep0 = right - pw - DOCK.over * sx / k; r.keep1 = right }
                 note = "hud " + e.screenX + "," + e.screenY + " " + e.screenWidth + "x" + e.screenHeight + " of " + e.width + "x" + e.height
             }
         } catch (x) { note = "campaign_hud: " + x }
@@ -360,7 +363,7 @@ if (!("kit" in ::dlvaUI)) {
         U.image(ring.picture, x, y, d, d, 0xFFFFFFFF)
         if (on) U.box(x, y, d, d, [0, 0, 0, 0], [246, 204, 131, 255], 2, d / 2)
     }
-    K.dock <- { x = 0, y = 0, w = 0, h = 0, on = false, top = true }
+    K.dock <- { x = 0, y = 0, w = 0, h = 0, on = false, top = true, keep0 = 0, keep1 = 0 }
     K._draw <- function() {
         local live = true
         try { live = (U.context() & ::Enum.UiContext.campaignLive) != 0 } catch (e) {}
@@ -371,8 +374,13 @@ if (!("kit" in ::dlvaUI)) {
         // stone, as wide as the part under it. A button's name is its tooltip, as for the game's own buttons.
         // With no HUD to stand on (or dock.corner = "top") the same strip sits in the top-right corner.
         local shown = K.tabs.filter(@(t) K.rootOf(t.id) == t.id), n = shown.len()
-        local d = DOCK.size, gap = 6, pad = 12, bh = d + 6
+        local d = DOCK.size, gap = 6, pad = 10, bh = d + 6
         local r = DOCK.corner == "top" ? null : K.hudRect()
+        // too many buttons for the free run: they get smaller, down to 30, before the ledge grows inwards
+        if (r != null && n > 0) {
+            local fit = ((r.x1 - r.x0 - 2 * pad - (n - 1) * 2) / n).tointeger()
+            if (fit < d) d = fit < 30 ? 30 : fit
+        }
         // as wide as the free run of the HUD's edge; with more buttons than fit, it grows inwards
         local bw = n * d + (n - 1) * 2 + 2 * pad, bx = sz[0] - bw, by = 0
         if (r != null) {
@@ -382,6 +390,7 @@ if (!("kit" in ::dlvaUI)) {
         }
         local barOn = n > 0 && (!K.scrollUp() || K.open != null)
         K.dock.x = bx; K.dock.y = by; K.dock.w = bw; K.dock.h = bh; K.dock.on = barOn; K.dock.top = r == null
+        K.dock.keep0 = r == null || r.keep0 > bx ? bx : r.keep0; K.dock.keep1 = r == null || r.keep1 < bx + bw ? bx + bw : r.keep1
         // The game's own scrolls can reach this corner: give way while one is up, unless one of your screens is open.
         if (barOn) {
             local band = K.sprite("strategy", DOCK.band)
@@ -422,9 +431,9 @@ if (!("kit" in ::dlvaUI)) {
         local w = K.win.w, h = K.win.h, x = (sz[0] - w) / 2, y = (sz[1] - h) / 2 - 36
         if (y < by + bh + 8) y = by + bh + 8
         // stand clear of the ledge on the HUD: step aside if there is room, else stop above it
-        if (K.dock.on && !K.dock.top && x + w > K.dock.x - 8 && y + h > K.dock.y - 8) {
-            if (K.dock.x - 8 - w >= 8) x = K.dock.x - 8 - w
-            else if (K.dock.x + K.dock.w + 8 + w <= sz[0] - 8) x = K.dock.x + K.dock.w + 8
+        if (K.dock.on && !K.dock.top && x + w > K.dock.keep0 - 8 && x < K.dock.keep1 + 8 && y + h > K.dock.y - 8) {
+            if (K.dock.keep0 - 8 - w >= 8) x = K.dock.keep0 - 8 - w
+            else if (K.dock.keep1 + 8 + w <= sz[0] - 8) x = K.dock.keep1 + 8
             else { y = K.dock.y - 8 - h; if (y < 8) { y = 8; h = K.dock.y - 16 } }
         }
         U._scope = tab.id
