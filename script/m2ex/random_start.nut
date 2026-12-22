@@ -189,11 +189,39 @@ local function openTile(x, y, rid) {
     }
     return null
 }
+local function called(c) {
+    try { if (c.record != null) return c.record.displayName } catch (e) {}
+    try { return "a " + c.typeName } catch (e) { return "somebody" }
+}
+// A governor walks out alone and leaves his bodyguard in the garrison; whoever loses his bodyguard dies.
+local function guardOf(c) {
+    local a = c.army
+    if (a != null) for (local i = 0; i < a.unitCount; i++) {
+        local u = a.unit(i), g = u == null ? null : u.general
+        if (g != null && g.x == c.x && g.y == c.y && called(g) == called(c)) return u
+    }
+    return null
+}
 local function bring(c, t, rid) {
-    local to = openTile(t.x, t.y, rid)
-    try { if (to != null && c.relocate(to.x, to.y)) return true } catch (e) { log("move: " + e) }
-    log(c.record.displayName + " finds no room near " + t.town)
+    local to = openTile(t.x, t.y, rid), guard = null
+    try { if (c.typeName == "named character") guard = guardOf(c) } catch (e) { log("guard: " + e) }
+    try {
+        if (to != null && c.relocate(to.x, to.y)) {
+            local home = guard == null || !guard.valid ? null : guard.army
+            if (home != null && (home.inSettlement() != null || home.inFort() != null)) {
+                local own = c.createArmy()
+                if (own != null) guard.army = own
+                if (guard.army == null || guard.army.inSettlement() != null) log(called(c) + " left his bodyguard behind")
+            }
+            return true
+        }
+    } catch (e) { log("move: " + e) }
+    log(called(c) + " finds no room near " + t.town)
     return false
+}
+// Disbands a stack but never a bodyguard, which would take its general with it.
+local function disband(a) {
+    for (local i = a.unitCount - 1; i >= 0; i--) { local u = a.unit(i); if (u != null && u.general == null) u.kill() }
 }
 // The unit types a stack is made of, without generals, ships and hired men.
 local function kit(a) {
@@ -231,6 +259,7 @@ local function carryOut(p) {
         }
         local seat = land[r.towns[0].id]
         foreach (m in r.moves) {
+            if (!m.lord.valid) continue
             local a = m.lord.army, home = a == null ? null : a.inSettlement()
             if (m.lord.visitingArmy != null) continue           // he rides with another general
             if (home != null && home.regionId == m.to.id && m.to.now == r.id) continue
@@ -239,13 +268,18 @@ local function carryOut(p) {
         for (local i = r.moves.len(); i < r.lords.len(); i++) {
             // more generals than ARMIES allows: family members stay with the realm, captains go home
             local c = r.lords[i], t = r.towns[i % r.towns.len()]
-            if (c.typeName != "named character") { if (c.army != null) c.army.unitCount = 0; c.kill() }
+            if (!c.valid) continue
+            if (c.typeName != "named character") { if (c.army != null) disband(c.army); c.kill() }
             else if (c.visitingArmy == null && bring(c, t, t.id)) stands.append([c, t])
         }
-        foreach (c in agents) bring(c, seat, seat.id)
+        foreach (c in agents) if (c.valid) bring(c, seat, seat.id)
         foreach (c in fleets) {
+            if (!c.valid) continue
             local at = null
-            try { at = r.dock == null ? null : townOf(r.dock).port.dockX() } catch (e) {}
+            try {
+                local port = r.dock == null ? null : townOf(r.dock).port, d = port == null ? null : port.dockX()
+                if (d != null) at = "x" in d ? { x = d.x, y = d.y } : { x = port.x, y = port.y }
+            } catch (e) { log("dock: " + e) }
             bring(c, at == null ? { x = c.x, y = c.y, town = "the sea" } : { x = at.x, y = at.y, town = r.dock.town }, null)
         }
     }
@@ -260,7 +294,7 @@ local function carryOut(p) {
         }
         if (a.leader != null) return                            // the engine sees him out
         spare[t.now].append(kit(a))
-        a.unitCount = 0
+        disband(a)
     }
     foreach (t in todo) empty(t)
     // 3. The towns. No realm is ever left without one, or the engine might count it dead: a realm about to lose its last
@@ -327,6 +361,8 @@ local function go() {
     if (c == null || !("dlvaRandomStart" in getroottable())) return "no plan is drawn"
     if (c.turnNumber > 0) return "only on the first turn"
     if ("dlvaRandomDone" in ::persistent) return "already done in this campaign"
+    // Drawn again from the same number: the game merges captains into garrisons just after the map opens.
+    ::dlvaRandomStart = plan(::dlvaRandomStart.seed)
     ::persistent.dlvaRandomDone <- ::dlvaRandomStart.seed
     local said = carryOut(::dlvaRandomStart)
     log(said)
