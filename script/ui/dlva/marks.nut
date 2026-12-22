@@ -6,7 +6,7 @@
 // 01_screen_marks.nut; this file only looks up the cursor and draws.
 // ############################################################################
 
-let { sw, sh, get_mouse_cursor_pos } = require("daRg")
+let { sw, sh, get_mouse_cursor_pos, gui_scene } = require("daRg")
 let { Watched } = require("frp")
 let { Behaviors } = require("ui.lib")
 let theme = require("ui.dlva.theme")
@@ -18,7 +18,30 @@ let px = theme.px
 let least = @(a, b) a < b ? a : b
 const EVERY = 6 // frames between two looks at the cards and the map
 
+// Where the HD screen draws its unit cards: [{ unit, r = [x, y, w, h] }]. Null when it has none, so the caller can ask
+// the game for its own cards. The list is empty while another tab covers them.
+function shownCards() {
+  local hd = null
+  try {
+    hd = require("ui.rack").rack.get().entries
+  }
+  catch (_e) {}
+  if (hd == null || hd.len() == 0)
+    return null
+  let box = gui_scene.getCompAABBbyKey("unitRack")
+  let out = []
+  if (box == null)
+    return out
+  foreach (e in hd) {
+    let b = gui_scene.getCompAABBbyKey(e.id)
+    if (b != null && b.r > b.l && b.l >= box.l - 1 && b.r <= box.r + 1 && b.t >= box.t - 1 && b.b <= box.b + 1)
+      out.append({ unit = e.unit, r = [b.l, b.t, b.r - b.l, b.b - b.t] })
+  }
+  return out
+}
+
 return function(M) {
+  M._shown = shownCards
   let marks = Watched([])
   let buttons = Watched([])
   let box = Watched(null) // { x, y, lines }

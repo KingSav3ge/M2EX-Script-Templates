@@ -41,6 +41,9 @@ local function shownArmy(cm) {
     if (a == null || me == null || a.isNavy || a.faction == null || a.faction.id != me.id) return null
     return a
 }
+// The cards keep their old places when units move, so the row is redrawn at the end. Sorting by no key at all moves
+// nothing and redraws the row.
+local function finish(a) { try { a.sortUnits(0, 0, 0) } catch (e) { log("cards not redrawn: " + e) } return false }
 // One step towards the order: moves the first run of units that is out of place. The game carries the move out a
 // moment later, so the next step waits until the stack has changed. true while there is more to do.
 local JOB = { army = null, sig = "", waited = 0, steps = 0 }
@@ -54,19 +57,19 @@ local function step() {
         now.append({ u = u, at = i, id = u.index, fixed = u.general != null, rank = rank(u), kind = u.type.index, xp = u.experience })
         sig += u.index + ","
     }
-    if (sig == JOB.sig) { JOB.waited++; return JOB.waited < 20 }
+    if (sig == JOB.sig) { JOB.waited++; return JOB.waited < 20 || finish(a) }
     JOB.sig = sig
     JOB.waited = 0
     local free = now.filter(@(x) !x.fixed), want = clone free
     want.sort(@(p, q) p.rank <=> q.rank || p.kind <=> q.kind || q.xp <=> p.xp || p.at <=> q.at)
     foreach (i, x in want) {
         if (x.id == free[i].id) continue
-        if (++JOB.steps > 40) { log("gave up after 40 moves"); return false }
+        if (++JOB.steps > 40) { log("gave up after 40 moves"); return finish(a) }
         local block = [x.u], last = x.at
         for (local j = i + 1; j < want.len() && want[j].at > last; j++) { block.append(want[j].u); last = want[j].at }
-        return a.moveUnit(block, free[i].at) != false
+        return a.moveUnit(block, free[i].at) != false || finish(a)
     }
-    return false
+    return finish(a)
 }
 local function start() {
     local a = shownArmy(::ui.cardManager())

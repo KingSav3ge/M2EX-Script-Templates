@@ -61,16 +61,34 @@ function textFocus(id, on) {
 }
 let hasTextFocus = @(id) textBox == id
 let typing = @() textBox != null || ask(part("keyboard"), "typing", false)
-let keyDown = @(key) textBox == null && from("input", "keyDown", "keyboard", "down", false, key)
-let keyPressed = @(key, repeat = false) textBox == null && from("input", "keyPressed", "keyboard", "pressed", false, key, repeat)
-let keyReleased = @(key) textBox == null && from("input", "keyReleased", "keyboard", "released", false, key)
+// The engine knows a key by its own name ("O", "SHIFT", "5") and answers false for any other, so the names above
+// are turned into those. An engine name or a key id passes through.
+let ENGINE_KEYS = {
+  escape = "ESC", leftCtrl = "CTRL", rightCtrl = "RIGHT_CTRL", leftShift = "SHIFT", rightShift = "RIGHT_SHIFT",
+  leftAlt = "ALT", rightAlt = "RIGHT_ALT", capsLock = "CAPS_LOCK", pageUp = "PAGE_UP", pageDown = "PAGE_DOWN",
+  insert = "INS", ["delete"] = "DEL", minus = "MINUS", equals = "EQUALS", comma = "COMMA", period = "FULL_STOP",
+  slash = "SLASH", backslash = "BACKSLASH", semicolon = "SEMI_COLON", apostrophe = "APOSTROPHE",
+  leftBracket = "OPEN_BRACKET", rightBracket = "CLOSE_BRACKET", grave = "GRAVE_ACCENT"
+}
+function engineKey(key) {
+  if (typeof key != "string")
+    return key
+  if (key in ENGINE_KEYS)
+    return ENGINE_KEYS[key]
+  if (key.len() == 2 && key[0] == 'n' && key[1] >= '0' && key[1] <= '9')
+    return key.slice(1)
+  return key.toupper()
+}
+let keyDown = @(key) textBox == null && from("input", "keyDown", "keyboard", "down", false, engineKey(key))
+let keyPressed = @(key, repeat = false) textBox == null && from("input", "keyPressed", "keyboard", "pressed", false, engineKey(key), repeat)
+let keyReleased = @(key) textBox == null && from("input", "keyReleased", "keyboard", "released", false, engineKey(key))
 // Seconds the key has been held.
 function keyHeldFor(key) {
-  let held = from("input", "keyHeldFor", "keyboard", "downDuration", 0.0, key)
+  let held = from("input", "keyHeldFor", "keyboard", "downDuration", 0.0, engineKey(key))
   return held > 0 ? held : 0.0
 }
 // A readable name for showing a binding.
-let keyName = @(key) from("input", "keyName", "keyboard", "name", "", key)
+let keyName = @(key) from("input", "keyName", "keyboard", "name", "", engineKey(key))
 let ctrl = @() keyDown("leftCtrl") || keyDown("rightCtrl")
 let shift = @() keyDown("leftShift") || keyDown("rightShift")
 let alt = @() keyDown("leftAlt") || keyDown("rightAlt")

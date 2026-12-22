@@ -53,8 +53,15 @@ M.aim <- function(a) {
     if (a != null) wake()
 }
 
-// The cards on the HUD's own rack: [{ unit, r }]. Older engines only have the pool of all cards.
+// The cards on show: [{ unit, r }]. The HD screen draws its own cards, somewhere else than the game's, so the drawing
+// side says where those are (M._shown; null when the HD screen is not up). Older engines only have the pool of all cards.
+M._shown <- null
 local function rack(cm) {
+    if (M._shown != null) {
+        local got = null
+        try { got = M._shown() } catch (e) { once("shown", "HD cards: " + e) }
+        if (got != null) return got
+    }
     local out = [], own = cm?.rackCount != null && cm?.rackUnit != null, n = own ? cm.rackCount : cm.unitCardCount
     for (local i = 0; i < n; i++) {
         local u = own ? cm.rackUnit(i) : cm.unitAt(i), r = u == null ? null : cm.unitCardRectFor(u)

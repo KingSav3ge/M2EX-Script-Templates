@@ -34,12 +34,14 @@ local function titlesOf(r) {
     return out
 }
 local function me() { return ::game.localFaction() }
+// A captain also leads an army, but only a named character can hold a title.
+local function isLord(c) { return c != null && c.typeName == "named character" && c.record != null }
 // Living generals of the realm on the map: [CharacterRecord]
 local function generals(f) {
     local out = []
     for (local i = 0; i < f.characterCount; i++) {
         local c = f.character(i)
-        if (c != null && c.isGeneral() && c.record != null && c.record.isAlive) out.append(c.record)
+        if (isLord(c) && c.record.isAlive) out.append(c.record)
     }
     return out
 }
@@ -83,7 +85,7 @@ local view = { who = null, note = "" }
 local function look(f) {
     local c = null
     try { c = ::ui.cardManager().selectedCharacter } catch (e) {}
-    if (c == null || !c.isGeneral() || c.faction.id != f.id) return
+    if (!isLord(c) || c.faction.id != f.id) return
     if (view.who == null || !view.who.valid || view.who.index != c.record.index) view.note = ""
     view.who = c.record
 }
