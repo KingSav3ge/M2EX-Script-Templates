@@ -17,6 +17,7 @@
 //   strip      width in tiles of the crossing at each edge
 //   land       arrival column, counted from the opposite edge. Keep it above strip + reach, or a fleet could bounce back
 //   reach      how far from the arrival tile to look for free sea when that tile is taken or is land
+//   open       how many joined sea tiles the arrival water needs, so that lakes and closed bays are refused
 //   from_year  first year the crossing is open; null = always
 //   wait       campaign ticks a fleet must stand still first. Moving a fleet that is still sailing would break its
 //              route, so don't lower this much
@@ -35,6 +36,7 @@ local DATA = {
     strip = 8
     land = 16
     reach = 3
+    open = 1000
     from_year = null
     wait = 30
     every = 5
@@ -96,6 +98,28 @@ local function sea_near(x, y, reach) {
     return null
 }
 
+// Whether the water at a sea tile holds at least DATA.open tiles, so that a fleet never lands in a lake or a closed bay
+local function is_open_water(x, y) {
+    local found = { [x + "," + y] = true }, queue = [[x, y]]
+    for (local i = 0; i < queue.len(); i++) {
+        foreach (d in [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            local nx = queue[i][0] + d[0], ny = queue[i][1] + d[1], k = nx + "," + ny
+            if (k in found) continue
+            local t = ::stratMap.tile(nx, ny)
+            if (t == null || t.isLand || t.isImpassable) continue
+            found[k] <- true
+            queue.append([nx, ny])
+            if (queue.len() >= DATA.open) return true
+        }
+    }
+    return false
+}
+// where a fleet that leaves from column x on row y arrives, or null
+local function landing(x, y, w) {
+    local s = sea_near(arrival(x, w), y, DATA.reach)
+    return s != null && is_open_water(s.x, s.y) ? s : null
+}
+
 // a fleet's admiral when the fleet is free to be moved, else null
 local function free_admiral(a) {
     if (a == null || !a.isNavy || a.isBlockadingPort || a.inBattle) return null
@@ -108,10 +132,10 @@ local function cross(c, w) {
     local fromX = c.x, y = c.y, toX = arrival(fromX, w)
     local at = "" + fromX + "," + y
     if (at in p.refused) return false
-    local spot = sea_near(toX, y, DATA.reach)
+    local spot = landing(fromX, y, w)
     if (spot == null || in_crossing(spot.x, w)) {
         p.refused[at] <- true
-        say("no free sea opposite " + at + " (looked near " + toX + "," + y + ")")
+        say("no open sea opposite " + at + " (looked near " + toX + "," + y + ")")
         return false
     }
     if (p.dry) {
@@ -192,7 +216,7 @@ getroottable().world_edge_test <- function() {
         local w = map_width()
         for (local d = 0; d < h; d++) {
             foreach (y in [c.y + d, c.y - d]) {
-                if (!is_free_sea(2, y) || sea_near(arrival(2, w), y, DATA.reach) == null) continue
+                if (!is_free_sea(2, y) || landing(2, y, w) == null) continue
                 local from = "" + c.x + "," + c.y, ok = c.relocate(2, y)
                 say("test: fleet moved from " + from + " to " + c.x + "," + c.y + ", now wait for it to cross")
                 ::game.camera.jumpTo(c.x, c.y)
