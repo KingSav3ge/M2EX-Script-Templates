@@ -4,7 +4,7 @@
 //
 // Post-battle kill statistics for both sides, shared by the M2EX and the REX set. When a battle ends
 // (BattleFinished, or PostBattle for an auto-resolved one) it reads every side, army and unit from
-// Battle.current() and keeps the result as a plain table. The DLVA UI shows the latest one in a
+// battle.recent() and keeps the result as a plain table. The DLVA UI shows the latest one in a
 // "Battle report" window, opened by itself after a battle or from the map's context menu.
 //
 //   ::dlvaBattle.last          the latest report, or null
@@ -35,12 +35,15 @@ if (!("dlvaBattle" in getroottable())) {
     local RESULTS = { [-1] = "undecided", [0] = "defeat", [1] = "draw", [2] = "victory" }
     local SUCCESS = ["close", "average", "clear", "crushing"]
 
+    // battle.current() is null once a battle has closed, which is when PostBattle runs, so read
+    // battle.recent() first: the same record, still readable after the battle.
     local function current() {
-        try { return ::Battle.current() } catch (e) {}
+        try { local b = ::battle.recent(); if (b != null) return b } catch (e) {}
+        try { return ::battle.current() } catch (e) {}
         return null
     }
     local function turnNow() {
-        try { return ::game.turnNumber() } catch (e) {}
+        try { return ::game.campaign().turnNumber } catch (e) {}
         return -1
     }
 
@@ -98,7 +101,7 @@ if (!("dlvaBattle" in getroottable())) {
         if (why == "PostBattle" && B._afterFinished) { B._afterFinished = false; return }
         B._afterFinished = why == "BattleFinished"
         local rep = B.snapshot()
-        if (rep == null || rep.sides.len() == 0) return
+        if (rep == null || rep.sides.len() == 0) { log("battle report skipped (" + why + "): no battle to read"); return }
         B.last = rep
         B.history.insert(0, rep)
         if (B.history.len() > 10) B.history.resize(10)

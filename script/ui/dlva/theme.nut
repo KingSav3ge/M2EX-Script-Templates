@@ -27,9 +27,14 @@ function rgba(r, g, b, a = 255) {
 // [r, g, b] or [r, g, b, a] -> premultiplied colour
 let col = @(c) rgba(c[0], c[1], c[2], c.len() > 3 ? c[3] : 255)
 
+// A mod's ::dlvaUIArt, else the engine's own (ui/art.nut's `kit` table), else nothing (built-in colours).
 function gameArt() {
   try {
     return ::dlvaUIArt
+  }
+  catch (_e) {}
+  try {
+    return require("ui.art")?.kit
   }
   catch (_e) {
     return null
