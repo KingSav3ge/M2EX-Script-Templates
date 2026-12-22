@@ -144,6 +144,22 @@ return function(ctl) {
         stopMouse = false // Drawing only; the explicit hot-spot owns input.
       }
     }
+    if (t == "c") {
+      // Part of a picture: the picture is laid out at c[7..10] (from this box's corner) and cut to the box.
+      return {
+        pos = posOf(c)
+        size = sizeOf(c)
+        clipChildren = true
+        stopMouse = false
+        children = {
+          rendObj = ROBJ_IMAGE
+          pos = [px(c[7]), px(c[8])]
+          size = [px(c[9]), px(c[10])]
+          image = pic(c[5])
+          color = c[6]
+        }
+      }
+    }
     if (t == "b") {
       return {
         rendObj = ROBJ_BOX

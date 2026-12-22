@@ -59,6 +59,8 @@ if (!("dlvaUI" in getroottable())) {
     U.drawRect <- function(x, y, w, h, r, g, b, a = 255) { U._cmds.append(["r", x, y, w, h, r, g, b, a]) }
     // new primitives
     U.image <- function(path, x, y, w, h, tint = 0xFFFFFFFF) { U._cmds.append(["i", x, y, w, h, path, tint]) }
+    // part of a picture: the whole picture would fill ix, iy, iw, ih (from this box's corner); only the box shows
+    U.imagePart <- function(path, x, y, w, h, ix, iy, iw, ih, tint = 0xFFFFFFFF) { U._cmds.append(["c", x, y, w, h, path, tint, ix, iy, iw, ih]) }
     U.box <- function(x, y, w, h, fill, border, bw = 1, radius = 0) { U._cmds.append(["b", x, y, w, h, fill, border, bw, radius]) }
     U.label <- function(t, x, y, w, h, font, size, col, align = 0) { U._cmds.append(["L", x, y, w, h, font, size, col, align, t == null ? "" : t.tostring()]) }
     U.para <- function(t, x, y, w, h, font, size, col) { U._cmds.append(["W", x, y, w, h, font, size, col, t == null ? "" : t.tostring()]) }
@@ -295,31 +297,117 @@ if (!("kit" in ::dlvaUI)) {
         seen.name = got; seen.up = got != ""
         return seen.up
     }
+    // ---- the launcher: a ledge standing on the game's own campaign HUD, built from the HUD's own art
+    // ::dlvaUIArt.dock: top = clear rows above the HUD art (HUD sprite px), band / bandRows = the strategy-page
+    // sprite the ledge is cut from and how many of its top rows, ring / disc = the shared-page button pieces,
+    // size = button size, side = "left" (over the radar) or "right", clear = [outer, inner] HUD px left free at
+    // the ledge's two ends (the message column, a button that stands above the HUD), corner = "top" to keep the
+    // bar in the top-right corner instead.
+    // The defaults are Medieval II's: 6 clear rows above its HUD art, and the message column at the left edge.
+    local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
+        side = "left", clear = [48, 0], size = 42, corner = "hud" }
+    foreach (key, v in opt("dock", {})) DOCK[key] <- v
+    if (!("panel" in DOCK)) DOCK.panel <- DOCK.side == "left" ? "STRAT_HUD_LEFT" : "STRAT_HUD_RIGHT"
+    // One of the game's own sprites: { picture, width, height }, or null. Pages load late, so a miss is asked again.
+    local sprites = {}, spriteTick = 0
+    K.sprite <- function(page, name) {
+        if (name == null || name == "") return null
+        local key = page + ":" + name
+        if (key in sprites) { local c = sprites[key]; if (c.s != null || spriteTick - c.at < 60) return c.s }
+        local s = null
+        try { s = ::ui.sprite(page, name) } catch (e) {}
+        try { if (s != null && (s.picture == null || s.picture == "" || s.width <= 0 || s.height <= 0)) s = null } catch (e) { s = null }
+        sprites[key] <- { s = s, at = spriteTick }
+        return s
+    }
+    // Where the ledge can stand, in kit units: { y = the HUD's top edge, x0, x1 = the free run of that edge }, or null.
+    local hud = { tick = 0, r = null, said = "" }
+    K.hudRect <- function() {
+        hud.tick++
+        if (hud.tick % 10 != 1) return hud.r
+        local r = null, note = "no campaign_hud"
+        try {
+            local e = ::ui.element("campaign_hud")
+            if (e != null && e.valid == true && e.screenWidth > 0 && e.screenHeight > 0 && e.width > 0 && e.height > 0) {
+                local k = U._scale, sx = e.screenWidth.tofloat() / e.width, sy = e.screenHeight.tofloat() / e.height
+                local p = K.sprite("strategy", DOCK.panel)
+                local pw = (p == null ? 281 : p.width) * sx / k, out = DOCK.clear[0] * sx / k, inn = DOCK.clear[1] * sx / k
+                local right = (e.screenX + e.screenWidth) / k
+                r = { y = (e.screenY + DOCK.top * sy) / k, x0 = e.screenX / k + out, x1 = e.screenX / k + pw - inn }
+                if (DOCK.side != "left") { r.x0 = right - pw + inn; r.x1 = right - out }
+                note = "hud " + e.screenX + "," + e.screenY + " " + e.screenWidth + "x" + e.screenHeight + " of " + e.width + "x" + e.height
+            }
+        } catch (x) { note = "campaign_hud: " + x }
+        if (note != hud.said) { hud.said = note; log("bar: " + note) }
+        hud.r = r
+        return r
+    }
+    // One round button of the bar, as the game builds its own: disc, picture, ring.
+    local function dockButton(t, x, y, d, lit, on, nm) {
+        local tint = lit ? 0xFFFFFFFF : 0xFFD6D6D6
+        local ring = K.sprite("shared", DOCK.ring), disc = K.sprite("shared", DOCK.disc)
+        local own = ("sprite" in t) ? K.sprite(("spritePage" in t) ? t.spritePage : "strategy", t.sprite) : null
+        if (own == null && ART != null) { K.image(t.icon, x, y, d, d, tint, nm); if (on) U.box(x - 1, y - 1, d + 2, d + 2, [0, 0, 0, 0], [246, 204, 131, 255], 2, (d + 2) / 2); return }
+        if (ring == null || disc == null) { K.image(t.icon, x + 2, y + 2, d - 4, d - 4, tint, nm); return }
+        local a = d * 0.07, b = d * 0.11
+        U.image(disc.picture, x + a, y + a, d - 2 * a, d - 2 * a, tint)
+        if (own != null) U.image(own.picture, x + b, y + b, d - 2 * b, d - 2 * b, tint)
+        else {
+            local cut = t.icon.indexof("_"), from = nm != null && nm != "" ? nm : (cut == null ? t.icon : t.icon.slice(cut + 1))
+            local lead = from[0] & 0xFF, size = lead < 0x80 ? 1 : (lead < 0xE0 ? 2 : (lead < 0xF0 ? 3 : 4))
+            U.label(from.slice(0, size).toupper(), x, y, d, d, "title", (d * 0.5).tointeger(), rgba(lit ? [40, 28, 16] : [70, 54, 36]), 0)
+        }
+        U.image(ring.picture, x, y, d, d, 0xFFFFFFFF)
+        if (on) U.box(x, y, d, d, [0, 0, 0, 0], [246, 204, 131, 255], 2, d / 2)
+    }
+    K.dock <- { x = 0, y = 0, w = 0, h = 0, on = false, top = true }
     K._draw <- function() {
         local live = true
         try { live = (U.context() & ::Enum.UiContext.campaignLive) != 0 } catch (e) {}
         if (!live) return
         local sz = U.screenSize()
-        // one slim bar in the top-right corner instead of a column of blocks on the right edge.
-        // Each entry is its medallion with its name under it; no box behind it. Hover lights the
-        // medallion and its name; the open screen gets a gold underline.
-        local cw = 88, bh = 62, shown = K.tabs.filter(@(t) K.rootOf(t.id) == t.id), n = shown.len()
-        local bw = cw * n + 16, bx = sz[0] - bw - 12, by = 8
-        local barOn = !K.scrollUp() || K.open != null
-        if (barOn) U.box(bx, by, bw, bh, [20, 15, 11, 255], [120, 92, 58, 200], 1, 6)
-        local cx = bx + 8
-        // The game's own scrolls open under this corner: give way while one is up, unless one of your screens is open.
-        if (barOn) foreach (t in shown) {
-            local on = K.rootOf(K.open) == t.id
-            local nm = ("name" in t) ? t.name : t.title
-            local hit = U.hitRect(cx, by, cw, bh, t.tip, t.id)
-            local lit = on || hit.hovered
-            K.image(t.icon, cx + (cw - 38) / 2, by + 3, 38, 38, lit ? 0xFFFFFFFF : 0xFFC8B89E, nm)
-            K.label(nm, cx, by + 40, cw, 16, 13, on ? K.C.gold : (hit.hovered ? [250, 236, 200] : K.C.muted), 0)
-            if (on) U.box(cx + 16, by + bh - 4, cw - 32, 2, [241, 193, 113, 255], [241, 193, 113, 255], 0, 1)
-            if (hit.clicked) { local id = t.id; K.pending.append(function() { if (K.rootOf(K.open) == id) K.close(); else K.toggle(id) }) }
-            cx += cw
+        spriteTick++
+        // The bar is a ledge on the HUD's right part: the game's round buttons on a strip of the HUD's own
+        // stone, as wide as the part under it. A button's name is its tooltip, as for the game's own buttons.
+        // With no HUD to stand on (or dock.corner = "top") the same strip sits in the top-right corner.
+        local shown = K.tabs.filter(@(t) K.rootOf(t.id) == t.id), n = shown.len()
+        local d = DOCK.size, gap = 6, pad = 12, bh = d + 6
+        local r = DOCK.corner == "top" ? null : K.hudRect()
+        // as wide as the free run of the HUD's edge; with more buttons than fit, it grows inwards
+        local bw = n * d + (n - 1) * 2 + 2 * pad, bx = sz[0] - bw, by = 0
+        if (r != null) {
+            if (r.x1 - r.x0 > bw) bw = r.x1 - r.x0
+            bx = DOCK.side == "left" ? r.x0 : r.x1 - bw
+            by = r.y - bh
         }
+        local barOn = n > 0 && (!K.scrollUp() || K.open != null)
+        K.dock.x = bx; K.dock.y = by; K.dock.w = bw; K.dock.h = bh; K.dock.on = barOn; K.dock.top = r == null
+        // The game's own scrolls can reach this corner: give way while one is up, unless one of your screens is open.
+        if (barOn) {
+            local band = K.sprite("strategy", DOCK.band)
+            if (band == null) U.box(bx, by, bw + 4, bh, [28, 23, 18, 255], [120, 92, 58, 255], 1, 0)
+            else {
+                // the top rows of the HUD's own field, with its own upper edge; it runs a little into the HUD so no seam shows
+                local over = r == null ? 0 : 3
+                U.imagePart(band.picture, bx, by, bw, bh + over, 0, 0, bw, (bh + over) * band.height.tofloat() / DOCK.bandRows)
+                if (bx > 2) U.box(bx - 2, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
+                if (bx + bw < sz[0] - 2) U.box(bx + bw, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
+                if (r == null) U.box(bx - 2, by + bh, bw + 2, 2, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
+            }
+            local step = (bw - 2 * pad - n * d) / (n > 1 ? n - 1 : 1)
+            if (step > 14) step = 14
+            local cx = bx + (bw - n * d - (n - 1) * step) / 2, cy = by + (bh - d) / 2 + 1
+            foreach (t in shown) {
+                local on = K.rootOf(K.open) == t.id
+                local nm = ("name" in t) ? t.name : t.title
+                local hit = U.hitRect(cx - step / 2, by, d + step, bh, t.tip, t.id)
+                dockButton(t, cx, cy, d, on || hit.hovered, on, nm)
+                if (hit.clicked) { local id = t.id; K.pending.append(function() { if (K.rootOf(K.open) == id) K.close(); else K.toggle(id) }) }
+                cx += d + step
+            }
+        }
+        // what used to hang under the top bar starts here
+        by = K.dock.top ? K.dock.h : 8; bh = 0
         if (K.toastFrames > 0 && K.toastText != null) {
             K.toastFrames--
             local tw = 760, tx = (sz[0] - tw) / 2
@@ -333,6 +421,12 @@ if (!("kit" in ::dlvaUI)) {
         if (tab == null) return
         local w = K.win.w, h = K.win.h, x = (sz[0] - w) / 2, y = (sz[1] - h) / 2 - 36
         if (y < by + bh + 8) y = by + bh + 8
+        // stand clear of the ledge on the HUD: step aside if there is room, else stop above it
+        if (K.dock.on && !K.dock.top && x + w > K.dock.x - 8 && y + h > K.dock.y - 8) {
+            if (K.dock.x - 8 - w >= 8) x = K.dock.x - 8 - w
+            else if (K.dock.x + K.dock.w + 8 + w <= sz[0] - 8) x = K.dock.x + K.dock.w + 8
+            else { y = K.dock.y - 8 - h; if (y < 8) { y = 8; h = K.dock.y - 16 } }
+        }
         U._scope = tab.id
         U.hitRect(x, y, w, h, null, "window")
         U.box(x + 5, y + 9, w, h, [0, 0, 0, 148], [0, 0, 0, 0], 0, 8)

@@ -30,10 +30,27 @@ return {
             buddhism = "faith_dharmic", hinduism = "faith_dharmic", dharmic = "faith_dharmic" }
         fallbackIcon = "faith_spirit"
         // How screens sit on the bar: name, icon, tip, page = the label of its page button, parent = open as a page of it.
+        // sprite = the game's own button picture for it (data/ui/strategy.sd.xml); none: its initial on a blank button.
         shelf = {
-            faiths = { name = "Faith", page = "Faiths of the World" },
-            faithways = { parent = "faiths", page = "Ways of the Faith" }
+            opening_book = { sprite = "INFO_SCROLL_BUTTON_IMAGE" },
+            faiths = { name = "Faith", page = "Faiths of the World", sprite = "CARDINALS_BUTTON_IMAGE" },
+            faithways = { parent = "faiths", page = "Ways of the Faith" },
+            victories = { sprite = "SENATE_OFFICES_BUTTON_IMAGE" },
+            tech = { sprite = "BUILDING_BROWSER_BUTTON_IMAGE" },
+            realm = { sprite = "SET_FACTION_HEIR_BUTTON_IMAGE" },
+            cultures = { sprite = "FAMILY_TREE_BUTTON_IMAGE" },
+            peoples = { sprite = "MARRIAGE_MISSION_BUTTON_IMAGE" },
+            regiments = { sprite = "GENERALS_BODYGAURD_BUTTON_IMAGE" },
+            ledger = { sprite = "FACTION_STATS_BUTTON_IMAGE" }
         }
+        // The launcher bar: a ledge on the campaign HUD made of the HUD's own art. top = clear rows above the
+        // HUD art, band / bandRows = the sprite the ledge is cut from and how many of its top rows, ring / disc =
+        // the round button's pieces (data/ui/shared.sd.xml), size = button size. side = "left" (over the radar) or
+        // "right"; clear = [outer, inner] HUD px left free at the ledge's ends: here the message column on the left.
+        // On the right the faction shield and the hourglass stand above the HUD: clear = [62, 58] there.
+        // corner = "top" puts the bar in the top-right corner instead.
+        dock = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
+            side = "left", clear = [48, 0] }
         // What Medieval II's UI has that Rome's does not (kit.has("finance")).
         caps = { faiths = true, cultures = false, finance = true, missions = true, settlementLabels = true, nativeRadarToggle = true }
     }
@@ -57,7 +74,19 @@ return {
             barbarian = "culture_barbarian", eastern = "culture_eastern", egyptian = "culture_egyptian" }
         fallbackIcon = "tab_realm"
         // How screens sit on the bar: name, icon, tip, page = the label of its page button, parent = open as a page of it.
-        shelf = {}
+        // sprite = the game's own button picture for it (data/ui/strategy.sd.xml); none: its initial on a blank button.
+        shelf = {
+            opening_book = { sprite = "INFO_SCROLL_BUTTON_IMAGE" },
+            victories = { sprite = "SENATE_OFFICES_BUTTON_IMAGE" },
+            tech = { sprite = "BUILDING_BROWSER_BUTTON_IMAGE" },
+            realm = { sprite = "FAMILY_TREE_BUTTON_IMAGE" },
+            cultures = { sprite = "SET_CAPITAL_BUTTON_IMAGE" },
+            peoples = { sprite = "SHOW_ADVICE_BUTTON_IMAGE" },
+            ledger = { sprite = "EVENTS_LOG_BUTTON_IMAGE" }
+        }
+        // The launcher bar: a ledge on the campaign HUD made of the HUD's own art (see the m2ex table).
+        dock = { top = 0, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
+            side = "left", clear = [48, 0] }
         // What Rome's UI has (kit.has("finance")). No finance or missions scroll, no script settlement labels.
         caps = { faiths = false, cultures = true, finance = false, missions = false, settlementLabels = false, nativeRadarToggle = false }
     }
