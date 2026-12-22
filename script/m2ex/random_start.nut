@@ -193,35 +193,55 @@ local function called(c) {
     try { if (c.record != null) return c.record.displayName } catch (e) {}
     try { return "a " + c.typeName } catch (e) { return "somebody" }
 }
-// A governor walks out alone and leaves his bodyguard in the garrison; whoever loses his bodyguard dies.
+// The stack a general's bodyguard stands in. Inside a town he often commands none: the garrison holds his men.
+local AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
+local function stackOf(c) {
+    if (c.army != null) return c.army
+    if (c.visitingArmy != null) return c.visitingArmy
+    return c.settlement == null ? null : c.settlement.army
+}
 local function guardOf(c) {
-    local a = c.army
+    local a = stackOf(c)
     if (a != null) for (local i = 0; i < a.unitCount; i++) {
         local u = a.unit(i), g = u == null ? null : u.general
-        if (g != null && g.x == c.x && g.y == c.y && called(g) == called(c)) return u
+        if (g != null && called(g) == called(c)) return u
     }
     return null
 }
+local function indoors(a) { return a != null && (a.inSettlement() != null || a.inFort() != null) }
+// relocate() takes a general out of a town without his bodyguard, who stays tied to the garrison: he dies with it, or
+// the game crashes some turns later. So a general first marches out with his bodyguard, as when the player drags his
+// card onto the map, and is moved a moment later.
+local function marchOut(c, t, used) {
+    local home = c.settlement, guard = home == null ? null : guardOf(c)
+    if (guard == null || !indoors(guard.army) || home.regionId == t.id) return
+    foreach (d in AROUND) {
+        local x = c.x + d[0], y = c.y + d[1], k = x + "," + y, tile = ::stratMap.tile(x, y)
+        if (k in used || tile == null || !tile.isLand || tile.isImpassable || tile.characterCount > 0 || tile.hasFort || tile.hasPort || tile.hasSettlement) continue
+        if (c.faction.splitArmy([guard], x, y) != null) { used[k] <- true; return }
+    }
+    log(called(c) + " can't march out of " + home.displayName + " and stays behind")
+}
 local function bring(c, t, rid) {
-    local to = openTile(t.x, t.y, rid), guard = null
-    try { if (c.typeName == "named character") guard = guardOf(c) } catch (e) { log("guard: " + e) }
+    local to = openTile(t.x, t.y, rid)
     try {
-        if (to != null && c.relocate(to.x, to.y)) {
-            local home = guard == null || !guard.valid ? null : guard.army
-            if (home != null && (home.inSettlement() != null || home.inFort() != null)) {
-                local own = c.createArmy()
-                if (own != null) guard.army = own
-                if (guard.army == null || guard.army.inSettlement() != null) log(called(c) + " left his bodyguard behind")
-            }
-            return true
+        if (to == null) { log(called(c) + " finds no room near " + t.town); return false }
+        if (c.typeName == "named character") {
+            local guard = guardOf(c)
+            if (guard != null && indoors(guard.army)) return false      // still inside: moving him now would break the game
         }
-    } catch (e) { log("move: " + e) }
-    log(called(c) + " finds no room near " + t.town)
+        if (c.relocate(to.x, to.y)) return true
+        log(called(c) + " could not leave for " + t.town)
+    } catch (e) { log("move of " + called(c) + ": " + e) }
     return false
 }
 // Disbands a stack but never a bodyguard, which would take its general with it.
 local function disband(a) {
-    for (local i = a.unitCount - 1; i >= 0; i--) { local u = a.unit(i); if (u != null && u.general == null) u.kill() }
+    for (local i = a.unitCount - 1; i >= 0; i--) {
+        local u = a.unit(i)
+        if (u == null) continue
+        if (u.general == null) u.kill(); else log("the bodyguard of " + called(u.general) + " is still in the old garrison")
+    }
 }
 // The unit types a stack is made of, without generals, ships and hired men.
 local function kit(a) {
@@ -260,8 +280,8 @@ local function carryOut(p) {
         local seat = land[r.towns[0].id]
         foreach (m in r.moves) {
             if (!m.lord.valid) continue
-            local a = m.lord.army, home = a == null ? null : a.inSettlement()
-            if (m.lord.visitingArmy != null) continue           // he rides with another general
+            local a = stackOf(m.lord), home = a == null ? null : a.inSettlement()
+            if (m.lord.visitingArmy != null && !indoors(m.lord.visitingArmy)) continue           // he rides with another general
             if (home != null && home.regionId == m.to.id && m.to.now == r.id) continue
             if (bring(m.lord, m.to, m.to.id)) stands.append([m.lord, m.to])
         }
@@ -270,7 +290,7 @@ local function carryOut(p) {
             local c = r.lords[i], t = r.towns[i % r.towns.len()]
             if (!c.valid) continue
             if (c.typeName != "named character") { if (c.army != null) disband(c.army); c.kill() }
-            else if (c.visitingArmy == null && bring(c, t, t.id)) stands.append([c, t])
+            else if ((c.visitingArmy == null || indoors(c.visitingArmy)) && bring(c, t, t.id)) stands.append([c, t])
         }
         foreach (c in agents) if (c.valid) bring(c, seat, seat.id)
         foreach (c in fleets) {
@@ -355,25 +375,36 @@ local function carryOut(p) {
     foreach (r in p.movers) if (F[r.id].isPlayerControlled == 1) try { ::stratMap.moveCamera(r.towns[0].x, r.towns[0].y) } catch (e) { log("camera: " + e) }
     return "plan " + p.seed + " carried out: " + p.movers.len() + " realms moved, " + raised + " units raised, " + (lost == 0 ? "no faults" : lost + " towns not handed over")
 }
-local WAIT = { ticks = -1 }
+local WAIT = { ticks = -1, plan = null }
 local function go() {
     local c = ::Campaign.current()
     if (c == null || !("dlvaRandomStart" in getroottable())) return "no plan is drawn"
     if (c.turnNumber > 0) return "only on the first turn"
     if ("dlvaRandomDone" in ::persistent) return "already done in this campaign"
     // Drawn again from the same number: the game merges captains into garrisons just after the map opens.
-    ::dlvaRandomStart = plan(::dlvaRandomStart.seed)
-    ::persistent.dlvaRandomDone <- ::dlvaRandomStart.seed
-    local said = carryOut(::dlvaRandomStart)
-    log(said)
-    return said
+    local p = plan(::dlvaRandomStart.seed)
+    ::dlvaRandomStart = p
+    ::persistent.dlvaRandomDone <- p.seed
+    local used = {}
+    foreach (r in p.movers) if (r.towns.len() > 0) {
+        foreach (m in r.moves) if (m.lord.valid && m.lord.typeName == "named character") marchOut(m.lord, m.to, used)
+        for (local i = r.moves.len(); i < r.lords.len(); i++) if (r.lords[i].valid && r.lords[i].typeName == "named character") marchOut(r.lords[i], r.towns[i % r.towns.len()], used)
+    }
+    WAIT.plan = p
+    WAIT.ticks = 1
+    return "the generals march out; the rest follows in a few seconds"
 }
-::dlva_random_start_go <- go
-// The map must be up and drawn before anything moves: a second or so after it opens.
+::dlva_random_start_go <- function() { try { return go() } catch (e) { log("FAILED: " + e); return "failed: " + e } }
+// The map must be up and drawn before anything moves, and the generals must have come to a halt before the second step.
 ::events.on("campaignTick", function(...) {
     if (WAIT.ticks < 0 || ++WAIT.ticks < 60) return
     WAIT.ticks = -1
-    try { go() } catch (e) { log("FAILED part of the way, start a new campaign: " + e) }
+    try {
+        if (WAIT.plan == null) { log(go()); return }
+        local p = WAIT.plan
+        WAIT.plan = null
+        log(carryOut(p))
+    } catch (e) { log("FAILED part of the way, start a new campaign: " + e) }
 })
 
 // Once in a new campaign. Mod scripts load inside the first campaignMapLoaded, too late to hear it, so this also
