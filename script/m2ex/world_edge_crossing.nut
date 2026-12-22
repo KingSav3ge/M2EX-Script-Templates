@@ -10,7 +10,7 @@
 // tile. It keeps its movement points, less one short step: that step replaces any longer route the fleet still had,
 // which would otherwise send it back the long way round next turn.
 // It has to stop first, because the engine breaks a fleet's route when the fleet is moved while it sails.
-// Fleets that sail along the edge or away from it stay, and so do fleets close to a coast, unless they stop in the last
+// Fleets that sail mostly along the edge or away from it stay, and so do fleets close to a coast, unless they stop in the last
 // DATA.strip columns. There every fleet crosses.
 // The map must be one whole world: both edges have to show the same meridian, row for row.
 // AI fleets are left alone. The engine's route finder doesn't know about the crossing, so AI fleets never aim for it.
@@ -129,12 +129,16 @@ local function landing(x, y, w) {
     return s != null && is_open_water(s.x, s.y) ? s : null
 }
 
+// a fleet's admiral, or null
+local function admiral(a) {
+    if (a == null || !a.isNavy) return null
+    local c = a.leader
+    return c == null || c.markedForDeath ? null : c
+}
 // a fleet's admiral when the fleet is free to be moved, else null
 local function free_admiral(a) {
-    if (a == null || !a.isNavy || a.isBlockadingPort || a.inBattle) return null
-    local c = a.leader
-    if (c == null || c.markedForDeath || c.dockedPort != null) return null
-    return c
+    local c = admiral(a)
+    return c == null || a.isBlockadingPort || a.inBattle || c.dockedPort != null ? null : c
 }
 
 // how many units a fleet carries, for the log
@@ -192,15 +196,19 @@ local function near_coast(x, y) {
     }
     return false
 }
-// whether a fleet that has stopped at c, and rested in column `last` before (null = not known), means to cross
+// whether a fleet that has stopped at c, and rested at `last` = [x, y] before (null = not known), means to cross: it came
+// nearer the edge, by at least one column for every two rows it went north or south
 local function wants_to_cross(c, last, w) {
     local d = to_edge(c.x, w)
     if (d < DATA.strip) return true
-    return d < DATA.within && last != null && d < to_edge(last, w) && !near_coast(c.x, c.y)
+    if (d >= DATA.within || last == null) return false
+    local nearer = to_edge(last[0], w) - d, rows = c.y > last[1] ? c.y - last[1] : last[1] - c.y
+    return nearer > 0 && nearer * 2 >= rows && !near_coast(c.x, c.y)
 }
 
 // A fleet counts as stopped when nobody moves and it has kept its tile for DATA.checks checks. p.rest holds where each
-// fleet last stopped, as { x, y, last }, with `last` the column it came from.
+// fleet last stopped, as { x, y, last }, with `last` the tile it came from.
+// Fleets in port are followed too, so that the first trip out of a port counts, but they never cross.
 local function check() {
     local w = map_width()
     if (w < 4 * DATA.land || !is_open()) return
@@ -209,7 +217,7 @@ local function check() {
     if (somebody_moves()) { p.seen = {}; return }
     local now = {}, ready = [], rest = {}
     for (local i = 0; i < f.armyCount; i++) {
-        local c = free_admiral(f.army(i))
+        local a = f.army(i), c = admiral(a)
         if (c == null) continue
         local key = key_of(c), at = "" + c.x + "," + c.y
         local stood = key in p.seen && p.seen[key].at == at ? p.seen[key].stood + 1 : 1
@@ -220,9 +228,9 @@ local function check() {
             continue
         }
         if (old == null) old = { x = c.x, y = c.y, last = null }
-        else if (old.x != c.x || old.y != c.y) old = { x = c.x, y = c.y, last = old.x }
+        else if (old.x != c.x || old.y != c.y) old = { x = c.x, y = c.y, last = [old.x, old.y] }
         rest[key] <- old
-        if (in_crossing(c.x, w) && wants_to_cross(c, old.last, w)) ready.append(c)
+        if (in_crossing(c.x, w) && free_admiral(a) != null && wants_to_cross(c, old.last, w)) ready.append(c)
     }
     p.seen = now
     p.rest = rest
