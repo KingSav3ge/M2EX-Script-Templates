@@ -3,14 +3,15 @@
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Veterans standing in a town that can recruit the better unit are re-equipped for gold and chevrons.
-// Regiments can be named. AI realms use the same rules.
+// Regiments can be named. AI realms use the same rules. A gold mark on the unit card shows who can be upgraded
+// now, and opens the screen that compares the two units (idea: Tato, M2EX Discord).
 //
 // SETTINGS
 //   PATHS (tools/build_upgrade_paths.py drafts it from your unit and building files), CFG and the mod folder
 //   name.
 //
 // NEEDS
-//   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
+//   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit). The mark on the cards needs 01_screen_marks and the UI framework.
 //
 // Unit Upgrades - veterans can be re-equipped as better troops, and regiments can
 // be named.
@@ -271,6 +272,16 @@ local function names(u) {
     local where = view.town != null ? I().townName(view.town) : "the Marches", t = shown(u.type)
     return ["The " + where + " Regiment", "Old Guard of " + where, "First " + t + " of " + where, "The Lord's Own " + t, ""]
 }
+// "Attack 7 > 13, charge 2 > 4, ...": the present unit's figures and the better one's.
+local function compared(t, n) {
+    local out = []
+    foreach (w in ["attack", "charge", "defence", "armour", "shield"]) {
+        local a = null, b = null
+        try { a = t[w](0); b = n[w](0) } catch (e) {}
+        if (a != null && b != null && (a != 0 || b != 0)) out.append(w + " " + (a == b ? a : a + " > " + b))
+    }
+    return ", ".join(out)
+}
 local function draw(a) {
     local k = K(), me = I().player()
     if (me == null) return
@@ -299,11 +310,12 @@ local function draw(a) {
     local opts = choices(me, view.town, u)
     if (opts.len() == 0) { k.label("This unit has no better form in your realm yet.", x, y, w, 26, 15, k.C.muted, -1); y += 34 }
     foreach (no, c in opts) {
-        k.card(x, y, w, 84)
+        k.card(x, y, w, 104)
         k.text(shown(c.t), x + 12, y + 8, 17)
         k.text(c.cost + " florins and " + c.need + " chevrons", x + 12, y + 32, 14, k.C.muted)
-        k.text(c.why == "" ? "Ready" : c.why, x + 12, y + 54, 14, c.why == "" ? k.C.good : k.C.warn)
-        if (k.button("Upgrade", x + w - 142, y + 24, 128, 36, c.why == "", null, false, "up" + no)) {
+        k.text(compared(u.type, c.t), x + 12, y + 54, 13, k.C.muted)
+        k.text(c.why == "" ? "Ready" : c.why, x + 12, y + 76, 14, c.why == "" ? k.C.good : k.C.warn)
+        if (k.button("Upgrade", x + w - 142, y + 14, 128, 36, c.why == "", null, false, "up" + no)) {
             local pickU = u, pickC = c, town = view.town
             k.pending.append(function() {
                 if (!pickU.valid || !town.valid) return
@@ -313,7 +325,7 @@ local function draw(a) {
                 view.note = good ? was + " are now " + shown(pickC.t) + "." : "The upgrade could not be made. Nothing was spent."
             })
         }
-        y += 92
+        y += 112
     }
     y += 8
     k.label("Regiment name: " + (u.name == "" ? "none" : u.name), x, y, w - 150, 34, 15, k.C.body, -1)
@@ -333,5 +345,36 @@ try {
     K().register({ id = "regiments", name = "Regiments", title = "Regiments", subtitle = "Upgrade and name your veterans", order = 8, icon = "tab_realm",
         tip = "Regiments: turn veterans into better troops and give them a name", draw = draw })
 } catch (e) { log("panel kit unavailable: " + e) }
+// The gold mark on the cards. A unit is only looked at again when something that matters has changed.
+local seen = {}
+local function openOn(u) {
+    local me = I().player()
+    if (me == null || !u.valid || u.army == null) return
+    look(me)
+    local no = 0, a = u.army
+    for (local i = 0; i < a.unitCount; i++) {
+        local x = a.unit(i)
+        if (x == null || !eligible(x)) continue
+        if (x.index == u.index) break
+        no++
+    }
+    view.army = a; view.town = a.inSettlement(); view.pick = no; view.note = ""
+    if (!K().isOpen("regiments")) K().toggle("regiments")
+}
+if ("dlvaMarks" in getroottable()) ::dlvaMarks.card("upgrade", function(u) {
+    local n = typeName(u)
+    if (!(n in PATHS) || u.experience < 1) return null
+    local a = u.army, me = I().player(), s = a == null ? null : a.inSettlement()
+    if (s == null || me == null || a.faction == null || a.faction.id != me.id || !eligible(u)) return null
+    local sig = n + "," + u.experience + "," + me.money + "," + s.index + "," + s.siegeCount + "," + I().quarter()
+    if (!(u.index in seen) || seen[u.index].sig != sig) {
+        local best = null
+        foreach (c in choices(me, s, u)) if (c.why == "") { best = c; break }
+        seen[u.index] <- { sig = sig, mark = best == null ? null : { text = "^", colour = 0xFFFFC83C,
+            tip = ["Can become " + shown(best.t), compared(u.type, best.t), best.cost + " florins and " + best.need + " chevrons. Click to compare."],
+            onClick = @() openOn(u) } }
+    }
+    return seen[u.index].mark
+})
 ::dlva_upgrades_status <- function() { local r = PATHS.len() + " units with paths; " + st().done + " player and " + st().ai + " AI upgrades"; log(r); return r }
 log("loaded: " + PATHS.len() + " units with paths")

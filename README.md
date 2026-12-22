@@ -222,7 +222,7 @@ Nothing in the REX set has been played in game yet.
 | `00_panel_kit.nut` | This game's art, scroll names, icons and caps for the shared panel kit (`script/dlva/panel_kit.nut`), which it then loads. Launcher strip of medallion buttons, one window at a time, tabs, bars, checkboxes, steppers, wrapped text, tooltips, wheel scroll. Screens call kit.register({id,title,tip,icon,order,draw=function(area){...}}) or give view = function(ctx) for a daRg component. |
 | `01_event_engine.nut` | Shared services for event modules: engine-clock quarters, once-per-save receipts, an accept/decline card queue (one player card at a time, AI answers at once), a chronicle, news routing and promises with due dates. |
 | `01_purse.nut` | Pays a realm through its king's purse so the money shows in the income forecast and is paid once; several scripts can share it. |
-| `01_screen_marks.nut` | Marks on unit cards and a box by the map cursor for any script, drawn by `script/ui/dlva/marks.nut` through the UI framework. |
+| `01_screen_marks.nut` | Marks on unit cards, a box by the cursor, hotkeys, a button above the cards and tile picking on the map for any script, drawn by `script/ui/dlva/marks.nut` through the UI framework. |
 | `03_customs_engine.nut` | Rules engine for customs of a faith or culture: other modules hand it a book of data (when, needs, cost, effects, outcomes) and it runs every faction each turn, raises cards and draws a panel page with the player's buttons. Every key is documented at its top. |
 
 ### AI
@@ -247,6 +247,10 @@ Nothing in the REX set has been played in game yet.
 | `settlement_rule_types.nut` | Form of rule per settlement (native / settlers / royal governor) kept as a building chain the script places; capture asks the human ruler, AI chooses by rule. Idea from EB II. |
 | `small_realm_income.nut` | Income floor for tiny realms via Faction.kingsPurse (own purse + stipend), re-applied each quarter and on load. |
 | `foraging.nut` | Armies in the open in an enemy region at war bring in a share of its settlement income: more on devastated land, less for small armies and for regions foraged turn after turn. The land's owner pays, the tile is despoiled, and a box by the cursor shows what the selected army would get. Needs `01_purse.nut`. Starts in dry run. |
+| `titles_menu.nut` | Shift+G with a general selected: the towns whose title nobody holds, then the titles other generals hold. One click gives a title to him, one title per general. Example data uses the base game's relics. Idea by Tato. |
+| `unit_sort.nut` | A Sort button above the unit cards, and Shift+O, put an army or garrison in order: general, cavalry, infantry, missile troops, siege engines. Idea by Tato. |
+| `unit_type_names.nut` | Hold Alt on a unit card or unit scroll to see the internal type name; Alt+C copies it for `create_unit`. Idea by Tato. |
+| `watchtower_placement.nut` | Shift+T, then click a tile in an own region whose town has a chosen building, to build a watchtower there. A box by the cursor says why a tile will not do. Idea by Tato. |
 | `field_replenishment.nut` | Worn units take in men each turn, 10% in an own settlement and 5% elsewhere in own land, scaled by faith and public order and paid for per man. A "+" on the unit card shows who gets men and why. Starts in dry run. |
 | `resource_estates.nut` | Forts on map resources that pay their holder while garrisoned and give back one unit's upkeep; mine sites once the mine is built. Needs `01_purse.nut`. Starts in dry run. |
 | `siege_aftermath_and_revolts.nut` | Settlement aftermath on the event engine: post-siege cards, market reopening, lasting damage, revolt stages, winter quarters. Every change is detected by comparing this quarter with the saved last quarter. |
