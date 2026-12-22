@@ -24,7 +24,7 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local ORDER = ["crushing", "clear", "average", "close"]
+local LEVELS = { [0] = "close", [1] = "average", [2] = "clear", [3] = "crushing" }
 local rand = null
 try { rand = require("math").rand } catch (e) {}
 local DONE = { battles = 0, given = 0 }
@@ -35,11 +35,21 @@ local function active() {
 }
 local function roll(pct) { return rand != null && rand() % 100 < pct }
 local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-// The battle conditions answer for the general whose PostBattle event is running.
-local function won() { try { return ::game.evaluateCondition("WonBattle") } catch (e) { return false } }
-local function victory() {
-    foreach (w in ORDER) { try { if (::game.evaluateCondition("BattleSuccess = " + w)) return w } catch (e) {} }
-    return "close"
+// How the battle went for this faction: null unless it won, else how decisive the victory was. battle.recent() is the
+// battle that has just closed. (Game.evaluateCondition is no use here: some engine builds skip the condition's first word,
+// so "WonBattle" came out true for the losers as well.)
+local function victory(f) {
+    try {
+        local b = ::battle.recent()
+        for (local i = 0; i < b.sideCount; i++) {
+            local s = b.side(i)
+            for (local j = 0; j < s.factionCount; j++) {
+                if (s.faction(j).id != f.id) continue
+                return s.result == 2 && s.success in LEVELS ? LEVELS[s.success] : null
+            }
+        }
+    } catch (e) {}
+    return null
 }
 // Raise one level and read it back: the engine refuses a level the unit cannot have.
 local function raise(u, what) {
@@ -57,8 +67,8 @@ local function raise(u, what) {
     if (army == null || f == null) return
     try { if (army.isNavy) return } catch (x) {}
     if (f.name == "slave" ? !CONFIG.REBELS : (!isPlayer(f) && !CONFIG.AI)) return
-    if (!won()) return
-    local how = victory(), given = 0
+    local how = victory(f), given = 0
+    if (how == null) return
     DONE.battles++
     for (local i = 0; i < army.unitCount && given < CONFIG.MAX_PER_BATTLE; i++) {
         local u = army.unit(i)

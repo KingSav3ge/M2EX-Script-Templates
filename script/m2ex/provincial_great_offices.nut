@@ -61,7 +61,16 @@ local FACTION_GROUP = {
 }
 
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function rec(key) { try { return ::vnv.ancillary(key) } catch (e) { return null } }
+// Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
+local NAMES = null
+local function known(name) {
+    if (NAMES == null) {
+        NAMES = {}
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+    }
+    return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
+}
+local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
 local function alive(r) { try { return r != null && r.isAlive } catch (e) { return false } }
 local function fidOf(f) { try { return f.id } catch (e) { return -1 } }
 local function title(fn, prov) {
@@ -82,6 +91,7 @@ local function factionTurn(f) {
     try { if (fid == c.slaveFactionId) return } catch (e) {}
     foreach (p in PROV) {
         local key = p[0], prov = p[1], anc = "dlva_province_" + p[0]
+        if (rec(anc) == null) continue
         local s = null
         try { s = c.settlementByName(key) } catch (e) {}
         if (s == null) continue
@@ -123,7 +133,7 @@ local function factionTurn(f) {
         local s = null, h = null
         try { s = c.settlementByName(p[0]) } catch (e) {}
         try { if (s == null || s.owner.id != fidOf(f)) continue } catch (e) { continue }
-        try { h = f.findAncillaryHolder("dlva_province_" + p[0]) } catch (e) {}
+        if (rec("dlva_province_" + p[0]) != null) try { h = f.findAncillaryHolder("dlva_province_" + p[0]) } catch (e) {}
         try { log(title(name, p[1]) + " -> " + (h == null ? "vacant" : h.fullName)) } catch (e) {}
     }
 }

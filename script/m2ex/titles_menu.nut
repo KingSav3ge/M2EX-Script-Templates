@@ -45,11 +45,20 @@ local function generals(f) {
     }
     return out
 }
+// Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
+local NAMES = null
+local function known(name) {
+    if (NAMES == null) {
+        NAMES = {}
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+    }
+    return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
+}
 // { vacant = [{ a, town }], held = [{ a, by }] }, without what `who` holds himself
 local function list(f, who) {
     local vacant = [], held = []
     if (CONFIG.TOWN != null) for (local i = 0; i < f.settlementCount; i++) {
-        local s = f.settlement(i), a = ::vnv.ancillary(CONFIG.TOWN + s.name)
+        local s = f.settlement(i), a = known(CONFIG.TOWN + s.name) ? ::vnv.ancillary(CONFIG.TOWN + s.name) : null
         if (a == null) continue
         local by = f.findAncillaryHolder(a.name)
         if (by == null || !by.isAlive) vacant.append({ a = a, town = s.displayName })

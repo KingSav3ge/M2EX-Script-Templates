@@ -37,7 +37,16 @@ local FACTION_GROUP = {
 
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function fname(f) { try { return f.name } catch (e) { return "" } }
-local function rec(key) { try { return ::vnv.ancillary(key) } catch (e) { return null } }
+// Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
+local NAMES = null
+local function known(name) {
+    if (NAMES == null) {
+        NAMES = {}
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+    }
+    return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
+}
+local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
 local function alive(r) { try { return r != null && r.isAlive } catch (e) { return false } }
 local function sameRec(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
 local function key(o, g) { return "dlva_office_" + o + "_" + g }
@@ -104,13 +113,13 @@ local function factionTurn(f) {
         // descr_strat name) for this group's office, on the same holder
         local k = key(o, g)
         foreach (og in GROUPS) {
-            if (og == g) continue
+            if (og == g || rec(key(o, og)) == null) continue
             local h = null
             try { h = f.findAncillaryHolder(key(o, og)) } catch (e) {}
             if (h == null) continue
             try { h.removeAncillary(rec(key(o, og))) } catch (e) {}
             local cur = null
-            try { cur = f.findAncillaryHolder(k) } catch (e) {}
+            if (rec(k) != null) try { cur = f.findAncillaryHolder(k) } catch (e) {}
             if (alive(h) && cur == null && rec(k) != null) try { h.addAncillary(k) } catch (e) {}
         }
         if (rec(k) == null) continue

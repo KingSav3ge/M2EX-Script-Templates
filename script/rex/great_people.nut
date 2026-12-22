@@ -91,7 +91,16 @@ local KINDS = {
 local function I() { return ::dlvaInc }
 local function st() { return I().store("people", { court = {}, road = {}, rest = {}, gone = {}, asked = {}, lastAsk = {}, start = -1 }) }
 local function person(key) { foreach (p in PEOPLE) if (p.key == key) return p; return null }
-local function rec(key) { try { return ::vnv.ancillary("dlva_gp_" + key) } catch (e) { return null } }
+// Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
+local NAMES = null
+local function known(name) {
+    if (NAMES == null) {
+        NAMES = {}
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+    }
+    return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
+}
+local function rec(key) { try { return known("dlva_gp_" + key) ? ::vnv.ancillary("dlva_gp_" + key) : null } catch (e) { return null } }
 local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { return null } }
 local function ridOf(rn) { try { return I().settlementOf(I().region(rn)).regionId } catch (e) { return -1 } }
 local function isSlave(f) { try { return f.name == "slave" } catch (e) { return true } }
@@ -108,7 +117,7 @@ local function courtSize(fid) { local n = 0; foreach (k, c in st().court) if (c.
 local function drop(t, k) { if (k in t) t.$rawdelete(k) }
 local function living(r) { try { return r != null && r.isAlive } catch (e) { return false } }
 local function same(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
-local function holderOf(f, key) { try { return f.findAncillaryHolder("dlva_gp_" + key) } catch (e) { return null } }
+local function holderOf(f, key) { try { return rec(key) == null ? null : f.findAncillaryHolder("dlva_gp_" + key) } catch (e) { return null } }
 local function dismiss(f, key) {
     local h = f == null ? null : holderOf(f, key)
     if (h != null) { try { h.removeAncillary(rec(key)) } catch (e) { log("remove " + key + ": " + e) } }
