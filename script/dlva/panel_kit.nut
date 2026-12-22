@@ -300,13 +300,14 @@ if (!("kit" in ::dlvaUI)) {
     // ---- the launcher: a ledge standing on the game's own campaign HUD, built from the HUD's own art
     // ::dlvaUIArt.dock: top = clear rows above the HUD art (HUD sprite px), band = the strategy-page sprite the
     // ledge is cut from (its top rows, at the HUD's own scale), lip = how many of those rows are its upper
-    // moulding (the buttons are centred in the field under it), ring / disc = the shared-page button pieces,
+    // moulding (the buttons are centred in the field under it), skip = rows to leave off its top when the sprite's
+    // first rows are not a clean edge (a skin with stray pixels there), ring / disc = the shared-page button pieces,
     // size = button size, side = "left" (over the radar) or "right", clear = [outer, inner] HUD px left free at
     // the ledge's two ends (the message column, a button that stands above the HUD), corner = "top" to keep the
     // bar in the top-right corner instead.
     // The defaults are Medieval II's: 6 clear rows above its HUD art, the message column at the left edge, and the
     // missions button at the radar part's inner end, which stands above the HUD and 16 px past the part (over).
-    local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", lip = 2, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
+    local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", lip = 2, skip = 0, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
         side = "left", clear = [48, 47], over = 16, size = 42, corner = "hud" }
     foreach (key, v in opt("dock", {})) DOCK[key] <- v
     if (!("panel" in DOCK)) DOCK.panel <- DOCK.side == "left" ? "STRAT_HUD_LEFT" : "STRAT_HUD_RIGHT"
@@ -401,7 +402,7 @@ if (!("kit" in ::dlvaUI)) {
             else {
                 // the top rows of the HUD's own field, with its own upper edge; it runs a little into the HUD so no seam shows
                 local over = r == null ? 0 : 3
-                U.imagePart(band.picture, bx, by, bw, bh + over, 0, 0, bw, band.height * vs)
+                U.imagePart(band.picture, bx, by, bw, bh + over, 0, -DOCK.skip * vs, bw, band.height * vs)
                 if (bx > 2) U.box(bx - 2, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
                 if (bx + bw < sz[0] - 2) U.box(bx + bw, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
                 if (r == null) U.box(bx - 2, by + bh, bw + 2, 2, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
