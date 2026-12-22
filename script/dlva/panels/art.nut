@@ -44,13 +44,14 @@ return {
             ledger = { sprite = "FACTION_STATS_BUTTON_IMAGE" }
         }
         // The launcher bar: a ledge on the campaign HUD made of the HUD's own art. top = clear rows above the
-        // HUD art, band / bandRows = the sprite the ledge is cut from and how many of its top rows, ring / disc =
+        // HUD art, band = the sprite the ledge is cut from, lip = the rows of moulding along that sprite's top (the
+        // buttons are centred in the field under it; a Kingdoms skin such as Crusades has 8), ring / disc =
         // the round button's pieces (data/ui/shared.sd.xml), size = button size. side = "left" (over the radar) or
         // "right"; clear = [outer, inner] HUD px left free at the ledge's ends: here the message column at the screen
         // edge and the missions button at the inner end. over = how far that button reaches past the HUD part;
         // windows stay clear of it. On the right the faction shield and the hourglass stand above the HUD.
         // corner = "top" puts the bar in the top-right corner instead.
-        dock = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
+        dock = { top = 6, band = "STRAT_HUD_MIDDLE", lip = 2, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
             side = "left", clear = [48, 47], over = 16 }
         // What Medieval II's UI has that Rome's does not (kit.has("finance")).
         caps = { faiths = true, cultures = false, finance = true, missions = true, settlementLabels = true, nativeRadarToggle = true }
@@ -86,7 +87,7 @@ return {
             ledger = { sprite = "EVENTS_LOG_BUTTON_IMAGE" }
         }
         // The launcher bar: a ledge on the campaign HUD made of the HUD's own art (see the m2ex table).
-        dock = { top = 0, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
+        dock = { top = 0, band = "STRAT_HUD_MIDDLE", lip = 13, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
             side = "left", clear = [48, 0], over = 0 }
         // What Rome's UI has (kit.has("finance")). No finance or missions scroll, no script settlement labels.
         caps = { faiths = false, cultures = true, finance = false, missions = false, settlementLabels = false, nativeRadarToggle = false }

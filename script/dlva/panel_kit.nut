@@ -298,14 +298,15 @@ if (!("kit" in ::dlvaUI)) {
         return seen.up
     }
     // ---- the launcher: a ledge standing on the game's own campaign HUD, built from the HUD's own art
-    // ::dlvaUIArt.dock: top = clear rows above the HUD art (HUD sprite px), band / bandRows = the strategy-page
-    // sprite the ledge is cut from and how many of its top rows, ring / disc = the shared-page button pieces,
+    // ::dlvaUIArt.dock: top = clear rows above the HUD art (HUD sprite px), band = the strategy-page sprite the
+    // ledge is cut from (its top rows, at the HUD's own scale), lip = how many of those rows are its upper
+    // moulding (the buttons are centred in the field under it), ring / disc = the shared-page button pieces,
     // size = button size, side = "left" (over the radar) or "right", clear = [outer, inner] HUD px left free at
     // the ledge's two ends (the message column, a button that stands above the HUD), corner = "top" to keep the
     // bar in the top-right corner instead.
     // The defaults are Medieval II's: 6 clear rows above its HUD art, the message column at the left edge, and the
     // missions button at the radar part's inner end, which stands above the HUD and 16 px past the part (over).
-    local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
+    local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", lip = 2, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
         side = "left", clear = [48, 47], over = 16, size = 42, corner = "hud" }
     foreach (key, v in opt("dock", {})) DOCK[key] <- v
     if (!("panel" in DOCK)) DOCK.panel <- DOCK.side == "left" ? "STRAT_HUD_LEFT" : "STRAT_HUD_RIGHT"
@@ -334,7 +335,7 @@ if (!("kit" in ::dlvaUI)) {
                 local p = K.sprite("strategy", DOCK.panel)
                 local pw = (p == null ? 281 : p.width) * sx / k, out = DOCK.clear[0] * sx / k, inn = DOCK.clear[1] * sx / k
                 local right = (e.screenX + e.screenWidth) / k
-                r = { y = (e.screenY + DOCK.top * sy) / k, x0 = e.screenX / k + out, x1 = e.screenX / k + pw - inn }
+                r = { sy = sy / k, y = (e.screenY + DOCK.top * sy) / k, x0 = e.screenX / k + out, x1 = e.screenX / k + pw - inn }
                 // keep0..keep1: the run windows stay out of, the HUD part and whatever stands past its inner end
                 r.keep0 <- e.screenX / k; r.keep1 <- e.screenX / k + pw + DOCK.over * sx / k
                 if (DOCK.side != "left") { r.x0 = right - pw + inn; r.x1 = right - out; r.keep0 = right - pw - DOCK.over * sx / k; r.keep1 = right }
@@ -374,13 +375,15 @@ if (!("kit" in ::dlvaUI)) {
         // stone, as wide as the part under it. A button's name is its tooltip, as for the game's own buttons.
         // With no HUD to stand on (or dock.corner = "top") the same strip sits in the top-right corner.
         local shown = K.tabs.filter(@(t) K.rootOf(t.id) == t.id), n = shown.len()
-        local d = DOCK.size, gap = 6, pad = 10, bh = d + 6
+        local d = DOCK.size, gap = 6, pad = 10
         local r = DOCK.corner == "top" ? null : K.hudRect()
         // too many buttons for the free run: they get smaller, down to 30, before the ledge grows inwards
         if (r != null && n > 0) {
             local fit = ((r.x1 - r.x0 - 2 * pad - (n - 1) * 2) / n).tointeger()
             if (fit < d) d = fit < 30 ? 30 : fit
         }
+        // the strip keeps the HUD's own scale: its moulding on top, then a field with the buttons in its middle
+        local vs = r == null ? 1.4 : r.sy, lip = DOCK.lip * vs, bh = d + 8 + lip
         // as wide as the free run of the HUD's edge; with more buttons than fit, it grows inwards
         local bw = n * d + (n - 1) * 2 + 2 * pad, bx = sz[0] - bw, by = 0
         if (r != null) {
@@ -398,14 +401,14 @@ if (!("kit" in ::dlvaUI)) {
             else {
                 // the top rows of the HUD's own field, with its own upper edge; it runs a little into the HUD so no seam shows
                 local over = r == null ? 0 : 3
-                U.imagePart(band.picture, bx, by, bw, bh + over, 0, 0, bw, (bh + over) * band.height.tofloat() / DOCK.bandRows)
+                U.imagePart(band.picture, bx, by, bw, bh + over, 0, 0, bw, band.height * vs)
                 if (bx > 2) U.box(bx - 2, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
                 if (bx + bw < sz[0] - 2) U.box(bx + bw, by + 1, 2, bh - 1, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
                 if (r == null) U.box(bx - 2, by + bh, bw + 2, 2, [0, 0, 0, 110], [0, 0, 0, 0], 0, 0)
             }
             local step = (bw - 2 * pad - n * d) / (n > 1 ? n - 1 : 1)
             if (step > 14) step = 14
-            local cx = bx + (bw - n * d - (n - 1) * step) / 2, cy = by + (bh - d) / 2 + 1
+            local cx = bx + (bw - n * d - (n - 1) * step) / 2, cy = by + lip + (bh - lip - d) / 2
             foreach (t in shown) {
                 local on = K.rootOf(K.open) == t.id
                 local nm = ("name" in t) ? t.name : t.title
