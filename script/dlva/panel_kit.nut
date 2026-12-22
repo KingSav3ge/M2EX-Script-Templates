@@ -304,9 +304,9 @@ if (!("kit" in ::dlvaUI)) {
     // the ledge's two ends (the message column, a button that stands above the HUD), corner = "top" to keep the
     // bar in the top-right corner instead.
     // The defaults are Medieval II's: 6 clear rows above its HUD art, the message column at the left edge, and the
-    // missions button at the radar part's inner end, which stands above the HUD and 10 px past the part (over).
+    // missions button at the radar part's inner end, which stands above the HUD and 16 px past the part (over).
     local DOCK = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE",
-        side = "left", clear = [48, 47], over = 10, size = 42, corner = "hud" }
+        side = "left", clear = [48, 47], over = 16, size = 42, corner = "hud" }
     foreach (key, v in opt("dock", {})) DOCK[key] <- v
     if (!("panel" in DOCK)) DOCK.panel <- DOCK.side == "left" ? "STRAT_HUD_LEFT" : "STRAT_HUD_RIGHT"
     // One of the game's own sprites: { picture, width, height }, or null. Pages load late, so a miss is asked again.

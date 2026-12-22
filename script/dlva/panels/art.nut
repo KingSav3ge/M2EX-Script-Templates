@@ -51,7 +51,7 @@ return {
         // windows stay clear of it. On the right the faction shield and the hourglass stand above the HUD.
         // corner = "top" puts the bar in the top-right corner instead.
         dock = { top = 6, band = "STRAT_HUD_MIDDLE", bandRows = 34, ring = "BUTTON_OUTER_RING_LGE", disc = "BLANK_BUTTON_IMAGE", size = 42,
-            side = "left", clear = [48, 47], over = 10 }
+            side = "left", clear = [48, 47], over = 16 }
         // What Medieval II's UI has that Rome's does not (kit.has("finance")).
         caps = { faiths = true, cultures = false, finance = true, missions = true, settlementLabels = true, nativeRadarToggle = true }
     }
