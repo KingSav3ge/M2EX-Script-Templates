@@ -99,9 +99,16 @@ return function(M) {
       return null
     }
   }
+  // Over a card the box stands clear of the game's own tip, which opens at the top of the cards.
+  function aboveCards(p, y) {
+    foreach (c in M._rack)
+      if (p.x >= c.r[0] && p.x < c.r[0] + c.r[2] && p.y >= c.r[1] && p.y < c.r[1] + c.r[3])
+        return c.r[1] - px(40)
+    return y
+  }
   function point() {
     let p = get_mouse_cursor_pos()
-    local lines = mapLines
+    local lines = mapLines, top = p.y
     if (cards != null) {
       foreach (id, k in M._keys)
         if (input.chord(k.keys)) {
@@ -116,22 +123,27 @@ return function(M) {
       }
       if (M._hints.len() > 0) {
         let more = M.hints({ alt = input.alt(), unit = M.unitAt(p.x, p.y), cm = cards, copy = input.copy })
-        if (more.len() > 0)
+        if (more.len() > 0) {
           lines = more
+          top = aboveCards(p, top)
+        }
       }
     }
     else if (M._aim != null)
       M.aim(null)
+    let tips = [] // a card can carry several marks: the box shows what each of them says
     foreach (m in marks.get())
-      if (m.tip.len() > 0 && p.x >= m.x && p.x < m.x + m.w && p.y >= m.y && p.y < m.y + m.h) {
-        lines = m.tip
-        break
-      }
+      if (m.tip.len() > 0 && p.x >= m.x && p.x < m.x + m.w && p.y >= m.y && p.y < m.y + m.h)
+        tips.extend(m.tip)
+    if (tips.len() > 0) {
+      lines = tips
+      top = aboveCards(p, top)
+    }
     let sig = lines.len() == 0 ? "" : $"{p.x},{p.y},{"/".join(lines)}"
     if (sig == boxSig)
       return
     boxSig = sig
-    box.set(lines.len() == 0 ? null : { x = p.x, y = p.y, lines })
+    box.set(lines.len() == 0 ? null : { x = p.x, y = top, lines })
   }
 
   let poller = {
