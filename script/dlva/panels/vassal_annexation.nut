@@ -121,7 +121,13 @@ local function annex(v, lord, pay) {
     for (local i = 0; i < v.settlementCount; i++) towns.append(v.settlement(i))
     if (towns.len() == 0) return false
     try { where = towns[0].regionId } catch (e) {}
-    foreach (k, s in towns) {
+    // An engine with Faction.annexVassal hands over towns, garrisons, lords and armies in one step and lets the
+    // vassal end properly. Older engines have no such call: then each town and lord is moved by hand.
+    local whole = false
+    try { whole = lord.annexVassal(v) == true } catch (e) {}
+    if (whole) {
+        foreach (s in towns) { try { if (s.owner.id == lord.id) { moved++; ::dlvaGame.addUnrest(s, CFG.unrest) } } catch (e) {} }
+    } else foreach (k, s in towns) {
         if (k == towns.len() - 1) lords(v, lord)      // before the last town goes: a realm without land is gone
         if (handOver(s, lord)) moved++
     }

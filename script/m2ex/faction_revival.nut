@@ -71,10 +71,24 @@ local function revive(f, s, patron) {
     try { guard = ::units.generalUnit(f.id, false).index } catch (e) {}
     if (tile == null || who == null || guard < 0) { log(f.name + " cannot return now: no free tile, name or bodyguard"); return false }
     try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
-    try { old = s.owner; was = f.status; f.status = 0 } catch (e) { log("status: " + e); return false }
+    try { old = s.owner; was = f.status } catch (e) { log("status: " + e); return false }
+    // A faction that can horde would come back as a horde through the engine's spawn path, so it keeps the old way.
+    local horde = false
+    try { horde = f.record.canHorde == true } catch (e) {}
+    if (horde) { try { f.status = 0 } catch (e) { log("status: " + e); return false } }
     local army = null
     try { army = f.spawnArmy(who[0], who[1], ctype, "", "", tile[0], tile[1], CFG.lordAge, true, 0, guard, 2, 0, 0, -1) } catch (e) { log("army: " + e) }
     if (army == null) { try { f.status = was } catch (e) {} log(f.name + ": no army, nothing changed"); return false }
+    // Spawning an army for a dead realm is what brings it back in the engine: its AI, family head and leader
+    // are set up together, which writing the status alone never did. Only if it is still dead after that:
+    // the engine's own call where it exists (Faction.resurrect), and the bare status as the last resort.
+    try {
+        if (f.status != 0) {
+            local up = false
+            try { up = f.resurrect(army.leader) == true } catch (e) {}
+            if (!up) f.status = 0
+        }
+    } catch (e) { log("status: " + e) }
     local given = false
     try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
     if (!given) {                     // undo: leave no landless ghost behind

@@ -18,10 +18,16 @@
 //   The same rule and price hold for the AI.
 //   Names: a player regiment that reaches CFG.chevrons without a name is named after
 //   the region it stands in. Names given in the Regiments panel are never touched.
+//
+// ENGINE
+//   The engine now refills armies itself: unit_replenish_rate and unit_replenish_cost in descr_ex.txt (every
+//   turn, own or allied land, a per-unit replenish_rate line in export_descr_unit). Use that, and leave
+//   CFG.refill false, or armies are refilled twice. Set CFG.refill true only on an engine without those keys.
 // Console: sq ::dlva_host_status()   Log: "[HOST]".
 // ============================================================================
 local MOD = "YOUR_MOD_FOLDER"
 local CFG = {
+    refill = false,     // true: this script refills armies (only when unit_replenish_rate is 0 or missing)
     share = 0.08,       // part of a unit's full strength that can return each quarter
     keep = 1000,        // the treasury is never taken below this
     chevrons = 6,       // experience at which a regiment earns its name
@@ -81,7 +87,7 @@ local function step(q) {
             local a = f.army(i)
             if (a == null) continue
             try {
-                if (wanted("refill") && atHome(f, a)) { local r = refill(f, a); men += r[0]; paid += r[1] }
+                if (CFG.refill && wanted("refill") && atHome(f, a)) { local r = refill(f, a); men += r[0]; paid += r[1] }
                 if (mine && wanted("honours") && !a.isNavy && names.len() < CFG.namesPerQuarter) names.extend(honour(a))
             } catch (e) { tell("army: " + e) }
         }
@@ -90,7 +96,7 @@ local function step(q) {
         foreach (n in names) { S.named++; I().news("A regiment earns its name", "The " + n[0] + " have fought long and well. From now on they are called the " + n[1] + ".", [f.id], n[2]) }
     }
     S.men += all; S.paid += spent
-    log(all + " men returned to the ranks for " + spent + " florins")
+    if (CFG.refill) log(all + " men returned to the ranks for " + spent + " florins")
 }
 I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
 ::dlva_host_status <- function() { local s = st(), r = s.men + " men returned for " + s.paid + " florins, " + s.named + " regiments named"; log(r); return r }

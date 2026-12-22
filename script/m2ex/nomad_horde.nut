@@ -27,7 +27,8 @@
 //      (Faction.isHorde), its strategy AI picks a target region, and the horde settles when it takes a town.
 //   3. Limits: at most DATA.max_rebirths hordes per faction per campaign; a horde that has not settled after
 //      DATA.max_turns turns loses the switch (the engine may then let the faction die); the player's faction
-//      is left alone unless DATA.allow_player is true. Counts are kept in ::persistent, so they survive a save.
+//      is left alone unless DATA.allow_player is true (the engine's own switch for the same rule is
+//      horde_for_player in descr_ex.txt, where the engine has it). Counts are kept in ::persistent, so they survive a save.
 //   5. Spawn: if a faction turns horde with no led army in the field, one horde army is spawned once per horde at
 //      its last town (Faction.spawnArmy + Army.createUnit, DATA.horde.min_units units from DATA.units it owns) and its
 //      general made leader when the faction has none on the map. Factions in DATA.exclude are never made hordes.

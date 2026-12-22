@@ -41,6 +41,7 @@ local CONFIG = {
     RULING_LEVEL = 2,        // trait level for the men of the ruler's house
     MEMBER_LEVEL = 1,        // trait level for the other men of a house
     WOMEN = false,           // true: daughters and wives of the line get the house too
+    NAME_FAMILY_TREE = true, // engines with the house API: the family scroll shows the ruling house under its name
 }
 
 // house key: trait (export_descr_character_traits name) and a display name for the log and probe
@@ -128,6 +129,12 @@ local function give(r, h, level) {
     try { ok = r.addTrait(trait(h), level) != false } catch (e) {}
     return ok
 }
+// The engine keeps houses of its own in the family tree (Faction.rulingHouse, setHouseName). Where it has
+// that API, the ruler's house there takes this house's name; an older engine has no such call and nothing happens.
+local function nameTree(f, h) {
+    if (!CONFIG.NAME_FAMILY_TREE) return
+    try { local i = f.rulingHouse; if (i != null && i >= 0) f.setHouseName(i, HOUSES[h].name) } catch (e) {}
+}
 local function seed(f, h) {
     local n = 0
     foreach (r in records(f)) {
@@ -172,7 +179,7 @@ local function step(q) {
         local n = fname(f), h = houseNow(n, year)
         if (h == null || !(h in HOUSES)) continue
         try {
-            if (!(n in s.seeded)) { s.seeded[n] <- q; local k = seed(f, h); if (k > 0) log(n + ": " + k + " of the " + HOUSES[h].name) }
+            if (!(n in s.seeded)) { s.seeded[n] <- q; local k = seed(f, h); if (k > 0) log(n + ": " + k + " of the " + HOUSES[h].name); nameTree(f, h) }
             // a later dynasty: its first ruler (and his kin) take the house once, if they have none
             local lk = n + ":" + h
             local startH = (n in FACTION_HOUSE) ? FACTION_HOUSE[n] : null
@@ -181,6 +188,7 @@ local function step(q) {
                 local lead = null
                 try { lead = f.leader } catch (e) {}
                 if (living(lead) && lvl(lead, trait(h)) == 0) give(lead, h, CONFIG.RULING_LEVEL)
+                nameTree(f, h)
                 log(n + ": the line is now the " + HOUSES[h].name)
             }
             rule(f, h)

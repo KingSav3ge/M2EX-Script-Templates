@@ -23,6 +23,9 @@
 //      be suppressed, or end in rebel rule and a later recapture.
 //   - Winter quarters: in winter, a player field army standing in its own
 //      land outside a town asks for paid billets.
+// ENGINE: buildings lost or lowered when a town falls are engine data now (destroy_on_conquest and
+// downgrade_on_conquest on a building level in export_descr_buildings.txt). Put real losses there; the
+// "lasting damage" here only counts repeated captures.
 // Every state change is detected by comparing this quarter with the saved
 // last quarter, so it never depends on event payload fields.
 // Console: sq ::dlva_settlements_probe()   Log: "[SETTLE]".
@@ -44,6 +47,9 @@ local function walls(s) {
     foreach (c in WALL_CHAINS) { local b = null; try { b = s.buildingOfChain(c) } catch (e) {} if (b != null) return b }
     return null
 }
+// An engine that records how a town changed hands (Settlement.lastHandoverReason) tells a garrison that
+// gave up (3: siege_surrender, or starved out) from a storm. Older engines have no such field: false.
+local function gaveUp(s) { try { return s.lastHandoverReason == 3 } catch (e) { return false } }
 local function isRebel(s) { try { return s.owner.name == "slave" } catch (e) { return false } }
 local function regionKey(r) { try { return r.id.tostring() } catch (e) { return "-1" } }
 
@@ -161,11 +167,14 @@ local function step(q) {
             local id = "cap:" + k + ":" + q
             if (I().once(id)) {
               if (!isRebel(s)) {
-                I().news("A town changes hands", I().townName(s) + " has passed to " + I().fname(s.owner) + ".", [own, t.o], rid)
-                I().ask("settle_after_siege", own, "The town after its capture",
-                    I().townName(s) + " is yours, but its walls are broken and its people afraid.\n\nAccept: pay " + REPAIR_COST + " florins for urgent repairs.\nDecline: give the garrison emergency powers (more unrest).",
-                    { region = rid, fid = own })
-                ::dlvaSettlementsDamage(rid, "taken by force")
+                local soft = gaveUp(s)      // the gates were opened: no broken walls, no damage counted
+                I().news("A town changes hands", I().townName(s) + (soft ? " has opened its gates to " : " has passed to ") + I().fname(s.owner) + ".", [own, t.o], rid)
+                if (!soft) {
+                    I().ask("settle_after_siege", own, "The town after its capture",
+                        I().townName(s) + " is yours, but its walls are broken and its people afraid.\n\nAccept: pay " + REPAIR_COST + " florins for urgent repairs.\nDecline: give the garrison emergency powers (more unrest).",
+                        { region = rid, fid = own })
+                    ::dlvaSettlementsDamage(rid, "taken by force")
+                }
                 // 17: market shut for the season
                 try { s.tradeBlocked = true } catch (e) {}
                 S.markets[k] <- { until = q + 1, relief = false, fid = own }
