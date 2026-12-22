@@ -55,6 +55,16 @@ if (!("dlvaBattle" in getroottable())) {
         local v = g(f, "isPlayerControlled", 0)
         return v == 1 || v == true
     }
+    // A unit merged into another after the battle, or wiped out, no longer exists when PostBattle runs, so
+    // its type can't be read. Newer engine builds keep the name in the battle record (typeName).
+    local function unitName(us) {
+        local kept = g(us, "typeName", "")
+        if (kept != "") return kept
+        local t = g(g(us, "unit"), "type")
+        local name = g(t, "displayName") ?? g(t, "name", "")
+        if (name != "") return name
+        return g(us, "soldiersEnd", 0) > 0 ? "Merged unit" : "Destroyed unit"
+    }
     // PostBattle fires once for each side's general, so the same battle can arrive twice.
     local function sameBattle(a, b) {
         if (a == null || b == null || a.turn != b.turn || a.type != b.type || a.sides.len() != b.sides.len()) return false
@@ -97,8 +107,7 @@ if (!("dlvaBattle" in getroottable())) {
                 for (local u = 0; u < g(ba, "unitCount", 0); u++) {
                     local us = callOn(ba, "unitStats", null, u)
                     if (us == null) continue
-                    local t = g(g(us, "unit"), "type")
-                    local row = { name = g(t, "displayName") ?? g(t, "name", "?"), start = g(us, "soldiersStart", 0), end = g(us, "soldiersEnd", 0),
+                    local row = { name = unitName(us), start = g(us, "soldiersStart", 0), end = g(us, "soldiersEnd", 0),
                         killed = g(us, "soldiersKilled", 0), lost = g(us, "soldiersLost", 0), routed = g(us, "soldiersRouted", 0),
                         prisoners = g(us, "prisonersCaught", 0), xpGained = g(us, "experienceGained", 0), general = g(us, "isGeneralUnit", 0) == 1 }
                     out.killed += row.killed
