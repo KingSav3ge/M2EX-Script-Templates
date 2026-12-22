@@ -12,6 +12,7 @@ let { Behaviors } = require("ui.lib")
 let theme = require("ui.dlva.theme")
 let w = require("ui.dlva.widgets")
 let game = require("ui.dlva.game")
+let input = require("ui.dlva.input")
 
 let px = theme.px
 let least = @(a, b) a < b ? a : b
@@ -19,11 +20,14 @@ const EVERY = 6 // frames between two looks at the cards and the map
 
 return function(M) {
   let marks = Watched([])
+  let buttons = Watched([])
   let box = Watched(null) // { x, y, lines }
   local frame = 0
   local markSig = ""
+  local buttonSig = ""
   local boxSig = ""
   local mapLines = []
+  local cards = null // the card manager, while the campaign map is up
 
   function manager() {
     try {
@@ -36,16 +40,26 @@ return function(M) {
   function look() {
     let on = game.campaignMap()
     let cm = on ? manager() : null
+    cards = cm
+    M.ticks()
     let found = M.cards(cm)
     local sig = ""
     foreach (m in found)
-      sig += $"{m.x},{m.y},{m.w},{m.h},{m.shift},{m.text},{m.colour},{"/".join(m.tip)};"
+      sig += $"{m.id},{m.x},{m.y},{m.w},{m.h},{m.shift},{m.text},{m.colour},{"/".join(m.tip)};"
     if (sig != markSig) {
       markSig = sig
       marks.set(found)
     }
+    let row = M.buttons(cm)
+    sig = ""
+    foreach (b in row)
+      sig += $"{b.id},{b.x},{b.y},{b.text};"
+    if (sig != buttonSig) {
+      buttonSig = sig
+      buttons.set(row)
+    }
     mapLines = []
-    if (cm == null || M._tiles.len() == 0)
+    if (cm == null || M._tiles.len() == 0 || M._aim != null)
       return
     try {
       let army = cm.selectedArmy
@@ -54,9 +68,37 @@ return function(M) {
     }
     catch (_e) {}
   }
+  function hovered() {
+    try {
+      return ::stratMap.hoveredTile()
+    }
+    catch (_e) {
+      return null
+    }
+  }
   function point() {
     let p = get_mouse_cursor_pos()
     local lines = mapLines
+    if (cards != null) {
+      foreach (id, k in M._keys)
+        if (input.chord(k.keys)) {
+          M.press(id)
+          break // the function may have changed the table
+        }
+      if (M._aim != null) {
+        if (input.keyPressed("escape"))
+          M.aim(null)
+        else
+          lines = M.aimAt(hovered(), input.mouseClicked("left"))
+      }
+      if (M._hints.len() > 0) {
+        let more = M.hints({ alt = input.alt(), unit = M.unitAt(p.x, p.y), cm = cards, copy = input.copy })
+        if (more.len() > 0)
+          lines = more
+      }
+    }
+    else if (M._aim != null)
+      M.aim(null)
     foreach (m in marks.get())
       if (m.tip.len() > 0 && p.x >= m.x && p.x < m.x + m.w && p.y >= m.y && p.y < m.y + m.h) {
         lines = m.tip
@@ -89,6 +131,14 @@ return function(M) {
       fontSize = px(20)
       fontFx = FFT_SHADOW
       fontFxColor = 0xFF000000
+    }.__update(m.onClick == null ? {} : { behavior = Behaviors.Button, onClick = @(...) m.onClick() }))
+  }
+  let cardButtons = @() {
+    watch = buttons
+    size = [sw(100), sh(100)]
+    children = buttons.get().map(@(b, i) {
+      pos = [b.x + i * px(70), b.y - px(24)]
+      children = w.smallButton(b.text, b.onClick, { tip = b.tip, width = 64 })
     })
   }
   let tip = function() {
@@ -117,6 +167,6 @@ return function(M) {
   }
   return {
     size = [sw(100), sh(100)]
-    children = [poller, cardMarks, tip]
+    children = [poller, cardMarks, cardButtons, tip]
   }
 }
