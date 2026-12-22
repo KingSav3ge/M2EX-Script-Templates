@@ -166,8 +166,10 @@ local function draw(seed = 0) {
 }
 ::dlva_random_start <- draw
 
-// The event comes on every return to the map, so the first plan is noted in the save.
-::events.on("campaignMapLoaded", function(...) {
+// Once in a new campaign. Mod scripts load inside the first campaignMapLoaded, too late to hear it, so this also
+// runs at the end of the file; the event serves a second campaign in the same session. The number is noted in the
+// save, because the event comes again on every return to the map.
+local function first() {
     try {
         local c = ::Campaign.current()
         if (c == null || c.turnNumber > 0 || "dlvaRandomSeed" in ::persistent) return
@@ -175,5 +177,7 @@ local function draw(seed = 0) {
         draw(CONFIG.SEED)
         ::persistent.dlvaRandomSeed <- ::dlvaRandomStart.seed
     } catch (e) { log("plan failed: " + e) }
-})
+}
+::events.on("campaignMapLoaded", @(...) first())
 log("loaded, dry run only")
+first()
