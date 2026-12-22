@@ -5,11 +5,13 @@
 // Armies standing in the open in a region of a faction they are at war with live off the land. At the start of
 // their owner's turn they bring in a share of that region's settlement income: more where the land is already
 // devastated, less for a small army, and less each turn the same region is foraged in a row. The land's owner
-// loses the gold, as far as he has it. The player, the AI and rebels all count; rebels only wear the land down.
+// loses the gold, as far as he has it. The player, the AI and rebels all count. Rebels
+// forage any realm's land; what they take is lost to its owner.
 // While the player has an army selected, a box by the cursor shows what it would forage on the land there.
 //
 // SETTINGS
 //   CONFIG below. LIVE = false (the default) only writes to the log what would be paid.
+//   Materials beside gold: switch on 01_stores.nut.
 //   The gold goes through the king's purse for one turn, so it is part of the income forecast.
 //
 // NEEDS
@@ -29,7 +31,9 @@ local CONFIG = {
     OWNER_PAYS = true,          // the land's owner loses what is foraged
     DESPOIL = 1,                // the army's own tile is devastated this much more (3 at most); 0 leaves it alone
     PREVIEW = true,             // the box by the cursor
+    GOODS = 0.5,                // part of a turn's yield of the region's materials, if 01_stores.nut is on
     AI = true,
+    REBELS = true,
     PLAYER = true,
 }
 // ==================================================================== END MODDER DATA
@@ -63,11 +67,15 @@ local function worn(key, now) {
 }
 // What the armies of one faction in one region bring in, and why.
 local function yieldOf(r, units, now) {
-    local out = { gold = 0, size = 1.0, waste = 0.0, row = worn("r" + r.id, now) }
+    local out = { gold = 0, goods = null, size = 1.0, waste = 0.0, row = worn("r" + r.id, now) }
     if (units < CONFIG.FULL_ARMY) out.size = units.tofloat() / CONFIG.FULL_ARMY
     try { if (r.fertileTileCount > 0) out.waste = r.devastatedTileCount.tofloat() / r.fertileTileCount } catch (e) {}
     if (out.waste > 1.0) out.waste = 1.0
     local tired = 1.0 - CONFIG.WEAR * out.row
+    if (units >= CONFIG.MIN_UNITS && tired > 0.0 && "dlvaStores" in getroottable() && ::dlvaStores.active()) {
+        local g = ::dlvaStores.fromRegion(r, CONFIG.GOODS * out.size * tired)
+        if (g.len() > 0) out.goods = g
+    }
     if (units >= CONFIG.MIN_UNITS && tired > 0.0)
         out.gold = (income(r.settlement) * CONFIG.SHARE * out.size * (1.0 + out.waste * CONFIG.DEVASTATED_BONUS) * tired).tointeger()
     return out
@@ -95,7 +103,7 @@ local function purse(f, gold) {
         purse(f, 0)
         if (CONFIG.LIVE) return
     }
-    if (!rebels && (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI)) return
+    if (rebels ? !CONFIG.REBELS : (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI)) return
     local now = turnNow(), here = {}, sum = 0
     if (now < 0) return
     for (local i = 0; i < f.armyCount; i++) {
@@ -103,7 +111,7 @@ local function purse(f, gold) {
             local a = f.army(i)
             if (a == null || !outside(a)) continue
             local r = ::stratMap.region(a.regionId), o = r == null ? null : r.faction
-            if (o == null || o.id == f.id || o.name == "slave" || !a.isEnemyToFaction(o)) continue
+            if (o == null || o.id == f.id || o.name == "slave" || (!rebels && !a.isEnemyToFaction(o))) continue
             if (!(r.id in here)) here[r.id] <- { region = r, units = 0, armies = [] }
             here[r.id].units += a.unitCount
             here[r.id].armies.append(a)
@@ -117,15 +125,19 @@ local function purse(f, gold) {
             // several factions may forage one region in the same turn: that is still one turn of wear
             if (!(key in L) || L[key].turn != now) L[key] <- { turn = now, row = row + 1 }
             foreach (a in h.armies) despoil(a)
-            if (!rebels && gold > 0) {
-                sum += gold
+            if (y.goods != null) {
+                if (CONFIG.OWNER_PAYS) ::dlvaStores.take(h.region.faction, y.goods)
+                if (!rebels) ::dlvaStores.add(f, y.goods)
+            }
+            if (gold > 0) {
+                if (!rebels) sum += gold
                 if (CONFIG.OWNER_PAYS) try {
                     local o = h.region.faction, has = o.money
                     if (has > 0) o.money = has > gold ? has - gold : 0
                 } catch (x) { log("owner: " + x) }
             }
         }
-        if (!rebels) log((CONFIG.LIVE ? "" : "dry run: ") + f.name + " forages " + h.region.name + ": " + gold + " (" + h.units + " units, " + row + " turns running)")
+        if (!rebels || gold > 0) log((CONFIG.LIVE ? "" : "dry run: ") + f.name + " forages " + h.region.name + ": " + gold + (y.goods == null ? "" : ", " + ::dlvaStores.text(y.goods)) + " (" + h.units + " units, " + row + " turns running)")
     }
     if (CONFIG.LIVE && !rebels) purse(f, sum)
 })
@@ -142,8 +154,11 @@ local function preview(tile, a) {
     if (tile.settlement != null || tile.fort != null) return [head, "Not possible inside a settlement or fort."]
     if (a.unitCount < CONFIG.MIN_UNITS) return [head, "Not possible: at least " + CONFIG.MIN_UNITS + " units are needed."]
     local y = yieldOf(r, a.unitCount, turnNow() + 1)
-    return [head, "Florins next turn: " + y.gold, "Army size: " + pct(y.size) + " of a full army", "Devastated farmland: " + pct(y.waste),
-        y.row == 0 ? "Not foraged lately" : "Foraged " + y.row + (y.row == 1 ? " turn" : " turns") + " in a row"]
+    local out = [head, "Florins next turn: " + y.gold]
+    if (y.goods != null) out.append("Materials: " + ::dlvaStores.text(y.goods))
+    out.extend(["Army size: " + pct(y.size) + " of a full army", "Devastated farmland: " + pct(y.waste),
+        y.row == 0 ? "Not foraged lately" : "Foraged " + y.row + (y.row == 1 ? " turn" : " turns") + " in a row"])
+    return out
 }
 if (CONFIG.LIVE && CONFIG.PREVIEW && "dlvaMarks" in getroottable()) ::dlvaMarks.tile("foraging", @(tile, a) active() ? preview(tile, a) : null)
 ::dlva_foraging_status <- function() {
