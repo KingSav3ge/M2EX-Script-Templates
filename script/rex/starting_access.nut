@@ -8,8 +8,8 @@
 //   - the pairs listed in PACTS,
 // and, optionally, between every pair of allies (CONFIG.ALLIES). Realms at war are skipped, access that
 // already exists is left alone and nothing is ever revoked, so diplomacy takes over afterwards.
-// Trade rights are left out on purpose: Campaign.setStance(trade) toggles, and the engine does not report
-// trade rights set at the start, so a script could cancel them by accident.
+// CONFIG.TRADE gives the same pairs trade rights as well. Campaign.setStance(trade) toggles, so the script reads
+// FactionDiplomacy.hasTradeRights first and leaves alone any pair that trades already, or whose answer it can't read.
 //
 // HOW TO USE IT
 //   All the data is in CONFIG and PACTS. The engine code below names no faction. The examples are two pacts
@@ -21,6 +21,7 @@ local CONFIG = {
     LAST_TURN = 1,       // highest turn number that still counts as the start
     VASSALS = true,      // open borders between every vassal and its lord
     ALLIES = false,      // open borders between every pair of allies too
+    TRADE = false,       // trade rights for all of these pairs as well
     MOD = null,          // your mod folder name to run only under it, e.g. "YOUR_MOD_FOLDER"; null runs under any
 }
 // [faction, faction]: open borders both ways at the start
@@ -51,9 +52,22 @@ local function grant(a, b) {
     } catch (e) { log("grant failed: " + e) }
     return 0
 }
+// true, false, or null when this build can't say
+local function trading(a, b) {
+    try { local v = look(a, b).hasTradeRights; return v == true || v == false ? v : null } catch (e) { return null }
+}
+local function trade(a, b) {
+    if (!CONFIG.TRADE || trading(a, b) != false || trading(b, a) != false) return 0
+    try {
+        camp().setStance(::Enum.DiplomaticRelation.trade, a, b)
+        if (trading(a, b) == true) return 1
+        log(a.name + " and " + b.name + ": trade rights refused")
+    } catch (e) { log("trade failed: " + e) }
+    return 0
+}
 local function pact(a, b) {
     if (!inPlay(a) || !inPlay(b) || atWar(a, b)) return 0
-    return grant(a, b) + grant(b, a)
+    return grant(a, b) + grant(b, a) + trade(a, b)
 }
 local function realms() {
     local out = [], n = 0
@@ -88,7 +102,7 @@ local RUN = { turn = -1 }
 ::dlva_access_probe <- function() {
     foreach (p in PACTS) {
         local a = byName(p[0]), b = byName(p[1])
-        try { log(p[0] + " / " + p[1] + ": " + a.hasMilitaryAccess(b) + " / " + b.hasMilitaryAccess(a)) } catch (e) { log(p[0] + " / " + p[1] + ": not in play") }
+        try { log(p[0] + " / " + p[1] + ": " + a.hasMilitaryAccess(b) + " / " + b.hasMilitaryAccess(a) + ", trade " + trading(a, b)) } catch (e) { log(p[0] + " / " + p[1] + ": not in play") }
     }
     return "see system.log.txt"
 }
