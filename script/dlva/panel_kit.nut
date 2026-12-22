@@ -130,10 +130,13 @@ if (!("kit" in ::dlvaUI)) {
     local BACK = opt("back", [25, 20, 15, 255])
 
     K.art <- function(name) { return (ART == null ? "" : ART) + name + ".png" }
-    K.image <- function(name, x, y, w, h, tint = 0xFFFFFFFF) {
+    K.image <- function(name, x, y, w, h, tint = 0xFFFFFFFF, caption = null) {
         if (ART != null) { U.image(K.art(name), x, y, w, h, tint); return }
-        // a plain medallion with the icon's initial: "tab_ledger" shows L
-        local cut = name.indexof("_"), letter = (cut == null ? name : name.slice(cut + 1)).slice(0, 1).toupper()
+        // a plain medallion with an initial: the caption's (a screen's own name), else the icon's ("tab_ledger" shows L)
+        local cut = name.indexof("_")
+        local from = caption != null && caption != "" ? caption : (cut == null ? name : name.slice(cut + 1))
+        local lead = from[0] & 0xFF, size = lead < 0x80 ? 1 : (lead < 0xE0 ? 2 : (lead < 0xF0 ? 3 : 4))   // bytes in the first UTF-8 letter
+        local letter = from.slice(0, size).toupper()
         U.box(x, y, w, h, [58, 46, 32, 255], tint == 0xFFFFFFFF ? [246, 204, 131, 255] : [140, 112, 70, 255], 2, (w < h ? w : h) / 2)
         U.label(letter, x, y, w, h, "title", (h * 0.55).tointeger(), rgba(C.gold), 0)
     }
@@ -311,7 +314,7 @@ if (!("kit" in ::dlvaUI)) {
             local nm = ("name" in t) ? t.name : t.title
             local hit = U.hitRect(cx, by, cw, bh, t.tip, t.id)
             local lit = on || hit.hovered
-            K.image(t.icon, cx + (cw - 38) / 2, by + 3, 38, 38, lit ? 0xFFFFFFFF : 0xFFC8B89E)
+            K.image(t.icon, cx + (cw - 38) / 2, by + 3, 38, 38, lit ? 0xFFFFFFFF : 0xFFC8B89E, nm)
             K.label(nm, cx, by + 40, cw, 16, 13, on ? K.C.gold : (hit.hovered ? [250, 236, 200] : K.C.muted), 0)
             if (on) U.box(cx + 16, by + bh - 4, cw - 32, 2, [241, 193, 113, 255], [241, 193, 113, 255], 0, 1)
             if (hit.clicked) { local id = t.id; K.pending.append(function() { if (K.rootOf(K.open) == id) K.close(); else K.toggle(id) }) }
@@ -335,7 +338,7 @@ if (!("kit" in ::dlvaUI)) {
         U.box(x + 5, y + 9, w, h, [0, 0, 0, 148], [0, 0, 0, 0], 0, 8)
         U.box(x, y, w, h, BACK, BACK, 0, 0)
         K.nine("panel9", x, y, w, h, 48)
-        K.image(tab.icon, x + 37, y + 28, 64, 64)
+        K.image(tab.icon, x + 37, y + 28, 64, 64, 0xFFFFFFFF, ("name" in tab) ? tab.name : tab.title)
         K.label(tab.title, x + 116, y + 27, w - 286, 44, 34, K.C.gold, -1, true)
         K.label(("subtitle" in tab) ? tab.subtitle : "", x + 118, y + 72, w - 286, 22, 15, K.C.muted, -1)
         K.rule(x + 34, y + 101, w - 68)
