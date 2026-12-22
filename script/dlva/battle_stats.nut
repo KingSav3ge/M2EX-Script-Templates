@@ -4,16 +4,19 @@
 //
 // Post-battle kill statistics for both sides, shared by the M2EX and the REX set. When a battle ends
 // (BattleFinished, or PostBattle for an auto-resolved one) it reads every side, army and unit from
-// battle.recent() and keeps the result as a plain table. The DLVA UI shows the latest one in a
-// "Battle report" window, opened by itself after a battle or from the map's context menu.
+// battle.recent() and keeps the result as a plain table. The DLVA UI shows the player's latest one in a
+// "Battle report" window, opened by itself after the player's own battles or from the map's context menu.
+// Battles between two AI factions are kept in the history too, but don't open the window.
 //
 //   ::dlvaBattle.last          the latest report, or null
+//   ::dlvaBattle.lastPlayer    the latest report of a battle a player's faction took part in, or null
 //   ::dlvaBattle.history       up to 10 reports, newest first
 //   ::dlvaBattle.snapshot()    read the running battle now (returns the report, or null)
 //   ::dlvaBattle.onReport(fn)  fn(report) after each new report
-//   Whether the report opens by itself: ::dlvaUIReg.prefs.showBattleReport (default true).
+//   When the report opens by itself: ::dlvaUIReg.prefs.showBattleReport. true (default) = after a player's
+//   battles, "all" = after AI battles as well, false = never.
 //
-// A report: { turn, type, autoResolved, sides = [{ index, result, success, factions, started, ended,
+// A report: { turn, type, autoResolved, player (a player's faction fought in it), sides = [{ index, result, success, factions, started, ended,
 //   killed, lost, routed, prisoners, armies = [{ general, generalKills, units = [{ name, start, end,
 //   killed, lost, routed, prisoners, xpGained, general }] }] }] }
 //
@@ -21,7 +24,7 @@
 // ============================================================================
 
 if (!("dlvaBattle" in getroottable())) {
-    local B = { last = null, history = [], _hooks = [], _afterFinished = false }
+    local B = { last = null, lastPlayer = null, history = [], _hooks = [], _afterFinished = false }
     local function log(m) { try { println("[DLVAUI] " + m) } catch (e) {} }
     local function g(o, k, fb = null) {
         if (o == null) return fb
@@ -48,11 +51,27 @@ if (!("dlvaBattle" in getroottable())) {
         return -1   // not in a campaign
     }
 
+    local function isPlayer(f) {
+        local v = g(f, "isPlayerControlled", 0)
+        return v == 1 || v == true
+    }
+    // PostBattle fires once for each side's general, so the same battle can arrive twice.
+    local function sameBattle(a, b) {
+        if (a == null || b == null || a.turn != b.turn || a.type != b.type || a.sides.len() != b.sides.len()) return false
+        foreach (i, s in a.sides) {
+            local o = b.sides[i]
+            if (s.started != o.started || s.ended != o.ended || s.killed != o.killed || s.lost != o.lost
+                || s.factions.len() != o.factions.len()) return false
+            foreach (j, n in s.factions) if (n != o.factions[j]) return false
+        }
+        return true
+    }
+
     B.snapshot <- function() {
         local battle = current()
         if (battle == null) return null
         local rep = { turn = turnNow(), type = g(TYPES, g(battle, "conflictType", 2), "battle"),
-            autoResolved = g(battle, "wasAutoResolved", false), sides = [] }
+            autoResolved = g(battle, "wasAutoResolved", false), player = false, sides = [] }
         local sides = g(battle, "sideCount", 0)
         for (local i = 0; i < sides; i++) {
             local side = callOn(battle, "side", null, i)
@@ -63,7 +82,9 @@ if (!("dlvaBattle" in getroottable())) {
                 fielded = 0, killed = 0, lost = 0, routed = 0, prisoners = 0, armies = [] }
             for (local f = 0; f < g(side, "factionCount", 0); f++) {
                 local fac = callOn(side, "faction", null, f)
-                if (fac != null) out.factions.append(g(fac, "displayName") ?? g(fac, "name", "?"))
+                if (fac == null) continue
+                out.factions.append(g(fac, "displayName") ?? g(fac, "name", "?"))
+                if (isPlayer(fac)) rep.player = true
             }
             local armies = g(side, "armyCount", 0)
             for (local a = 0; a < armies; a++) {
@@ -106,10 +127,12 @@ if (!("dlvaBattle" in getroottable())) {
         B._afterFinished = why == "BattleFinished"
         local rep = B.snapshot()
         if (rep == null || rep.sides.len() == 0) { log("battle report skipped (" + why + "): no battle to read"); return }
+        if (sameBattle(rep, B.last)) return
         B.last = rep
+        if (rep.player) B.lastPlayer = rep
         B.history.insert(0, rep)
         if (B.history.len() > 10) B.history.resize(10)
-        log("battle report taken (" + why + "): " + rep.sides.len() + " sides")
+        log("battle report taken (" + why + "): " + rep.sides.len() + " sides" + (rep.player ? "" : ", AI only"))
         foreach (i, fn in B._hooks) {
             try { fn(rep) } catch (e) { log("battle report hook " + i + ": " + e) }
         }

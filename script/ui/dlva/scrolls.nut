@@ -8,13 +8,14 @@
 //   ::dlvaUIReg.openPanel("settlement", settlement)   population, order, income, governor, buildings, garrison, faith
 //   ::dlvaUIReg.openPanel("army", armyOrCharacter)    general and units
 //   ::dlvaUIReg.openPanel("mercenaries", regionOrSettlementOrRegionId)
-//   ::dlvaUIReg.openPanel("battle")                   the latest battle report (or pass a report from ::dlvaBattle.history)
+//   ::dlvaUIReg.openPanel("battle")                   the player's latest battle report (or pass a report from ::dlvaBattle.history)
 //   ::dlvaUIReg.closePanel()
 //
 // The map's context menu gets "Settlement details", "Mercenaries here", "Army details" and "Last battle
 // report". prefs.nativeScrolls says what happens when the game opens its own settlement scroll:
 //   "keep" (default) nothing, "follow" ours opens beside it, "replace" ours opens and the game's closes.
-// prefs.showBattleReport = false stops the report opening by itself after a battle.
+// prefs.showBattleReport says when the report opens by itself: true (default) after a player's battles,
+// "all" after battles between AI factions as well, false never.
 // ############################################################################
 
 let { Watched } = require("frp")
@@ -84,7 +85,7 @@ return function(R) {
       if (k == "mercenaries")
         return M?.mercenaries(target)
       if (k == "battle")
-        return target ?? root("dlvaBattle")?.last
+        return target ?? root("dlvaBattle")?.lastPlayer
     }
     catch (e) {
       logOnce($"read{k}", $"panel {k}: {e}")
@@ -265,14 +266,15 @@ return function(R) {
       let army = ctx?.army ?? ctx?.character?.army
       if (army != null)
         out.append({ label = "Army details", onClick = @() R.openPanel("army", army) })
-      if (root("dlvaBattle")?.last != null)
+      if (root("dlvaBattle")?.lastPlayer != null)
         out.append({ label = "Last battle report", onClick = @() R.openPanel("battle") })
       return out
     })
     try {
-      ::dlvaBattle.onReport(function(_rep) {
-        if (R?.prefs?.showBattleReport ?? true)
-          R._panelRequest = { kind = "battle" }
+      ::dlvaBattle.onReport(function(rep) {
+        let show = R?.prefs?.showBattleReport ?? true
+        if (show == "all" || (show && rep.player))
+          R._panelRequest = { kind = "battle", target = rep }
       })
     }
     catch (e) {
