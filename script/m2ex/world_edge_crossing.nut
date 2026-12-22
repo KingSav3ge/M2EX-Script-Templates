@@ -37,7 +37,7 @@ local function say(m) { println(PREFIX + m) }
 
 local DATA = {
     on = true
-    within = 15
+    within = 12
     strip = 4
     coast = 3
     land = 20
