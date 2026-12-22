@@ -25,10 +25,13 @@
 //     armies at a siege, besieged towns and fleets are left alone.
 //   - Debt deeper than CFG.writeOff is written off, once the realm earns again,
 //     so that a realm can recover within a reign rather than never.
+// ENGINE: where the engine has the ai_disband_when_broke switch in descr_caps_ex.txt and it is on, set
+//   CFG.standDown false so troops are not stood down twice. The debt write-off stays here either way.
 // Console: sq ::dlva_solvency_status()   Log: "[SOLVENCY]".
 // ============================================================================
 local MOD = "YOUR_MOD_FOLDER"
 local CFG = {
+    standDown = true,   // false: only write debt off; leave disbanding to the engine (ai_disband_when_broke)
     floor = -2000,      // act only below this treasury
     margin = 300,       // what a realm should earn a turn after the cuts
     share = 0.15,       // most of a realm's units stood down in one quarter
@@ -106,6 +109,7 @@ local function settle(f) {
         }
         return 0
     }
+    if (!CFG.standDown) return 0
     local c = candidates(f), list = c[0], total = c[1]
     if (list.len() == 0 || total <= 0 || upkeep <= 0) { log(f.name + ": " + f.money + " florins, loses " + (-net) + " a turn, nothing at home to stand down"); return 0 }
     local avg = upkeep.tofloat() / total, need = (CFG.margin - net) / avg
