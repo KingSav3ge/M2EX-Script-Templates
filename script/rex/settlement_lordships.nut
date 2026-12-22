@@ -157,7 +157,16 @@ local function st() {
     if (!("holders" in s)) s.holders <- {}
     return s
 }
-local function rec(key) { try { return ::vnv.ancillary(key) } catch (e) { return null } }
+// Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
+local NAMES = null
+local function known(name) {
+    if (NAMES == null) {
+        NAMES = {}
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+    }
+    return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
+}
+local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
 
 // Rename one settlement's title for its present owner.
 local function rename(s) {
