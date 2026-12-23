@@ -1,5 +1,5 @@
 // ============================================================================
-// 01_purse.nut
+// m2ex/01_purse.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Pays a realm through its king's purse, so the money shows in the income forecast (the number in brackets)
@@ -14,11 +14,15 @@
 // paid twice.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::persistent.dlvaPurse. Medieval II only: Rome has no king's purse.
-// Console: sq ::dlva_purse_sources()   Log: "[PURSES]".
+//
+// CONSOLE
+//   sq ::dlva_purse_sources()
+//   Log: "[PURSES]".
 // ============================================================================
-
-local function log(m) { try { println("[PURSES] " + m) } catch (e) {} }
+let { logger } = require("dlva.lib")
+local log = logger("[PURSES] ")
 local function store() {
     if (!("dlvaPurse" in ::persistent)) ::persistent.dlvaPurse <- {}
     return ::persistent.dlvaPurse

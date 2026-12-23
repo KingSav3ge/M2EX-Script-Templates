@@ -8,15 +8,22 @@
 //   OPTIONS rows; each id must be one your scripts ask for.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
 //
-// Options - switches for the optional world scripts, saved with the campaign.
+// NOTES
+//   Switches for the optional world scripts, saved with the campaign.
 //
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   A script asks ::dlvaOptionOn("id") before it acts. Everything is on until the
-//   player turns it off. Add a switch by adding a row to OPTIONS.
-// Console: sq ::dlva_options_status()   Log: "[OPTIONS]".
+//     A script asks ::dlvaOptionOn("id") before it acts. Everything is on until the
+//     player turns it off. Add a switch by adding a row to OPTIONS.
+//
+// CONSOLE
+//   sq ::dlva_options_status()
+//   Log: "[OPTIONS]".
 // ============================================================================
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[OPTIONS] ")
+local missed = catcher("[OPTIONS] ")
 local OPTIONS = [
     ["exiles", "Exiles rise on their own", "A fallen realm may return by itself in a restless town. Restoring one yourself is always possible."],
     ["ai_upgrades", "Other realms upgrade their veterans", "AI realms may turn veteran troops into better ones, at the same price you pay."],
@@ -34,9 +41,8 @@ local OPTIONS = [
     ["civil_wars", "Civil wars", "A disloyal lord with a large army may rise against his ruler and claim the crown, in your realm too. You are offered the chance to buy him off first."]
 ]
 local function I() { return ::dlvaInc }
-local function log(m) { try { println("[OPTIONS] " + m) } catch (e) {} }
 local function st() { return I().store("options", { off = {} }) }
-::dlvaOptionOn <- function(id) { try { return !(id in st().off) } catch (e) { return true } }
+::dlvaOptionOn <- function(id) { try { return !(id in st().off) } catch (e) { missed(e); return true } }
 local function flip(id) {
     local off = st().off
     if (id in off) off.$rawdelete(id)

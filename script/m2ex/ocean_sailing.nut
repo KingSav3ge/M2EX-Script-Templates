@@ -1,5 +1,5 @@
 // ============================================================================
-// ocean_sailing.nut  (not yet run in game)
+// m2ex/ocean_sailing.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Makes open ocean quicker to cross than coastal water, so that ocean voyages on a large map don't take many turns.
@@ -10,15 +10,23 @@
 // The map has to paint its open ocean as deep sea (128,0,0 in map_ground_types.tga) and its coasts as shallow sea
 // (196,0,0).
 //
-// SETTINGS (DATA): the price of one tile. The engine's own are deep 8 and shallow 4.5. Half the price is twice as fast.
+// SETTINGS (DATA): the price of one tile. The engine's own are deep 8 and shallow 4.5. Half the price is twice as
+// fast.
 //   deep, shallow   a number, or null to leave the engine's price
-// Console: sq ::ocean_sailing_info()
-// Log: "[SAIL]"
+//
+// SETTINGS
+//   On or off: "ocean_sailing" in dlva/scripts.nut.
+//
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// CONSOLE
+//   sq ::ocean_sailing_info()
+//   Log: "[SAIL]".
 // ============================================================================
-
+let { logger } = require("dlva.lib")
 local PREFIX = "[SAIL] "
-local function say(m) { println(PREFIX + m) }
-
+local say = logger(PREFIX)
 local DATA = {
     deep = 2.25
     shallow = null

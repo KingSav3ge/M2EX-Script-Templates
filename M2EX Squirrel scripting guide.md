@@ -58,6 +58,8 @@ Stock `main.nut` requires modules on the first campaign map, so a module in `scr
 
 ### Run only under your own mod
 
+The scripts in this repo do this for you: set `MOD` in `script/dlva/scripts.nut`. For your own files in `script/modules`:
+
 Give all your modules one file prefix, then add a check to `script/main.nut` above `loadMods`:
 
 ```squirrel
@@ -484,7 +486,7 @@ To rename a unit for players, write `ut.displayName`, never `ut.name`.
 
 ### 4. A console command you can trust
 
-`runConsoleCommand` returns text, not success. Let the caller say what proves it worked.
+Use a direct call where there is one (`Campaign.setStance`, `Faction.displayName`, `::game.setEventCounter`). For a command without one: `runConsoleCommand` returns text, not success, so let the caller say what proves it worked.
 
 ```squirrel
 local function console(verb, rest, confirm = null) {
@@ -492,7 +494,7 @@ local function console(verb, rest, confirm = null) {
     try {
         local said = ::game.runConsoleCommand(verb, rest); ran = true
         if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) {}
+    } catch (e) { log(verb + ": " + e) }
     if (ran && (confirm == null || confirm())) return true
     try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { ran = false }
     if (ran && (confirm == null || confirm())) return true

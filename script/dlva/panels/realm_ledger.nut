@@ -5,21 +5,28 @@
 // A sortable table of every town and a treasury page with this turn and last turn. Read-only.
 //
 // SETTINGS
+//   On or off: "realm_ledger" in dlva/scripts.nut.
 //   COLS, IN and OUT. Supply an icon named tab_ledger, or change the icon field.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
 //
-// Realm Ledger - every town of the realm in one sortable table, and the treasury's
-// income and costs for this turn and the last. Read-only: it changes nothing.
+// NOTES
+//   Every town of the realm in one sortable table, and the treasury's
+//   income and costs for this turn and the last. Read-only: it changes nothing.
 //
-// Needs the panel kit (::dlvaUI.kit).
-//   Press a column heading to sort, press it again to reverse. Press a town to go there.
-// Console: sq ::dlva_ledger_status()   Log: "[LEDGER]".
+//     Press a column heading to sort, press it again to reverse. Press a town to go there.
+//
+// CONSOLE
+//   sq ::dlva_ledger_status()
+//   Log: "[LEDGER]".
 // ============================================================================
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[LEDGER] ")
+local missed = catcher("[LEDGER] ")
 local function K() { return ::dlvaUI.kit }
-local function log(m) { try { println("[LEDGER] " + m) } catch (e) {} }
-local function me() { try { return ::dlvaInc.player() } catch (e) { return null } }
+local function me() { try { return ::dlvaInc.player() } catch (e) { missed(e); return null } }
 local TAX = ["Low", "Normal", "High", "Very high"]
 // key, heading, width, tip
 local COLS = [
@@ -42,14 +49,14 @@ local function read(f) {
         local s = f.settlement(i)
         if (s == null) continue
         local r = { town = s, name = "?", people = 0, growth = 0.0, order = 0, tax = 0, income = 0, men = 0, upkeep = 0, lord = "", siege = false, capital = false }
-        try { r.name = ::dlvaInc.townName(s); r.people = s.population; r.tax = s.taxLevel; r.siege = s.siegeCount > 0; r.capital = s.isCapital } catch (e) {}
+        try { r.name = ::dlvaInc.townName(s); r.people = s.population; r.tax = s.taxLevel; r.siege = s.siegeCount > 0; r.capital = s.isCapital } catch (e) { missed(e) }
         try { local n = s.stats(); if (n != null) { r.growth = n.populationGrowth; r.order = n.publicOrder; r.income = n.netIncome } }
         catch (e) { if (!view.told) { view.told = true; log("town figures: " + e) } }
         try {
             local a = s.army
             if (a != null) for (local j = 0; j < a.unitCount; j++) { local u = a.unit(j); if (u != null) { r.men += u.soldiers; r.upkeep += u.type.upkeep } }
         } catch (e) { if (!view.told) { view.told = true; log("garrison: " + e) } }
-        try { local g = s.governor; if (g != null) r.lord = g.record.shortName } catch (e) {}
+        try { local g = s.governor; if (g != null) r.lord = g.record.shortName } catch (e) { missed(e) }
         out.append(r)
     }
     return out

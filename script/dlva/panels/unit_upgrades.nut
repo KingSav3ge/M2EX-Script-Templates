@@ -7,25 +7,34 @@
 // now, and opens the screen that compares the two units (idea: Tato, M2EX Discord).
 //
 // SETTINGS
+//   On or off: "unit_upgrades" in dlva/scripts.nut.
 //   PATHS (tools/build_upgrade_paths.py drafts it from your unit and building files), CFG and the mod folder
 //   name.
 //
 // NEEDS
-//   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit). The mark on the cards needs 01_screen_marks and the UI framework.
+//   dlva/lib.nut (the shared helpers)
+//   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit). The mark on the cards needs 01_screen_marks and the
+//   UI framework.
 //
-// Unit Upgrades - veterans can be re-equipped as better troops, and regiments can
-// be named.
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   A unit qualifies when it stands in one of your towns, the town has at least one
-//   of the better unit ready to recruit, the realm may field it, the men have enough
-//   chevrons, and you can pay: the difference in recruitment cost plus a fee.
-//   It keeps its losses, spends the chevrons, and uses up one unit from the town's pool.
-//   AI realms follow the same rules at a low rate.
-// PATHS: unit = [[better unit, chevrons needed], ...], nearest step first. The examples use
-// stock Medieval II units; add your own rows.
-// Console: sq ::dlva_upgrades_status()   Log: "[UPGRADE]".
+// NOTES
+//   Veterans can be re-equipped as better troops, and regiments can
+//   be named.
+//
+//     A unit qualifies when it stands in one of your towns, the town has at least one
+//     of the better unit ready to recruit, the realm may field it, the men have enough
+//     chevrons, and you can pay: the difference in recruitment cost plus a fee.
+//     It keeps its losses, spends the chevrons, and uses up one unit from the town's pool.
+//     AI realms follow the same rules at a low rate.
+//   PATHS: unit = [[better unit, chevrons needed], ...], nearest step first. The examples use
+//   stock Medieval II units; add your own rows.
+//
+// CONSOLE
+//   sq ::dlva_upgrades_status()
+//   Log: "[UPGRADE]".
 // ============================================================================
-local MOD = null                  // AI upgrades run under this mod only (null: under any mod)
+let { catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[UPGRADE] ")
+local missed = catcher("[UPGRADE] ")
 // RULES: false or 0 keeps the rules above. For Tato's version, make every line here true, with least = 0.25.
 local RULES = {
     ownLand = false,              // anywhere in your own land, as long as one of your towns has the better unit ready
@@ -177,16 +186,14 @@ local PATHS = {
 }
 // ==================================================================== END MODDER DATA
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }      // 02_options, when present
 local function K() { return ::dlvaUI.kit }
-local function log(m) { try { println("[UPGRADE] " + m) } catch (e) {} }
 local function st() { 
     local s = I().store("upgrades", { done = 0, ai = 0 })
     if (!("orders" in s)) s.orders <- []              // RULES.nextTurn: [{ unit, faction, to, need, cost }]
     return s
 }
-local function typeName(u) { try { return u.type.name } catch (e) { return "" } }
-local function shown(t) { try { return t.displayName } catch (e) { return "?" } }
+local function typeName(u) { try { return u.type.name } catch (e) { missed(e); return "" } }
+local function shown(t) { try { return t.displayName } catch (e) { missed(e); return "?" } }
 local warned = false
 local function ready(s, t) {          // how many of a unit type the town could recruit now
     try {
@@ -267,7 +274,7 @@ local function upgrade(f, s, u, c) {
     return true
 }
 local function eligible(u) {
-    try { return u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { return false }
+    try { return u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { missed(e); return false }
 }
 
 // RULES.nextTurn: what the realm ordered last turn. A unit that left its land, or is gone, gets the gold back.
@@ -313,11 +320,10 @@ local function aiTurn(f) {
 }
 ::events.on("FactionTurnStart", function(e) {
     try {
-        if (MOD != null && ::game.modName() != MOD) return
         local f = e.faction
         if (f != null && RULES.nextTurn) carryOut(f)
         if (f == null || I().isPlayer(f) || f.name == "slave" || !I().alive(f) || I().quarter() < CFG.aiFrom * 4) return
-        if (wanted("ai_upgrades")) aiTurn(f)
+        if (switchedOn("ai_upgrades")) aiTurn(f)
     } catch (x) { log("ai: " + x) }
 })
 
@@ -325,17 +331,17 @@ local function aiTurn(f) {
 local view = { army = null, town = null, pick = 0, styles = 0, note = "" }
 local function look(me) {
     local cm = null
-    try { cm = ::ui.cardManager() } catch (e) { return }
+    try { cm = ::ui.cardManager() } catch (e) { missed(e); return }
     local s = null, a = null
-    try { s = cm.selectedSettlement } catch (e) {}
+    try { s = cm.selectedSettlement } catch (e) { missed(e) }
     if (s != null) a = s.army
     else {
         local c = null
-        try { c = cm.selectedCharacter } catch (e) {}
-        if (c != null) { try { a = c.army } catch (e) {} if (a != null) s = a.inSettlement() }
+        try { c = cm.selectedCharacter } catch (e) { missed(e) }
+        if (c != null) { try { a = c.army } catch (e) { missed(e) } if (a != null) s = a.inSettlement() }
     }
     if (a == null) return             // nothing selected: keep the last one
-    try { if (a.faction.id != me.id || a.isNavy) return } catch (e) { return }
+    try { if (a.faction.id != me.id || a.isNavy) return } catch (e) { missed(e); return }
     if (view.army == null || !view.army.valid || view.army.index != a.index) { view.pick = 0; view.note = "" }
     view.army = a; view.town = s
 }
@@ -349,7 +355,7 @@ local function compared(t, n) {
     local out = []
     foreach (w in ["attack", "charge", "defence", "armour", "shield"]) {
         local a = null, b = null
-        try { a = t[w](0); b = n[w](0) } catch (e) {}
+        try { a = t[w](0); b = n[w](0) } catch (e) { missed(e) }
         if (a != null && b != null && (a != 0 || b != 0)) out.append(w + " " + (a == b ? a : a + " > " + b))
     }
     return ", ".join(out)

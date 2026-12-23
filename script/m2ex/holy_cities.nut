@@ -1,46 +1,51 @@
 // ============================================================================
-// holy_cities.nut
+// m2ex/holy_cities.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // When a city some faith holds holy changes hands: piety for a faithful taker,
 // unrest when the faithful lose it, and a call to the player to win it back.
 //
 // SETTINGS
+//   On or off: "holy_cities" in dlva/scripts.nut.
 //   CFG. It listens to a faiths script that exposes ::dlvaFaithsApi.onHolyCity(fn);
 //   swap in your own holy-city watcher if you have none.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaFaithsApi (faiths), ::dlvaFavour (court_favour, optional)
 //
-// Holy Cities - what happens when a city some faith holds holy changes hands.
-// Needs the event
-// engine (::dlvaInc) and the faiths script's shared view (::dlvaFaithsApi.onHolyCity).
-//   Taken by a realm of a faith that holds it holy: that realm's ruler gains piety.
-//   Lost by such a realm to one of another faith: the town falls into unrest, and if
-//   you share the faith that lost it (and did not take it yourself) the faith calls
-//   you to win it back: accept, and taking it within CFG.seasons seasons gives your
-//   ruler piety and, with the court favour script, every lord favour; failing costs
-//   your ruler piety. One call at a time, and a city calls again only after
-//   CFG.recall seasons.
-//   Every change goes to the chronicle. Notices go only to the realms involved,
-//   through the engine's capped news, and the call itself is one card.
-//   The faiths script fires each change once per faith; a city holy to several faiths
-//   is unsettled once per turn, not once per faith.
-// Option id: holy_cities (on unless switched off).
-// Console: sq ::dlva_holy_cities_status()   Log: "[HOLYCITY]".
+// NOTES
+//   What happens when a city some faith holds holy changes hands.
+//     Taken by a realm of a faith that holds it holy: that realm's ruler gains piety.
+//     Lost by such a realm to one of another faith: the town falls into unrest, and if
+//     you share the faith that lost it (and did not take it yourself) the faith calls
+//     you to win it back: accept, and taking it within CFG.seasons seasons gives your
+//     ruler piety and, with the court favour script, every lord favour; failing costs
+//     your ruler piety. One call at a time, and a city calls again only after
+//     CFG.recall seasons.
+//     Every change goes to the chronicle. Notices go only to the realms involved,
+//     through the engine's capped news, and the call itself is one card.
+//     The faiths script fires each change once per faith; a city holy to several faiths
+//     is unsettled once per turn, not once per faith.
+//   Option id: holy_cities (on unless switched off).
+//
+// CONSOLE
+//   sq ::dlva_holy_cities_status()
+//   Log: "[HOLYCITY]".
 // ============================================================================
+let { catcher, factionByName, logger } = require("dlva.lib")
+local log = logger("[HOLYCITY] ")
+local missed = catcher("[HOLYCITY] ")
 local CFG = { unrest = 4, pietyGain = 1, seasons = 8, recall = 8, oathPiety = 2, oathFavour = 5, failPiety = 1 }
 local function I() { return ::dlvaInc }
-local function log(m) { try { println("[HOLYCITY] " + m) } catch (e) {} }
-local function wanted() { try { return ::dlvaOptionOn("holy_cities") } catch (e) { return true } }
+local function wanted() { try { return ::dlvaOptionOn("holy_cities") } catch (e) { missed(e); return true } }
 local function st() { return I().store("holycities", { oath = {}, lastCall = {}, shaken = {}, changes = 0 }) }
 local function api() { return ("dlvaFaithsApi" in getroottable()) ? ::dlvaFaithsApi : null }
-local function faithOf(f) { try { return ::game.religionName(f.religionId).tostring().tolower() } catch (e) { return "" } }
-local function byName(n) { if (n == "") return null; foreach (f in I().factions()) if (f.name == n) return f; return null }
+local function faithOf(f) { try { return ::game.religionName(f.religionId).tostring().tolower() } catch (e) { missed(e); return "" } }
 local function town(r) { return I().settlementOf(I().region(r)) }
 local function townName(r) { local s = town(r); return s == null ? r : I().townName(s) }
-local function regionId(r) { try { return I().region(r).id } catch (e) { return -1 } }
-local function faithName(faith) { local a = api(); try { return a == null ? faith : a.nameOf(faith) } catch (e) { return faith } }
+local function regionId(r) { try { return I().region(r).id } catch (e) { missed(e); return -1 } }
+local function faithName(faith) { local a = api(); try { return a == null ? faith : a.nameOf(faith) } catch (e) { missed(e); return faith } }
 local function piety(f, n) {
     try { local r = f.leader; if (r != null) { local p = r.piety + n; r.piety = p < 0 ? 0 : (p > 10 ? 10 : p) } } catch (e) { log("piety: " + e) }
 }
@@ -57,7 +62,7 @@ I().handle("holy_call", {
 
 local function changed(r, faith, was, now) {
     if (!wanted()) return
-    local s = st(), q = I().quarter(), oldF = byName(was), newF = byName(now), name = townName(r), rid = regionId(r)
+    local s = st(), q = I().quarter(), oldF = factionByName(was), newF = factionByName(now), name = townName(r), rid = regionId(r)
     s.changes++
     local gained = newF != null && faithOf(newF) == faith, lost = oldF != null && faithOf(oldF) == faith && !gained
     if (gained) {
@@ -78,8 +83,8 @@ local function changed(r, faith, was, now) {
     if ((r in s.lastCall) && q - s.lastCall[r] < CFG.recall) return
     s.lastCall[r] <- q
     local caller = faithName(faith) + " faith"
-    try { local a = api(), lf = a.leaderOf(faith), ti = a.titleOf(faith); if (lf != null && ti != null) caller = "The " + ti + " of " + I().fname(byName(lf)) }
-    catch (e) {}
+    try { local a = api(), lf = a.leaderOf(faith), ti = a.titleOf(faith); if (lf != null && ti != null) caller = "The " + ti + " of " + I().fname(factionByName(lf)) }
+    catch (e) { missed(e) }
     I().ask("holy_call", p.id, "A Call to Win Back " + name,
         caller + " calls the faithful to win back " + name + ".\n\nAccept: if " + name + " is yours within " + CFG.seasons + " seasons, your ruler gains " + CFG.oathPiety +
         " piety and your lords stand higher at court. If not, your ruler loses " + CFG.failPiety + " piety.\nDecline: nothing is lost but the chance.",
@@ -94,7 +99,7 @@ local function keepOath(q) {
     local name = townName(o.region), rid = regionId(o.region)
     if (I().ownerId(town(o.region)) == p.id) {
         piety(p, CFG.oathPiety)
-        try { if ("dlvaFavour" in getroottable()) for (local i = 0; i < p.characterRecordCount; i++) ::dlvaFavour.add(p.characterRecord(i), CFG.oathFavour, "Kept the holy oath") } catch (e) {}
+        try { if ("dlvaFavour" in getroottable()) for (local i = 0; i < p.characterRecordCount; i++) ::dlvaFavour.add(p.characterRecord(i), CFG.oathFavour, "Kept the holy oath") } catch (e) { missed(e) }
         I().news("The Oath Is Kept", name + " is won back for the " + faithName(o.faith) + " faith. Your ruler's piety and your lords' standing rise.", [p.id], rid)
         s.oath = {}
     } else if (q > o.dueQ) {
@@ -114,7 +119,7 @@ local function hook() {
     log("listening to the faiths script")
 }
 hook()
-::events.on("FactionTurnStart", function(e) { try { hook() } catch (x) {} })
+::events.on("FactionTurnStart", function(e) { try { hook() } catch (x) { missed(x) } })
 I().onQuarter(function(q) { try { hook(); keepOath(q) } catch (e) { log("step: " + e) } })
 ::dlva_holy_cities_status <- function() {
     local s = st(), r = (hooked ? "listening" : "NOT listening (no ::dlvaFaithsApi)") + ", " + s.changes + " changes seen, oath " + (("region" in s.oath) ? s.oath.region : "none")

@@ -1,5 +1,5 @@
 // ============================================================================
-// realm_plague.nut
+// m2ex/realm_plague.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: emperorofthegreatunknown (M2EX Discord).
 //
 // Strikes one faction with the plague: every settlement it holds and, if you like, every character on the map.
@@ -9,10 +9,18 @@
 //   sq ::dlva_plague_lift("france")           ends it in the settlements
 // The engine spreads the plague and ends it as usual. A sick character cannot be cured by script: he recovers
 // or dies in the engine's own time.
-// Log: "[PLAGUE]".
+//
+// SETTINGS
+//   On or off: "realm_plague" in dlva/scripts.nut.
+//
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// CONSOLE
+//   Log: "[PLAGUE]".
 // ============================================================================
-
-local function log(m) { try { println("[PLAGUE] " + m) } catch (e) {} }
+let { logger } = require("dlva.lib")
+local log = logger("[PLAGUE] ")
 local function realm(name) {
     try {
         for (local i = 0; i < ::game.factionCount(); i++) {

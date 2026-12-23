@@ -18,11 +18,20 @@
 //     counters = [["name", value], ...] set on success (optional)
 //   The examples are three rulers of the stock Medieval II 1080 campaign, with stock region names.
 //
+// SETTINGS
+//   On or off: "ruler_campaigns" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI (a toast, when present)
+//
+// CONSOLE
+//   sq ::dlva_lives_status()
 // ============================================================================
-
 // ======================================================================== MODDER DATA
+let { catcher, logger, setCounter } = require("dlva.lib")
+local log = logger("[LIVES] ")
+local missed = catcher("[LIVES] ")
 local CAMPAIGNS = [
     { id = "alfonso", faction = "spain", ruler = "Alfonso", by = 1090, money = 6000, title = "Emperor of All Spain",
       hold = ["Leon_Province", "Toledo_Province"],
@@ -37,17 +46,16 @@ local CAMPAIGNS = [
 // ==================================================================== END MODDER DATA
 
 local function I() { return ::dlvaInc }
-local function log(m) { try { println("[LIVES] " + m) } catch (e) {} }
 local function st() { return I().store("lives", { runs = {} }) }   // id -> { key, state, name }
-local function nameOf(r) { try { return r.displayName } catch (e) {} try { return r.shortName } catch (e) {} return "?" }
-local function keyOf(r) { try { return r.shortName + "|" + r.birthYear + "|" + r.birthSeason } catch (e) { return "" } }
-local function leader(f) { try { local r = f.leader; return r != null && r.isAlive ? r : null } catch (e) { return null } }
+local function nameOf(r) { try { return r.displayName } catch (e) { missed(e) } try { return r.shortName } catch (e) { missed(e) } return "?" }
+local function keyOf(r) { try { return r.shortName + "|" + r.birthYear + "|" + r.birthSeason } catch (e) { missed(e); return "" } }
+local function leader(f) { try { local r = f.leader; return r != null && r.isAlive ? r : null } catch (e) { missed(e); return null } }
 local function named(r, part) {
-    foreach (k in ["displayName", "shortName", "fullName"]) { try { local v = r[k]; if (v != null && v.tostring().indexof(part) != null) return true } catch (e) {} }
+    foreach (k in ["displayName", "shortName", "fullName"]) { try { local v = r[k]; if (v != null && v.tostring().indexof(part) != null) return true } catch (e) { missed(e) } }
     return false
 }
 local function holds(f, c) {
-    if ("count" in c) { try { return f.settlementCount >= c.count } catch (e) { return false } }
+    if ("count" in c) { try { return f.settlementCount >= c.count } catch (e) { missed(e); return false } }
     foreach (k in c.hold) if (I().ownerId(I().settlementOf(I().region(k))) != f.id) return false
     return true
 }
@@ -60,23 +68,18 @@ local function goal(c) {
     }
     return out
 }
-local function setCounters(list) {
-    foreach (c in list) {
-        try { ::game.setEventCounter(c[0], c[1]); continue } catch (e) {}
-        try { ::game.runScriptCommand("set_event_counter", c[0] + " " + c[1]) } catch (e) { log("counter " + c[0] + " failed") }
-    }
-}
+local function setCounters(list) { foreach (c in list) setCounter(c[0], c[1]) }
 local function finish(f, c, run, won, why) {
     run.state = won ? "won" : "lost"
     local who = run.name
     if (won) {
-        try { f.money = f.money + c.money } catch (e) {}
+        try { f.money = f.money + c.money } catch (e) { missed(e) }
         if ("counters" in c) setCounters(c.counters)
         I().show("POINTS", c.title, who + " has lived to see it done: " + goal(c) + " are held. " + c.money + " florins come to the treasury.", false, -1, -1, [f.id])
         I().chronicle(who + " of " + I().fname(f) + " is hailed " + c.title + ".")
-        try { ::dlvaUI.kit.toast("Victory: " + c.title, 600) } catch (e) {}
+        try { ::dlvaUI.kit.toast("Victory: " + c.title, 600) } catch (e) { missed(e) }
     } else {
-        I().show("POINTS", "The campaign of " + who + " is over", why + " The great design is left unfinished, but the realm goes on.", false, -1, -1, [f.id])
+        I().show("POINTS", who + ": an unfinished design", why + " The great design is left unfinished, but the realm goes on.", false, -1, -1, [f.id])
         I().chronicle("The campaign of " + who + " ended unfinished: " + why)
     }
     log(c.id + " " + run.state + (why == "" ? "" : ": " + why))
@@ -91,7 +94,7 @@ local function step(q) {
             local r = leader(p)
             if (r == null || !named(r, c.ruler) || year > c.by) { S[c.id] <- { key = "", state = "never", name = "" }; continue }
             S[c.id] <- { key = keyOf(r), state = "open", name = nameOf(r) }
-            I().show("POINTS", "The campaign of " + nameOf(r), c.text + "\n\nHold " + goal(c) + " by " + c.by + " while " + nameOf(r) + " lives and rules. " +
+            I().show("POINTS", nameOf(r) + ": the great design", c.text + "\n\nHold " + goal(c) + " by " + c.by + " while " + nameOf(r) + " lives and rules. " +
                 "If he dies first, the campaign is lost, though the realm goes on.", false, -1, -1, [p.id])
             log(c.id + " started for " + nameOf(r))
             continue
@@ -114,7 +117,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_lives_status()
 ::dlva_lives_status <- function() {
     local out = ""
     foreach (id, run in st().runs) out += id + " " + run.state + (run.name == "" ? "" : " (" + run.name + ")") + "; "

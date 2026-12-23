@@ -6,10 +6,15 @@
 // written once for both:
 //   port, turnsPerYear(), isAlive(f), regard(a, b), setRegard(a, b, v), nudgeRegard(a, b, by),
 //   unrestOf(town), setUnrest(town, n), addUnrest(town, n), protectorateTurns(vassal, lord),
-//   creedOf(f) (faith in Medieval II, strongest belief or else culture in Rome), weightOf(record) (authority / influence), offMap(record)
+//   statusOf(f), setStatus(f, v), purseOf(f), setKingsPurse(f, v), recruitableTypes(town),
+//   faithOf(f), sameFaith(a, b), beliefIndex(name), setFaith(f, name), shiftFaith(f, from, to, pct),
+//   creedOf(f) (faith in Medieval II, strongest belief or else culture in Rome), weightOf(record) (authority /
+//   influence), offMap(record)
 //
 // Medieval II's engine answers all of these itself. The rest of this file is for Rome: script-side state for
-// the things its engine does not keep. The older REX modules reach it as ::dlvaRex. Members checked against REX's generated api.d.nut (engine source of 2026-12-17; every
+// the things its engine does not keep. ::dlvaRex is its old Rome name, kept for
+// scripts written before the two sets were joined. Members checked against REX's generated api.d.nut (engine
+// source of 2026-12-17; every
 // member used here is also in the 2026-12-04 build).
 //
 // SETTINGS (Rome)
@@ -20,26 +25,31 @@
 // NEEDS
 //   ::persistent.dlvaRex (Rome)
 //
-// What it keeps (Rome):
-//   unrest        turns of unrest per settlement. While turns are left, governor mode adds UNREST_POINTS to
-//                 the governor's CharacterRecord.unrest (and takes it off again); building mode keeps
-//                 UNREST_LEVEL standing (give its EDB level a negative order_bonus_fine). With no governor
-//                 and no building mode the turns count down with no effect.
-//   regard        a regard table per faction pair, -1.0 .. 1.0, seeded from the diplomatic state (allied
-//                 0.6, suspicious 0.2, neutral 0, hostile -0.4, war -0.8). Writing it never changes a stance.
-//   turns/year    measured from Campaign.year between turns; 2 until known.
-//   status        Faction.status; if it reads null, alive means holding a settlement or a character.
-//                 Writes are read back. Reviving a faction this way is untested in game.
-//   purse         a per-faction stipend added to Faction.money at that faction's turn start (not booked as
-//                 income, so netIncome does not show it).
-//   protectorate  turns counted while FactionDiplomacy.isProtectorate holds.
-//   recruitable   unit types from Settlement.recruitmentOption (agents left out).
-//   faith         a faction's faith: the belief strongest across its towns when the mod has beliefs
-//                 (descr_beliefs.txt), else its culture. setFaith keeps one in script; shiftFaith moves town shares.
+// NOTES
+//   What it keeps (Rome):
+//     unrest        turns of unrest per settlement. While turns are left, governor mode adds UNREST_POINTS to
+//                   the governor's CharacterRecord.unrest (and takes it off again); building mode keeps
+//                   UNREST_LEVEL standing (give its EDB level a negative order_bonus_fine). With no governor
+//                   and no building mode the turns count down with no effect.
+//     regard        a regard table per faction pair, -1.0 .. 1.0, seeded from the diplomatic state (allied
+//                   0.6, suspicious 0.2, neutral 0, hostile -0.4, war -0.8). Writing it never changes a stance.
+//     turns/year    measured from Campaign.year between turns; 2 until known.
+//     status        Faction.status; if it reads null, alive means holding a settlement or a character.
+//                   Writes are read back. Reviving a faction this way is untested in game.
+//     purse         a per-faction stipend added to Faction.money at that faction's turn start (not booked as
+//                   income, so netIncome does not show it).
+//     protectorate  turns counted while FactionDiplomacy.isProtectorate holds.
+//     recruitable   unit types from Settlement.recruitmentOption (agents left out).
+//     faith         a faction's faith: the belief strongest across its towns when the mod has beliefs
+//                   (descr_beliefs.txt), else its culture. setFaith keeps one in script; shiftFaith moves town
+//                   shares.
 //
-// Console: sq ::dlva_rex_probe()      Log lines: "[REX]".  State: ::persistent.dlvaRex
+// CONSOLE
+//   sq ::dlva_rex_probe()
+//   Log: "[REX]". State: ::persistent.dlvaRex.
 // ============================================================================
-
+let { logger, catcher } = require("dlva.errors")
+local missed = catcher("[GAME] ")
 local PORT = "medieval2"
 try { PORT = ::scripting.port() } catch (e) { println("[GAME] scripting.port() failed, taking Medieval II: " + e) }
 
@@ -48,10 +58,50 @@ if (PORT != "romans") {
     local function unrest(st) { try { return st.turmoil } catch (e) { return 0 } }
     local function liking(a, b) { try { return a.standingTowards(b) } catch (e) { return null } }
     local function setLiking(a, b, v) { try { return a.setStandingTowards(b, v) != false } catch (e) { return false } }
+    local function statusOf(f) { try { return f == null || f.status == null ? 2 : f.status } catch (e) { return 2 } }
+    // the write is read back, so a refused write answers false
+    local function setStatus(f, v) { try { f.status = v; return f.status == v } catch (e) { println("[GAME] status: " + e); return false } }
+    local function faithOf(f) { try { return ::game.religionName(f.religionId).tolower() } catch (e) { return "" } }
+    local function beliefIndex(name) { try { local i = name == null || name == "" ? -1 : ::game.religionId(name); return i == null ? -1 : i } catch (e) { return -1 } }
     ::dlvaGame <- {
         port = PORT
+        statusOf = statusOf
+        setStatus = setStatus
+        purseOf = function(f) { return f.kingsPurse }
+        setKingsPurse = function(f, v) { f.kingsPurse = v; return true }
+        // unit types with a recruitment pool in the town
+        recruitableTypes = function(st) {
+            local out = []
+            for (local i = 0; i < st.recruitPoolCount; i++) {
+                local p = st.recruitPool(i), t = p == null ? null : ::units.at(p.unitTypeIndex)
+                if (t != null) out.append(t)
+            }
+            return out
+        }
+        faithOf = faithOf
+        beliefIndex = beliefIndex
+        sameFaith = function(a, b) { try { return a.religionId == b.religionId } catch (e) { return false } }
+        setFaith = function(f, name) {
+            local r = beliefIndex(name)
+            if (r < 0) return false
+            try { f.religionId = r; return f.religionId == r } catch (e) { println("[GAME] faith: " + e); return false }
+        }
+        // Move pct percent of each town's `from` share to `to`. Answers how many towns changed.
+        shiftFaith = function(f, from, to, pct) {
+            local a = beliefIndex(from), b = beliefIndex(to), n = 0
+            if (f == null || a < 0 || b < 0 || pct == null || pct <= 0) return 0
+            for (local i = 0; i < f.settlementCount; i++) {
+                try {
+                    local s = f.settlement(i), x = s.religion(a), y = s.religion(b)
+                    if (x == null || y == null || x <= 0) continue
+                    local v = y + x * pct / 100.0
+                    if (s.setReligion(b, v > 1.0 ? 1.0 : v) != false) n++
+                } catch (e) { println("[GAME] faith shift: " + e) }
+            }
+            return n
+        }
         turnsPerYear = function() {
-            try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
+            try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) { missed(e) }
             return 2
         }
         isAlive = function(f) { try { return f != null && f.status == 0 } catch (e) { return false } }
@@ -65,8 +115,8 @@ if (PORT != "romans") {
             try { local t = ::Campaign.current().diplomacyWith(vassal.id, lord.id).turnsAsProtectorate; return t == null ? 0 : t } catch (e) { return 0 }
         }
         creedOf = function(f) {
-            try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}
-            try { local n = f.religionName; if (n != null) return n.tostring().tolower() } catch (e) {}
+            try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) { missed(e) }
+            try { local n = f.religionName; if (n != null) return n.tostring().tolower() } catch (e) { missed(e) }
             return null
         }
         weightOf = function(r) { try { return r.authority } catch (e) { return 0 } }
@@ -81,7 +131,7 @@ local UNREST_POINTS = 3
 local UNREST_CHAIN = "dlva_unrest"
 local UNREST_LEVEL = "dlva_unrest_1"
 local SEED = { [0] = 0.6, [100] = 0.2, [200] = 0.0, [400] = -0.4, [600] = -0.8 }
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
 
 local function root() {
     local s = null
@@ -101,10 +151,10 @@ local function campaign() { try { return ::Campaign.current() } catch (e) { retu
 local function turnNo() { try { return campaign().turnNumber.tointeger() } catch (e) { return -1 } }
 local function factions() {
     local out = []
-    try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) {}
+    try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) { missed(e) }
     return out
 }
-local function factionById(id) { try { return campaign().factionById(id) } catch (e) {} foreach (f in factions()) try { if (f.id == id) return f } catch (e) {} return null }
+local function factionById(id) { try { return campaign().factionById(id) } catch (e) { missed(e) } foreach (f in factions()) try { if (f.id == id) return f } catch (e) { missed(e) } return null }
 local function pairKey(a, b) { return a.id + ":" + b.id }
 
 // ---- calendar --------------------------------------------------------------
@@ -127,9 +177,9 @@ local function measureYear() {
 // ---- faction status ----------------------------------------------------------
 local function statusOf(f) {
     if (f == null) return 2
-    local v = null; try { v = f.status } catch (e) {}
+    local v = null; try { v = f.status } catch (e) { missed(e) }
     if (v != null) return v.tointeger()
-    try { if (!f.valid) return 2 } catch (e) {}
+    try { if (!f.valid) return 2 } catch (e) { missed(e) }
     try { return (f.settlementCount > 0 || f.characterCount > 0) ? 0 : 2 } catch (e) { return 2 }
 }
 // Faction.status is writable on Rome; 4 (dead until emerged) is Medieval II only.
@@ -143,7 +193,7 @@ local function setStatus(f, v) {
 
 // ---- standing ----------------------------------------------------------------
 local function seed(a, b) {
-    try { local d = campaign().diplomacyWith(a.id, b.id); if (d != null && (d.state in SEED)) return SEED[d.state] } catch (e) {}
+    try { local d = campaign().diplomacyWith(a.id, b.id); if (d != null && (d.state in SEED)) return SEED[d.state] } catch (e) { missed(e) }
     return 0.0
 }
 local function clamp(v) { return v > 1.0 ? 1.0 : (v < -1.0 ? -1.0 : v) }
@@ -169,7 +219,7 @@ local function findRecord(key) {
     local bar = key.indexof("|"); if (bar == null) return null
     local f = factionById(key.slice(0, bar).tointeger()), name = key.slice(bar + 1)
     if (f == null) return null
-    try { for (local i = 0; i < f.characterRecordCount; i++) { local r = f.characterRecord(i); if (r != null && r.fullName == name) return r } } catch (e) {}
+    try { for (local i = 0; i < f.characterRecordCount; i++) { local r = f.characterRecord(i); if (r != null && r.fullName == name) return r } } catch (e) { missed(e) }
     return null
 }
 // put the settlement's visible effect in line with its turns left
@@ -183,11 +233,11 @@ local function applyUnrest(st) {
             else if (want == 0 && st.hasBuildingLevel(UNREST_LEVEL)) st.destroyBuilding(UNREST_CHAIN, false)
         } catch (e) { log("unrest building: " + e) }
     } else {
-        local gov = null; try { gov = st.governor.record } catch (e) {}     // governor is the on-map Character
+        local gov = st.governor == null ? null : st.governor.record     // governor is the on-map Character
         local gk = gov == null ? null : recKey(gov)
         if (u != null && u.applied != 0 && u.rec != gk) {     // the governor changed: take it off the old one
             local old = findRecord(u.rec)
-            try { if (old != null) old.unrest = old.unrest - u.applied } catch (e) {}
+            try { if (old != null) old.unrest = old.unrest - u.applied } catch (e) { missed(e) }
             u.applied = 0; u.rec = null
         }
         local have = u == null ? 0 : u.applied
@@ -236,7 +286,7 @@ local function countProtectorates() {
         try {
             local d = c.diplomacyWith(a.id, b.id)
             if (d != null && d.isProtectorate) { local k = pairKey(a, b); next[k] <- (k in s.prot ? s.prot[k] : 0) + 1 }
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     s.prot = next
 }
@@ -258,9 +308,9 @@ local function recruitableTypes(st) {
         try {
             local o = st.recruitmentOption(i)
             if (o == null || o.unitType == null) continue
-            local agent = -1; try { agent = o.agentType == null ? -1 : o.agentType } catch (e) {}
+            local agent = -1; try { agent = o.agentType == null ? -1 : o.agentType } catch (e) { missed(e) }
             if (agent < 0) out.append(o.unitType)
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     return out
 }
@@ -276,7 +326,7 @@ local function recruitableTypes(st) {
 local BELIEF = { names = null }
 local function readBeliefFile() {
     local out = [], txt = null, dirs = []
-    try { local m = ::game.modPath(); if (m != null && m != "") dirs.append(m.tostring()) } catch (e) {}
+    try { local m = ::game.modPath(); if (m != null && m != "") dirs.append(m.tostring()) } catch (e) { missed(e) }
     dirs.append(".")
     local io = null
     try { io = require("io") } catch (e) { log("beliefs: no io library (" + e + ")"); return out }
@@ -287,7 +337,7 @@ local function readBeliefFile() {
             txt = f.readblob(f.len()).as_string()
             f.close()
             break
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     if (txt == null) return out
     // 7 lines a belief: its tag, three pip images (.tga) and three text keys (upper case). Comments start with ;
@@ -313,10 +363,10 @@ local function readBeliefFile() {
 local function beliefNames() {
     if (BELIEF.names != null) return BELIEF.names
     local out = [], n = 0
-    try { n = ::game.religionCount().tointeger() } catch (e) {}
+    try { n = ::game.religionCount().tointeger() } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local nm = ""
-        try { nm = ::game.religionName(i) } catch (e) {}
+        try { nm = ::game.religionName(i) } catch (e) { missed(e) }
         out.append(nm == null || nm == "" ? "belief" + i : nm.tostring().tolower())
     }
     if (out.len() == 0) out = readBeliefFile()
@@ -360,10 +410,10 @@ local function faithOf(f) {
     try {
         for (local i = 0; i < f.settlementCount; i++) {
             local st = f.settlement(i), pop = 1.0
-            try { pop = st.population.tofloat() } catch (e) {}
-            for (local b = 0; b < sums.len(); b++) { local v = null; try { v = st.religion(b) } catch (e) {} if (v != null) sums[b] += v * pop }
+            try { pop = st.population.tofloat() } catch (e) { missed(e) }
+            for (local b = 0; b < sums.len(); b++) { local v = null; try { v = st.religion(b) } catch (e) { missed(e) } if (v != null) sums[b] += v * pop }
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     local best = -1, top = 0.0
     foreach (b, v in sums) if (v > top) { top = v; best = b }
     local out = best < 0 ? cultureOf(f) : beliefName(best)
@@ -387,13 +437,13 @@ local function shiftFaith(f, from, to, pct) {
     try {
         for (local i = 0; i < f.settlementCount; i++) {
             local st = f.settlement(i), y = null, x = 0.0
-            try { y = st.religion(b) } catch (e) {}
+            try { y = st.religion(b) } catch (e) { missed(e) }
             if (y == null) continue
-            if (a >= 0) { try { x = st.religion(a) } catch (e) {} }
+            if (a >= 0) { try { x = st.religion(a) } catch (e) { missed(e) } }
             else x = 1.0 - y
             if (x == null || x <= 0) continue
             local v = y + x * pct / 100.0
-            try { if (st.setReligion(b, v > 1.0 ? 1.0 : v) != false) n++ } catch (e) {}
+            try { if (st.setReligion(b, v > 1.0 ? 1.0 : v) != false) n++ } catch (e) { missed(e) }
         }
     } catch (e) { log("faith shift: " + e) }
     FAITH_TURN.t = -2
@@ -433,7 +483,7 @@ local function shiftFaith(f, from, to, pct) {
 ::dlvaGame <- ::dlvaRex
 
 ::events.on("FactionTurnStart", function(e) {
-    local f = null; try { f = e.faction } catch (x) {}
+    local f = null; try { f = e.faction } catch (x) { missed(x) }
     try { measureYear(); countProtectorates() } catch (x) { log("round: " + x) }
     if (f == null) return
     local s = root()

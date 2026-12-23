@@ -1,5 +1,5 @@
 // ============================================================================
-// resource_estates.nut
+// m2ex/resource_estates.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // Estates on the map's resources. Each resource gets a fort on its own tile or, where the engine refuses that,
@@ -8,7 +8,8 @@
 // have a mine becomes an estate only once the mine is built.
 //
 // SETTINGS
-//   CONFIG below. LIVE = false (the default) only writes to the log which estates it would build.
+//   On or off, or log only: "resource_estates" in dlva/scripts.nut.
+//   CONFIG below. It starts on "log".
 //   descr_campaign_db.xml: set destroy_empty_forts to false. Otherwise the game removes an empty fort after
 //   destroy_empty_forts_turns, and this script builds it again only after REBUILD turns.
 //   The AI doesn't know these forts pay, and orders small garrisons out of forts. GARRISON sends one of its cheapest
@@ -17,13 +18,19 @@
 //   An AI realm builds an estate only where its town has a unit to spare for it.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   01_purse.nut, ::persistent.dlvaEstates
-// Console: sq ::dlva_estates_status()   Log: "[ESTATES]".
+//
+// CONSOLE
+//   sq ::dlva_estates_status()
+//   Log: "[ESTATES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { campaign, catcher, isPlayer, logger, mode } = require("dlva.lib")
+local LIVE = mode("resource_estates") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
+local log = logger("[ESTATES] ")
+local missed = catcher("[ESTATES] ")
 local CONFIG = {
-    LIVE = false,
-    MOD = null,                 // your mod folder name; null runs under any mod
     RESOURCES = null,           // null for all, or names from Enum.ResourceType: ["gold", "silver", "iron", "wine"]
     REGIONS = null,             // null for all, or ["Region_Province", ...]
     ON_RESOURCE = true,         // try the resource's own tile first; false always builds next to it, so its model stays in view
@@ -40,18 +47,11 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[ESTATES] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 // forts: "x,y" of the fort = { x, y, rx, ry } with the resource's tile. wait: "rx,ry" = the turn to try again.
 local function store() {
     if (!("dlvaEstates" in ::persistent)) ::persistent.dlvaEstates <- { forts = {}, wait = {} }
     return ::persistent.dlvaEstates
 }
-local function campaign() { return ::Campaign.current() }
 local function has(list, v) { foreach (x in list) if (x == v) return true; return false }
 local WANTED = { ids = null }
 local function wanted(m) {
@@ -98,13 +98,13 @@ local function found(f, now) {
         local s = f.settlement(i), r = s == null ? null : ::stratMap.region(s.regionId)
         if (r == null || r.faction == null || r.faction.id != f.id) continue
         if (CONFIG.REGIONS != null && !has(CONFIG.REGIONS, r.name)) continue
-        if (CONFIG.LIVE && CONFIG.GARRISON > 0 && !isPlayer(f) && spare(s) == null) continue
+        if (LIVE && CONFIG.GARRISON > 0 && !isPlayer(f) && spare(s) == null) continue
         for (local j = 0; j < r.resourceCount && made < CONFIG.PER_TURN && S.forts.len() < CONFIG.MAX_ESTATES; j++) {
             local m = r.resource(j)
             if (m == null || !wanted(m) || (m.hasMine && !m.mineBuilt)) continue
             local key = m.x + "," + m.y
             if (key in sites || (key in S.wait && now < S.wait[key])) continue
-            if (!CONFIG.LIVE) { S.wait[key] <- now + CONFIG.REBUILD; made++; log("dry run: " + f.name + " would get an estate at " + key + " in " + r.name); continue }
+            if (!LIVE) { S.wait[key] <- now + CONFIG.REBUILD; made++; log("dry run: " + f.name + " would get an estate at " + key + " in " + r.name); continue }
             local fort = build(f, m, r)
             if (fort == null) { S.wait[key] <- now + CONFIG.REBUILD; continue }
             S.forts[fort.x + "," + fort.y] <- { x = fort.x, y = fort.y, rx = m.x, ry = m.y }
@@ -132,7 +132,7 @@ local function pays(e, fort) {
     local t = ::stratMap.tile(e.rx, e.ry), m = t == null ? null : t.resource
     if (m != null) out.trade = m.value * CONFIG.INCOME
     local free = 0
-    try { free = campaign().freeUpkeepForts } catch (x) {}
+    try { free = campaign().freeUpkeepForts } catch (x) { missed(x) }
     if (free > 0) return out
     local costs = []
     for (local i = 0; i < a.unitCount; i++) {
@@ -181,9 +181,8 @@ local function man(f) {
 }
 
 ::events.on("FactionTurnStart", function(ev) {
-    if (!active()) return
     local f = null
-    try { f = ev.faction } catch (x) {}
+    try { f = ev.faction } catch (x) { missed(x) }
     if (f == null || f.name == "slave") return
     local sum = 0
     try {
@@ -191,13 +190,13 @@ local function man(f) {
             local now = campaign().turnNumber
             prune(now)
             found(f, now)
-            if (CONFIG.LIVE) foreach (e in store().forts) {
+            if (LIVE) foreach (e in store().forts) {
                 local fort = fortAt(e)
                 if (fort == null || fort.owner == null || fort.owner.id != f.id) continue
                 local p = pays(e, fort)
                 sum += p.trade + p.upkeep
             }
-            if (CONFIG.LIVE && !isPlayer(f)) {
+            if (LIVE && !isPlayer(f)) {
                 man(f)
                 if (CONFIG.HOLD) hold(f)
             }
@@ -218,4 +217,4 @@ local function man(f) {
     }
     return n + " estates, " + held + " paying"
 }
-log("loaded" + (CONFIG.LIVE ? "" : " (dry run)"))
+log("loaded" + (LIVE ? "" : " (dry run)"))

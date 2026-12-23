@@ -1,0 +1,187 @@
+// ============================================================================
+// dlva/shared/scripted_risings.nut
+// By KingSav3ge (T!DEMARCH Studios). MIT licence.
+//
+// A realm that starts with no land rises on a date, in a named town, as it did in history. Within its
+// window, while the town is held by one of the lords you list and is not under siege, the realm takes the
+// town (and any other listed towns the same lord holds that are not his capital), a leader takes the field
+// with an army, a second commander may follow, war is declared on the old lord and peace made with friends.
+// It rises at once in the first quarter it can, otherwise with retryPct each quarter until the window ends.
+// Nothing changes if the army cannot be placed or the town will not pass over: it is undone and tried later.
+//
+// HOW TO USE IT
+//   All the data is in RISINGS. The engine code below names no faction, region, unit or person. A row:
+//     id, faction (descr_sm_factions name; start it dead_until_resurrected with no settlements)
+//     home = "Region_Province" (the town it rises in), also = ["Region_Province", ...] (taken too, if the
+//       same lord holds them and they are not his capital)
+//     from = [year, season], until = [year, season]   (season 0 winter, 1 spring, 2 summer, 3 autumn)
+//     lords = ["faction", ...]   who may hold the town for the rising to start ("slave" = rebels);
+//             leave it out to allow anyone but the realm itself
+//     retryPct, purse (treasury after the rising), faith (optional, the realm's faith after rising)
+//     leader = [first name, last name, age], army = [unit names]   (descr_unit names)
+//     second = { who = [first, last, age], units = [...] }   (optional)
+//     war = true (declare war on the old lord unless he is a rebel), friends = ["faction", ...]
+//     title, text   (text may use {town}, {lord} and {list} for every town taken)
+//   The example uses only stock names. The "saxons" faction is in the stock descr_sm_factions but not in the
+//   grand campaign, so add it to your descr_strat (dead_until_resurrected, no settlements) to see it rise.
+//   A name in "leader" must be in that faction's list in descr_names.txt.
+//
+// SETTINGS
+//   On or off: "scripted_risings" in dlva/scripts.nut.
+//
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//   ::dlvaGame (dlva/game_core.nut)
+//   ::dlvaInc (01_event_engine); ::dlvaOptionOn (02_options) when present
+//
+// ON ROME
+//   Untested in game: a rising by a dead faction writes Faction.status, which REX's API allows.
+//   No faith change (Rome has no faiths).
+//
+// CONSOLE
+//   sq ::dlva_risings_status()
+//   sq ::dlva_rising_force("north_1085")   (throwaway saves only)
+// ============================================================================
+require("dlva.game_core")
+let { catcher, factionByName, freeTile, logger, relate, switchedOn } = require("dlva.lib")
+local log = logger("[RISING] ")
+local missed = catcher("[RISING] ")
+local ROME = ::dlvaGame.port == "romans"
+
+// ======================================================================== MODDER DATA
+local RISINGS = [
+    { id = "north_1085", faction = "saxons", home = "York_Province", also = ["Nottingham_Province"],
+      from = [1085, 1], until = [1095, 3], retryPct = 25, purse = 5000,
+      lords = ["england", "slave"],
+      leader = ["Harold", "Godwinson", 34], army = ["Theigns", "Theigns", "Peasant Spearmen", "Peasant Spearmen", "Peasant Archers"],
+      second = { who = ["Edmund", "Becker", 40], units = ["English Huscarls", "Peasant Archers"] },
+      war = true, friends = ["scotland", "denmark"],
+      title = "The North rises",
+      text = "The English of the North have risen against {lord} and set up the son of Harold Godwinson as king. {list} now answer to him." },
+    // Add your own rows in the same shape.
+]
+// ==================================================================== END MODDER DATA
+
+local function I() { return ::dlvaInc }
+local function st() { return I().store("risings", { done = {}, tried = {} }) }
+local function Q(p) { return p[0] * 4 + p[1] }
+local function landless(f) { try { return f != null && f.settlementCount == 0 } catch (e) { missed(e); return false } }
+local function town(rn) { return I().settlementOf(I().region(rn)) }
+local function lordOk(r, s) {
+    try {
+        local o = s.owner.name
+        if (o == r.faction) return false
+        if ("lords" in r && r.lords.indexof(o) == null) return false
+        if (s.siegeCount > 0) return false
+        if (o != "slave" && s.isCapital) return false
+        return true
+    } catch (e) { missed(e); return false }
+}
+// The home town, when the realm may rise there now; else null.
+local function ready(r) {
+    local f = factionByName(r.faction), s = town(r.home)
+    if (f == null || !landless(f) || s == null || !lordOk(r, s)) return null
+    return s
+}
+local function spawn(f, who, units, tile, guard, ctype) {
+    local army = null
+    try { army = f.spawnArmy(who[0], who[1], ctype, "", "", tile[0], tile[1], who[2], true, 0, guard, 2, 0, 0, -1) } catch (e) { log("army " + who[0] + ": " + e) }
+    if (army != null) foreach (u in units) { try { army.createUnit(u, 1, 0, 0, -1) } catch (e) { log(u + ": " + e) } }
+    return army
+}
+local function joinList(list) {
+    local out = ""
+    foreach (i, n in list) out += (i == 0 ? "" : (i == list.len() - 1 ? " and " : ", ")) + n
+    return out
+}
+local function fill(t, place, lord, list) {
+    foreach (k, v in { ["{town}"] = place, ["{lord}"] = lord, ["{list}"] = list }) {
+        local i = t.indexof(k)
+        while (i != null) { t = t.slice(0, i) + v + t.slice(i + k.len()); i = t.indexof(k, i + v.len()) }
+    }
+    return t
+}
+local function rise(r) {
+    local f = factionByName(r.faction), s = ready(r)
+    if (s == null) return false
+    local old = s.owner, tile = freeTile(s, null), guard = -1, ctype = 7, was = 2
+    try { guard = ::units.generalUnit(f.id, false).index } catch (e) { missed(e) }
+    if (tile == null || guard < 0) { log(r.id + ": no free tile or bodyguard, waiting"); return false }
+    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
+    was = ::dlvaGame.statusOf(f)
+    if (!::dlvaGame.setStatus(f, 0)) { log(r.id + ": status write refused, nothing changed"); return false }
+    local army = spawn(f, r.leader, r.army, tile, guard, ctype)
+    if (army == null) { ::dlvaGame.setStatus(f, was); log(r.id + ": no army, nothing changed"); return false }
+    local given = false
+    try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
+    if (!given) {
+        try { army.leader.kill() } catch (e) { missed(e) }
+        ::dlvaGame.setStatus(f, was)
+        log(r.id + ": town not handed over, undone")
+        return false
+    }
+    try { if (army.leader != null) f.setLeader(army.leader.record, true) } catch (e) { log("leader: " + e) }
+    if ("second" in r) { local t2 = freeTile(s, tile); if (t2 != null) spawn(f, r.second.who, r.second.units, t2, guard, ctype) }
+    local taken = [I().townName(s)]
+    if ("also" in r) foreach (rn in r.also) {
+        local o = town(rn)
+        try {
+            if (o != null && o.owner.id == old.id && !o.isCapital && o.siegeCount == 0 && o.changeOwner(f, false) != false) taken.append(I().townName(o))
+        } catch (e) { log(rn + ": " + e) }
+    }
+    if (!ROME && "faith" in r) { try { f.religionId = ::game.religionId(r.faith) } catch (e) { log("faith: " + e) } }
+    if ("purse" in r) { try { f.money = r.purse } catch (e) { missed(e) } }
+    if (("war" in r) && r.war && old.name != "slave") relate(f, old, "war")
+    if ("friends" in r) foreach (n in r.friends) {
+        local c = factionByName(n)
+        if (c == null || landless(c)) continue
+        relate(f, c, "peace")
+        try { ::dlvaGame.setRegard(f, c, 0.6); ::dlvaGame.setRegard(c, f, 0.6) } catch (e) { missed(e) }
+    }
+    st().done[r.id] <- I().quarter()
+    local text = fill(r.text, taken[0], old.name == "slave" ? "their masters" : I().fname(old), joinList(taken))
+    I().news(r.title, text, [f.id, old.id], s.regionId)
+    log(r.id + ": " + text)
+    return true
+}
+local function step(q) {
+    local S = st()
+    foreach (r in RISINGS) {
+        try {
+            if (r.id in S.done || q < Q(r.from) || q > Q(r.until) || !switchedOn(r.id)) continue
+            if (ready(r) == null) continue
+            local first = !(r.id in S.tried)
+            S.tried[r.id] <- q
+            if (first || I().roll100() < r.retryPct) rise(r)
+        } catch (e) { log(r.id + ": " + e) }
+    }
+}
+local BOOT = { done = false }
+local function boot() {
+    if (BOOT.done || !("dlvaInc" in getroottable())) return
+    BOOT.done = true
+    I().onQuarter(step)
+    log("registered, " + RISINGS.len() + " risings")
+}
+boot()
+::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
+
+::dlva_risings_status <- function() {
+    local out = ""
+    foreach (r in RISINGS) {
+        local s = town(r.home), o = "?"
+        try { o = s.owner.name } catch (e) { missed(e) }
+        if (factionByName(r.faction) == null) log("NOT FOUND faction " + r.faction)
+        local names = [r.home]
+        if ("also" in r) foreach (rn in r.also) names.append(rn)
+        foreach (rn in names) if (I().region(rn) == null) log("NOT FOUND region " + rn)
+        out += r.id + ": risen " + (r.id in st().done) + ", town held by " + o + ", ready " + (ready(r) != null) + "; "
+    }
+    out += "quarter " + I().label(I().quarter())
+    log(out); return out
+}
+::dlva_rising_force <- function(id) {
+    foreach (r in RISINGS) if (r.id == id) return rise(r) ? "risen" : "failed, see the log"
+    return "no such rising"
+}
+log("loaded")

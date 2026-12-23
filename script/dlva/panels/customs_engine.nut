@@ -40,7 +40,8 @@
 // askOther = true     with "ask": the question goes to the picked faction instead (a tribute demand)
 // town                one town of the faction it is about: { minPop = n, maxLevel = n, notCapital = true,
 //                       unmarked = "key", order = "worst"|"largest"|"smallest"|"random" }; skipped if none fits
-// partners            for money per = "partner": { faiths, cultures, notFaiths, notCultures, peace = true, range, max }
+// partners            for money per = "partner": { faiths, cultures, notFaiths, notCultures, peace = true, range,
+//                     max }
 // effects             [ EFFECT, ... ]   (the yes answer for "ask")
 // roll                [ { weight = n, effects = [...], news = "..." }, ... ]  one outcome at random, after effects
 // decline             { effects = [...], news = "..." }   the no answer for "ask", and what an unpaid custom does
@@ -73,117 +74,74 @@
 //     "subjects" (all but the capital), "marked:key", "unmarked:key"
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc, ::dlvaUI (optional), ::persistent.dlvaFaiths (optional, favour);
 //   exposes ::dlvaCustoms; state in ::persistent.dlvaInc.ns.customs_<book id>
+//
+// CONSOLE
+//   sq ::dlva_customs_probe("faithways")   the player's group, its customs and their state
+//   sq ::dlva_customs_run("faithways", "pilgrimage")   run one of the player's customs now (test)
 // ============================================================================
-
+let { addMoney, addUnits, asText, atWar, capitalOf, catcher, cultureOf, factionByName, fname, garrisonOf, has, isPlayer, logger, money, relate, setTrait, towns, traitLevel } = require("dlva.lib")
 local P = "[CUSTOMS] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
+local log = logger(P)
+local missed = catcher(P)
 local function I() { return ::dlvaInc }
 
 local RNG = { f = null, s = 7919 }
-try { RNG.f = require("math").rand } catch (e) {}
+try { RNG.f = require("math").rand } catch (e) { missed(e) }
 local function rnd() {
-    if (RNG.f != null) { try { return RNG.f() } catch (e) { RNG.f = null } }
+    if (RNG.f != null) { try { return RNG.f() } catch (e) { missed(e); RNG.f = null } }
     RNG.s = (RNG.s * 1103515245 + 12345) & 0x7fffffff
     return RNG.s >> 8
 }
 local function chance(pct) { return rnd() % 100 < pct }
-local function has(arr, v) { if (arr == null || v == null) return false; foreach (x in arr) if (x == v) return true; return false }
 local function opt(t, k, d) { return (t != null && k in t) ? t[k] : d }
 
 // ---------------------------------------------------------------- game access
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function shown(f) { try { local d = f.displayName; if (d != null && d != "") return d } catch (e) {} return S(fname(f)) }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function shown(f) { try { local d = f.displayName; if (d != null && d != "") return d } catch (e) { missed(e) } return asText(fname(f)) }
 local function faithOf(f) {
     { local n = ::dlvaGame.creedOf(f); if (n != null) return n }   // the faith on Medieval II; the belief, else the culture, on Rome
     return null
 }
-local function cultureOf(f) {
-    try { return ::game.cultureName(f.cultureId).tolower() } catch (e) {}
-    try { return ::game.cultureName(f.record.cultureId).tolower() } catch (e) {}
-    return null
-}
-local function factionByName(n) { foreach (f in I().factions()) if (fname(f) == n) return f; return null }
 local function living() {
     local out = []
     foreach (f in I().factions()) if (I().alive(f) && fname(f) != "slave") out.append(f)
     return out
 }
-local function towns(f) {
-    local out = []
-    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null) out.append(s) } } catch (e) {}
-    return out
-}
-local function capital(f) { try { local c = f.capital; if (c != null) return c } catch (e) {} local a = towns(f); return a.len() > 0 ? a[0] : null }
-local function xyOf(s) { try { return [s.tileX, s.tileY] } catch (e) { return null } }
+local function xyOf(s) { try { return [s.tileX, s.tileY] } catch (e) { missed(e); return null } }
 local function dist2(a, b) { if (a == null || b == null) return 999999999; local dx = a[0] - b[0], dy = a[1] - b[1]; return dx * dx + dy * dy }
-local function within(a, b, range) { return dist2(xyOf(capital(a)), xyOf(capital(b))) <= range * range }
+local function within(a, b, range) { return dist2(xyOf(capitalOf(a)), xyOf(capitalOf(b))) <= range * range }
 local function label(s) {
-    try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) {}
+    try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) { missed(e) }
     return I().townName(s)
 }
-local function console(verb, rest, confirm = null) {
-    local ran = false
-    try {
-        local said = ::game.runConsoleCommand(verb, rest); ran = true
-        if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) {}
-    if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { ran = false }
-    if (ran && (confirm == null || confirm())) return true
-    log(verb + " " + rest + " did not take effect")
-    return false
-}
-local function money(f) { try { return f.money } catch (e) { return 0 } }
-local function addMoney(f, n) { if (f != null && n != 0) try { f.money = f.money + n } catch (e) { log("money failed: " + e) } }
-local function atWar(a, b) {
-    try { local d = ::Campaign.current().diplomacyWith(a.id, b.id); if (d != null) return d.state == 600 } catch (e) {}
-    return false
-}
 local function atWarAny(f) { foreach (o in living()) if (fname(o) != fname(f) && atWar(f, o)) return true; return false }
-local function turmoilOf(s) { try { return ::dlvaGame.unrestOf(s) } catch (e) { return 0 } }
-local function addTurmoil(s, n) { try { ::dlvaGame.addUnrest(s, n) } catch (e) {} }
-local function popOf(s) { try { return s.population } catch (e) { return 0 } }
-local function levelOf(s) { try { return s.level } catch (e) { return 9 } }
-local function hasPort(s) { try { if (s.hasPort) return true } catch (e) {} try { return s.port != null } catch (e) { return false } }
-local function grow(s, pct, maxPop) { try { local p = s.population; if (maxPop != null && p > maxPop) return; s.population = p + p * pct / 100 } catch (e) {} }
+local function turmoilOf(s) { try { return ::dlvaGame.unrestOf(s) } catch (e) { missed(e); return 0 } }
+local function addTurmoil(s, n) { try { ::dlvaGame.addUnrest(s, n) } catch (e) { missed(e) } }
+local function popOf(s) { try { return s.population } catch (e) { missed(e); return 0 } }
+local function levelOf(s) { try { return s.level } catch (e) { missed(e); return 9 } }
+local function hasPort(s) { try { if (s.hasPort) return true } catch (e) { missed(e) } try { return s.port != null } catch (e) { missed(e); return false } }
+local function grow(s, pct, maxPop) { try { local p = s.population; if (maxPop != null && p > maxPop) return; s.population = p + p * pct / 100 } catch (e) { missed(e) } }
 local function records(f) {
     local out = []
-    try { for (local i = 0; i < f.characterRecordCount; i++) { local r = f.characterRecord(i); if (r == null) continue; try { if (!r.isAlive) continue } catch (e) {} out.append(r) } } catch (e) {}
+    try { for (local i = 0; i < f.characterRecordCount; i++) { local r = f.characterRecord(i); if (r == null) continue; try { if (!r.isAlive) continue } catch (e) { missed(e) } out.append(r) } } catch (e) { missed(e) }
     return out
 }
-local function traitLevel(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { return 0 } }
-local function setTrait(r, t, level) {
-    if (r == null || traitLevel(r, t) == level) return
-    try { if (level <= 0) r.removeTrait(t); else r.addTrait(t, level) } catch (e) { log("trait " + t + " failed: " + e) }
-}
-local function leaderRec(f) { try { return f.leader } catch (e) { return null } }
-local function recName(r) { try { return r.fullName } catch (e) {} try { return r.displayName } catch (e) {} return "the ruler" }
+local function leaderRec(f) { try { return f.leader } catch (e) { missed(e); return null } }
+local function recName(r) { return r == null ? "the ruler" : r.fullName }
 local function shownRec(r) {
-    try {
-        local a = r.displayFirstName, b = r.displayLastName
-        if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
-    } catch (e) {}
-    return recName(r).replace("_", " ")
+    if (r == null || r.displayFirstName == null || r.displayFirstName == "") return recName(r).replace("_", " ")
+    return r.displayFirstName + (r.displayLastName == null || r.displayLastName == "" ? "" : " " + r.displayLastName)
 }
-local function kin(r) { try { return r.isFamilyMember } catch (e) { return false } }
+local function kin(r) { try { return r.isFamilyMember } catch (e) { missed(e); return false } }
 local function generals(f) {
     local out = []
-    foreach (r in records(f)) { local a = null; try { a = r.character.army } catch (e) {} if (a != null) out.append(r) }
+    foreach (r in records(f)) { if (r.character != null && r.character.army != null) out.append(r) }
     return out
 }
-local function createUnit(s, unit) {
-    try {
-        local a = s.army, before = a == null ? 0 : a.unitCount
-        if (a != null && a.createUnit(unit, 0, 0, 0, -1) != null && a.unitCount > before) return true
-    } catch (e) { log("create_unit: " + e) }
-    log("create_unit " + unit + " at " + S(s.name) + " failed")
-    return false
-}
+local function createUnit(s, unit) { local a = garrisonOf(s); return a != null && addUnits(a, [unit]) == 1 }
 local function shuffleTake(list, count) {
     local a = clone list, out = []
     while (out.len() < count && a.len() > 0) out.append(a.remove(rnd() % a.len()))
@@ -192,7 +150,7 @@ local function shuffleTake(list, count) {
 local function fill(text, ctx) {
     local reps = [["{faction}", shown(ctx.f)], ["{other}", ctx.o == null ? "" : shown(ctx.o)],
         ["{town}", ctx.town == null ? "" : label(ctx.town)], ["{ruler}", shownRec(leaderRec(ctx.f))],
-        ["{gold}", S(ctx.gold)], ["{n}", S(ctx.n)], ["{year}", S(ctx.year)]]
+        ["{gold}", asText(ctx.gold)], ["{n}", asText(ctx.n)], ["{year}", asText(ctx.year)]]
     foreach (rp in reps) {
         local at = text.indexof(rp[0])
         while (at != null) { text = text.slice(0, at) + rp[1] + text.slice(at + rp[0].len()); at = text.indexof(rp[0], at + rp[1].len()) }
@@ -207,7 +165,7 @@ local function st(book) {
     return I().store("customs_" + book.id, { cool = {}, marks = {}, wards = {}, loans = {}, tally = {}, rulers = {}, reign = {}, lapse = {}, confed = {}, news = [] })
 }
 local function groupOf(book, f) { return book.groupBy == "culture" ? cultureOf(f) : faithOf(f) }
-local function key2(f, k) { return S(fname(f)) + ":" + k }
+local function key2(f, k) { return asText(fname(f)) + ":" + k }
 local function wardOn(book, f, k) { local s = st(book), kk = key2(f, k); return (kk in s.wards) && s.wards[kk] > I().quarter() }
 local function marked(book, f, town, k) {
     local s = st(book), kk = key2(f, town.name + ":" + k)
@@ -227,15 +185,15 @@ local function tell(book, c, ctx, text) {
     feed(book, ctx.f, text)
     if (ctx.o != null) feed(book, ctx.o, text)
     local ids = []
-    try { ids.append(ctx.f.id) } catch (e) {}
-    try { if (ctx.o != null) ids.append(ctx.o.id) } catch (e) {}
+    try { ids.append(ctx.f.id) } catch (e) { missed(e) }
+    try { if (ctx.o != null) ids.append(ctx.o.id) } catch (e) { missed(e) }
     if (opt(c, "newsAll", false)) { local pp = I().player(); if (pp != null) ids.append(pp.id) }
     // only news that reaches the player goes to the shared chronicle; AI customs are logged
     local p = I().player(), reach = false
     if (p != null) foreach (id in ids) if (id == p.id) reach = true
     if (!reach) { log(text); return }
     local rid = -1
-    try { if (ctx.town != null) rid = ctx.town.regionId } catch (e) {}
+    try { if (ctx.town != null) rid = ctx.town.regionId } catch (e) { missed(e) }
     I().news(opt(c, "name", "Customs"), text, ids, rid)
 }
 // ---- picking
@@ -260,7 +218,7 @@ local function candidates(book, c, f) {
 }
 local function pickTown(book, c, f) {
     if (!("town" in c)) return null
-    local spec = c.town, cap = capital(f), list = []
+    local spec = c.town, cap = capitalOf(f), list = []
     foreach (t in towns(f)) {
         if ("minPop" in spec && popOf(t) < spec.minPop) continue
         if ("maxLevel" in spec && levelOf(t) > spec.maxLevel) continue
@@ -283,7 +241,7 @@ local function targets(book, eff, ctx) {
     if (f == null) return []
     local at = opt(eff, "at", "all"), all = towns(f), out = []
     if (at == "all") out = all
-    else if (at == "capital") { local c = capital(f); if (c != null) out = [c] }
+    else if (at == "capital") { local c = capitalOf(f); if (c != null) out = [c] }
     else if (at == "town") { if (ctx.town != null) out = [ctx.town] }
     else if (at == "worst") {
         local a = clone all
@@ -295,7 +253,7 @@ local function targets(book, eff, ctx) {
     else if (at == "small") { foreach (t in all) if (levelOf(t) <= opt(eff, "maxLevel", 1)) out.append(t) }
     else if (at == "large") { foreach (t in all) if (popOf(t) >= opt(eff, "minPop", 8000)) out.append(t) }
     else if (at == "ports") { foreach (t in all) if (hasPort(t)) out.append(t) }
-    else if (at == "subjects") { local c = capital(f); foreach (t in all) if (c == null || t.name != c.name) out.append(t) }
+    else if (at == "subjects") { local c = capitalOf(f); foreach (t in all) if (c == null || t.name != c.name) out.append(t) }
     else if (at.indexof("marked:") == 0) { local k = at.slice(7); foreach (t in all) if (marked(book, f, t, k)) out.append(t) }
     else if (at.indexof("unmarked:") == 0) { local k = at.slice(9); foreach (t in all) if (!marked(book, f, t, k)) out.append(t) }
     if ("count" in eff && out.len() > eff.count) out = shuffleTake(out, eff.count)
@@ -306,7 +264,7 @@ local function countPer(book, c, f, per) {
     if (per == "town") return towns(f).len()
     if (per == "port") { local n = 0; foreach (t in towns(f)) if (hasPort(t)) n++; return n }
     if (per == "subject") { local n = towns(f).len() - 1; return n < 0 ? 0 : n }
-    if (per == "governor") { local n = 0; foreach (t in towns(f)) { local g = null; try { g = t.governor } catch (e) {} if (g != null) n++ } return n }
+    if (per == "governor") { local n = 0; foreach (t in towns(f)) { local g = null; try { g = t.governor } catch (e) { missed(e) } if (g != null) n++ } return n }
     if (per == "partner") {
         local spec = opt(c, "partners", {}), n = 0
         foreach (o in living()) {
@@ -329,11 +287,11 @@ local function countPer(book, c, f, per) {
 local function whoList(eff, f) {
     local who = opt(eff, "who", "leader"), out = []
     if (who == "leader") { local l = leaderRec(f); if (l != null) out = [l] }
-    else if (who == "heir") { local h = null; try { h = f.heir } catch (e) {} if (h != null) out = [h] }
+    else if (who == "heir") { local h = null; try { h = f.heir } catch (e) { missed(e) } if (h != null) out = [h] }
     else if (who == "generals") out = generals(f)
     else if (who == "all") { foreach (r in records(f)) if (kin(r)) out.append(r) }
     else if (who == "young") {
-        foreach (r in records(f)) { local a = 99; try { a = r.age } catch (e) {} if (kin(r) && a < 30 && traitLevel(r, eff.trait) == 0) out.append(r) }
+        foreach (r in records(f)) { local a = 99; try { a = r.age } catch (e) { missed(e) } if (kin(r) && a < 30 && traitLevel(r, eff.trait) == 0) out.append(r) }
         if (out.len() == 0) foreach (r in records(f)) if (kin(r) && traitLevel(r, eff.trait) == 0) out.append(r)
         out = shuffleTake(out, 1)
     }
@@ -342,7 +300,7 @@ local function whoList(eff, f) {
         foreach (r in generals(f)) if (r != l) out.append(r)
         out = shuffleTake(out, 1)
     }
-    else if (who == "governors") { foreach (t in towns(f)) { try { local g = t.governor; if (g != null) out.append(g.record) } catch (e) {} } }
+    else if (who == "governors") { foreach (t in towns(f)) { try { local g = t.governor; if (g != null) out.append(g.record) } catch (e) { missed(e) } } }
     if ("count" in eff && out.len() > eff.count) out = out.slice(0, eff.count)
     return out
 }
@@ -362,7 +320,7 @@ local function apply(book, c, eff, ctx) {
     } else if (d == "unrest") {
         local list = targets(book, eff, ctx); foreach (t in list) addTurmoil(t, eff.n); ctx.n = list.len()
     } else if (d == "calm") {
-        local list = targets(book, eff, ctx); foreach (t in list) try { ::dlvaGame.setUnrest(t, 0) } catch (e) {}; ctx.n = list.len()
+        local list = targets(book, eff, ctx); foreach (t in list) try { ::dlvaGame.setUnrest(t, 0) } catch (e) { missed(e) }; ctx.n = list.len()
     } else if (d == "grow") {
         local list = targets(book, eff, ctx); foreach (t in list) grow(t, eff.pct, opt(eff, "maxPop", null)); ctx.n = list.len()
     } else if (d == "trait") {
@@ -377,13 +335,13 @@ local function apply(book, c, eff, ctx) {
         foreach (i, step in eff.steps) if (gained >= step) lv = i + 1
         if (l != null && lv > traitLevel(l, eff.trait)) { setTrait(l, eff.trait, lv); ctx.n = lv } else ctx.n = 0
     } else if (d == "favour") {
-        try { local fs = ::persistent.dlvaFaiths.favour, k = fname(f); local v = ((k in fs) ? fs[k] : 5) + eff.n; fs[k] <- v < 0 ? 0 : (v > 10 ? 10 : v) } catch (e) {}
+        if ("dlvaFaiths" in ::persistent) try { local fs = ::persistent.dlvaFaiths.favour, k = fname(f); local v = ((k in fs) ? fs[k] : 5) + eff.n; fs[k] <- v < 0 ? 0 : (v > 10 ? 10 : v) } catch (e) { missed(e) }
     } else if (d == "unit") {
         local u = eff.unit
         if (typeof u == "table") u = (fname(f) in u) ? u[fname(f)] : null
         if (u == null) return
         local at = opt(eff, "at", "capital"), rl = shuffleTake(towns(f), 1)
-        local where = at == "town" ? ctx.town : (at == "random" ? (rl.len() > 0 ? rl[0] : null) : capital(f))
+        local where = at == "town" ? ctx.town : (at == "random" ? (rl.len() > 0 ? rl[0] : null) : capitalOf(f))
         if (where != null && createUnit(where, u)) ctx.n = 1
     } else if (d == "mark") {
         if (ctx.town == null) return
@@ -404,7 +362,7 @@ local function apply(book, c, eff, ctx) {
         local a = ctx.f, b = ctx.o
         if (a == null || b == null) return
         local stance = eff.stance
-        console("diplomatic_stance", fname(a) + " " + fname(b) + " " + stance, stance == "war" ? @() atWar(a, b) : null)
+        relate(a, b, stance == "war" ? "war" : (stance == "allied" ? "alliance" : "peace"))
     } else if (d == "kinJoinWar") {
         local grp = groupOf(book, f)
         foreach (o in living()) {
@@ -415,12 +373,12 @@ local function apply(book, c, eff, ctx) {
                 if (ck in s.confed || !within(k, f, opt(eff, "range", 150))) continue
                 s.confed[ck] <- q
                 if (chance(opt(eff, "chance", 25))) {
-                    console("diplomatic_stance", fname(k) + " " + fname(o) + " war", @() atWar(k, o))
+                    relate(k, o, "war")
                     tell(book, c, { f = k, o = o, town = null, gold = 0, n = 0, year = q / 4 }, "{faction} takes up the war of its kin against {other}.")
                 }
             }
         }
-    } else log("unknown effect " + S(d) + " in " + c.id)
+    } else log("unknown effect " + asText(d) + " in " + c.id)
 }
 
 local function costOf(c, f) {
@@ -550,7 +508,7 @@ local function tickFaction(book, f, q, newRuler) {
             if (!dueNow(c, q, newRuler)) continue
             if (c.when == "ask") { ask(book, c, ctx); continue }
             if (!run(book, c, ctx, false) && opt(c, "declineWhenPoor", false)) runDecline(book, c, ctx)
-        } catch (e) { log(book.id + " " + S(fname(f)) + " " + c.id + ": " + e) }
+        } catch (e) { log(book.id + " " + asText(fname(f)) + " " + c.id + ": " + e) }
     }
 }
 local function tickBook(book, q) {
@@ -587,7 +545,7 @@ local function drawBook(book, a) {
     if (me == null) { k.label("No player faction.", a.x, a.y, a.w, 30, 15, k.C.muted, -1); return }
     local s = st(book), grp = groupOf(book, me), x = a.x, y = a.y, w = a.w, h = a.h, lw = 380
     k.card(x, y, lw, h)
-    k.label((grp != null && grp in book.names) ? book.names[grp] : S(grp), x, y + 12, lw, 32, 22, k.C.gold, 0, true)
+    k.label((grp != null && grp in book.names) ? book.names[grp] : asText(grp), x, y + 12, lw, 32, 22, k.C.gold, 0, true)
     local list = (grp != null && grp in book.customs) ? book.customs[grp] : []
     if (list.len() == 0) k.para("Your people have no customs of this kind yet.", x + 20, y + 60, lw - 40, 60, 14, k.C.muted)
     local top = y + 52, rowH = 176, listH = h - 60
@@ -648,12 +606,10 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_customs_probe("faithways")   the player's group, its customs and their state
-//          sq ::dlva_customs_run("faithways", "pilgrimage")   run one of the player's customs now (test)
 ::dlva_customs_probe <- function(id) {
     if (!(id in ::dlvaCustoms.books)) return "no book " + id
     local book = ::dlvaCustoms.books[id], me = I().player(), counts = {}
-    foreach (f in living()) { local g = S(groupOf(book, f)); counts[g] <- ((g in counts) ? counts[g] : 0) + 1 }
+    foreach (f in living()) { local g = asText(groupOf(book, f)); counts[g] <- ((g in counts) ? counts[g] : 0) + 1 }
     foreach (g, n in counts) log(id + " group " + g + ": " + n + " factions" + ((g in book.customs) ? "" : " (no customs)"))
     if (me != null) {
         local g = groupOf(book, me)

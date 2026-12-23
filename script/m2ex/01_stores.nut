@@ -1,5 +1,5 @@
 // ============================================================================
-// 01_stores.nut
+// m2ex/01_stores.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // Stores of materials, such as iron, timber and wool, that other scripts can ask for beside gold. Each turn a
@@ -12,17 +12,22 @@
 //   ::dlvaStores.forMen(unitType, share)        what that share of a full unit costs
 //
 // SETTINGS
+//   On or off: "stores" in dlva/scripts.nut.
 //   ON = false (the default): the other scripts then ask for gold only.
 //   A mod that keeps its own stores can put them in OWN; nothing is laid in here then.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::persistent.dlvaStores
-// Console: sq ::dlva_stores("england")   Log: "[STORES]".
+//
+// CONSOLE
+//   sq ::dlva_stores("england")
+//   Log: "[STORES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { logger } = require("dlva.lib")
+local log = logger("[STORES] ")
 local CONFIG = {
-    ON = false,
-    MOD = null,                 // your mod folder name; null runs under any mod
     MATERIALS = ["iron", "timber", "wool"],     // names from Enum.ResourceType
     YIELD = 10,                 // laid in each turn for each such resource on the realm's land; a mine must be built
     START = 100,                // what a realm has of each to begin with
@@ -34,12 +39,6 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[STORES] " + m) } catch (e) {} }
-local function active() {
-    if (!CONFIG.ON) return false
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
 local function store() {
     if (!("dlvaStores" in ::persistent)) ::persistent.dlvaStores <- {}
     return ::persistent.dlvaStores
@@ -87,10 +86,10 @@ local function text(cost) {
     }
     return ", ".join(out)
 }
-::dlvaStores <- { active = active, of = of, has = has, take = take, add = add, forMen = forMen, fromRegion = fromRegion, text = text }
+::dlvaStores <- { of = of, has = has, take = take, add = add, forMen = forMen, fromRegion = fromRegion, text = text }
 
 ::events.on("FactionTurnStart", function(e) {
-    if (!active() || CONFIG.OWN != null) return
+    if (CONFIG.OWN != null) return
     try {
         local f = e.faction
         if (f == null || f.name == "slave") return
@@ -106,8 +105,8 @@ local function text(cost) {
         if (f == null || f.name != name) continue
         local all = {}
         foreach (m in CONFIG.MATERIALS) all[m] <- of(f, m)
-        return name + ": " + text(all) + (active() ? "" : " (switched off)")
+        return name + ": " + text(all)
     }
     return "no faction called " + name
 }
-log("loaded" + (CONFIG.ON ? "" : " (off)"))
+log("loaded")

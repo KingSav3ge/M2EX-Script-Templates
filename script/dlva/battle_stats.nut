@@ -16,16 +16,18 @@
 //   When the report opens by itself: ::dlvaUIReg.prefs.showBattleReport. true (default) = after a player's
 //   battles, "all" = after AI battles as well, false = never.
 //
-// A report: { turn, type, autoResolved, player (a player's faction fought in it), sides = [{ index, result, success, factions, started, ended,
+// A report: { turn, type, autoResolved, player (a player's faction fought in it), sides = [{ index, result,
+// success, factions, started, ended,
 //   killed, lost, routed, prisoners, armies = [{ general, generalKills, units = [{ name, start, end,
 //   killed, lost, routed, prisoners, xpGained, general }] }] }] }
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 if (!("dlvaBattle" in getroottable())) {
     local B = { last = null, lastPlayer = null, history = [], _hooks = [], _afterFinished = false }
-    local function log(m) { try { println("[DLVAUI] " + m) } catch (e) {} }
+    let { logger, catcher } = require("dlva.errors")
+    local log = logger("[DLVAUI] "), missed = catcher("[DLVAUI] ")
     local function g(o, k, fb = null) {
         if (o == null) return fb
         try { local v = o[k]; return v == null ? fb : v } catch (e) { return fb }
@@ -41,13 +43,13 @@ if (!("dlvaBattle" in getroottable())) {
     // battle.current() is null once a battle has closed, which is when PostBattle runs, so read
     // battle.recent() first: the same record, still readable after the battle.
     local function current() {
-        try { local b = ::battle.recent(); if (b != null) return b } catch (e) {}
-        try { return ::battle.current() } catch (e) {}
+        try { local b = ::battle.recent(); if (b != null) return b } catch (e) { missed(e) }
+        try { return ::battle.current() } catch (e) { missed(e) }
         return null
     }
     local function turnNow() {
-        try { local n = ::Campaign.current().turnNumber; if (n != null) return n } catch (e) {}
-        try { local n = ::game.campaign().turnNumber; if (n != null) return n } catch (e) {}
+        try { local n = ::Campaign.current().turnNumber; if (n != null) return n } catch (e) { missed(e) }
+        try { local n = ::game.campaign().turnNumber; if (n != null) return n } catch (e) { missed(e) }
         return -1   // not in a campaign
     }
 

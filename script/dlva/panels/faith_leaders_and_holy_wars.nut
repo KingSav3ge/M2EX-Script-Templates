@@ -6,97 +6,90 @@
 // only has Pope/crusade for catholic and jihad for islam), elected councils voting by priest piety,
 // and a Faiths screen.
 //
+// Its traits are ready to paste: data/script_traits (README there).
+//
 // SETTINGS
+//   On or off: "faith_leaders_and_holy_wars" in dlva/scripts.nut.
 //   Faith list, leader seats, holy cities, council names, trait names, timers. Event counter
 //   dlva_holy_war_<faith> is set while a war runs (EDB recruit pools can read it).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaFaithsVolatile, ::dlvaUI, ::persistent.dlvaFaiths
 //
-// Faiths - faith leaders, favour and holy wars for every faith, with a
-// screen of their own. M2EX squi module: lives in <game>\script\modules\ and is
-// required by script\main.nut once the campaign map is up.
+// NOTES
+//   Faith leaders, favour and holy wars for every faith, with a
+//   screen of their own.
 //
-// Catholic (Pope, Crusades) and Sunni Islam (Jihad) keep the engine's own holy
-// wars; this module adds a leader seat, favour and scripted holy wars for the
-// faiths the engine leaves out (Orthodox, Oriental, Shia, Ibadi, Tengri, Baltic
-// and Finnic, African, Sun, Spirit), and shows all of them on one screen.
+//   Catholic (Pope, Crusades) and Sunni Islam (Jihad) keep the engine's own holy
+//   wars; this module adds a leader seat, favour and scripted holy wars for the
+//   faiths the engine leaves out (Orthodox, Oriental, Shia, Ibadi, Tengri, Baltic
+//   and Finnic, African, Sun, Spirit), and shows all of them on one screen.
 //
-// Leader:   the faction of the faith that holds the first of its seats.
-//           Its faction leader carries the faith's title trait (DLVA_FaithHead).
-// Favour:   0-10 per faction with its faith leader (start 5). Joining and winning
-//           holy wars raise it, failing lowers it, declaring war on the leader
-//           costs 3. Faction leader and heir carry DLVA_FaithFavour
-//           (1 Anathema, 2 Disfavoured, 3 Favoured, 4 Blessed).
-// Holy war: declared by the faith leader on a holy city held by another faith.
-//           Factions of that faith join; their generals near the target carry
-//           DLVA_HolyWarrior. Taking the city wins (favour, money, DLVA_HolyVictor);
-//           the timer running out loses (favour -1). Event counter
-//           dlva_holy_war_<faith> is 1 while a war runs (for EDB recruit pools).
-// Councils: every faith but Catholic and Sunni (the engine's Pope and Caliph) elects
-//           its leader through its own body (Holy Synod, Kurultai, Ulama ...).
-//           Electors are the priests of that faith's factions; each casts his
-//           piety (min 1) in votes, doubled at a seat or holy city. Candidates
-//           are the faith's factions holding a seat or holy city. AI factions
-//           vote for themselves if standing, else for the strongest seat holder;
-//           the player backs a candidate on the Council page. Elections when
-//           the office falls vacant, the holder loses every seat, or every
-//           electionTurns. Orthodox: the Emperor (Orthodox holder of
-//           Constantinople) confirms one of the top three. Faiths with no
-//           faction of their own (Judaism, Church of the East, Cathars before a
-//           Cathar state) keep their office under a protector, the seat holder,
-//           who draws a tribute from the community.
-// War kinds: holy (take a holy city), mandate (Tengri: take any nearby foreign
-//           city), flower (Sun: a ritual war on a near neighbour, won by keeping
-//           the war going to the end; captives, not land), none.
-// Screen:   the faiths medallion on the right edge of the campaign map, or console
-//           sq ::dlva_faiths_toggle().  Probe: sq ::dlva_faiths_probe()
-// Log lines start with "[FAITHS]". Save state: ::persistent.dlvaFaiths.
+//   Leader:   the faction of the faith that holds the first of its seats.
+//             Its faction leader carries the faith's title trait (DLVA_FaithHead).
+//   Favour:   0-10 per faction with its faith leader (start 5). Joining and winning
+//             holy wars raise it, failing lowers it, declaring war on the leader
+//             costs 3. Faction leader and heir carry DLVA_FaithFavour
+//             (1 Anathema, 2 Disfavoured, 3 Favoured, 4 Blessed).
+//   Holy war: declared by the faith leader on a holy city held by another faith.
+//             Factions of that faith join; their generals near the target carry
+//             DLVA_HolyWarrior. Taking the city wins (favour, money, DLVA_HolyVictor);
+//             the timer running out loses (favour -1). Event counter
+//             dlva_holy_war_<faith> is 1 while a war runs (for EDB recruit pools).
+//   Councils: every faith but Catholic and Sunni (the engine's Pope and Caliph) elects
+//             its leader through its own body (Holy Synod, Kurultai, Ulama ...).
+//             Electors are the priests of that faith's factions; each casts his
+//             piety (min 1) in votes, doubled at a seat or holy city. Candidates
+//             are the faith's factions holding a seat or holy city. AI factions
+//             vote for themselves if standing, else for the strongest seat holder;
+//             the player backs a candidate on the Council page. Elections when
+//             the office falls vacant, the holder loses every seat, or every
+//             electionTurns. Orthodox: the Emperor (Orthodox holder of
+//             Constantinople) confirms one of the top three. Faiths with no
+//             faction of their own (Judaism, Church of the East, Cathars before a
+//             Cathar state) keep their office under a protector, the seat holder,
+//             who draws a tribute from the community.
+//   War kinds: holy (take a holy city), mandate (Tengri: take any nearby foreign
+//             city), flower (Sun: a ritual war on a near neighbour, won by keeping
+//             the war going to the end; captives, not land), none.
+//   Screen:   the faiths medallion on the right edge of the campaign map, or console
+//             sq ::dlva_faiths_toggle().  Probe: sq ::dlva_faiths_probe()
+//
+// CONSOLE
+//   Log: "[FAITHS]". Save state: ::persistent.dlvaFaiths.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { addMoney, asText, atWar, catcher, factionByName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, random, regionByName, regions, relate, setCounter, setTrait, townOf, turnNow, turnsPerYear, yearNow } = require("dlva.lib")
 local P = "[FAITHS] "
+local log = logger(P)
+local missed = catcher(P)
+local DLVA_TPY = turnsPerYear()
 // random numbers: Quirrel keeps rand in the "math" module; fall back to ::rand, then a small LCG
-local RNG = { f = null, s = 1180 }
-try { RNG.f = require("math").rand } catch (e) {}
-local function dlvaRnd() {
-    if (RNG.f != null) { try { return RNG.f() } catch (e) { RNG.f = null } }
-    try { return ::rand() } catch (e) {}
-    RNG.s = (RNG.s * 1103515245 + 12345) & 0x7fffffff
-    return RNG.s >> 8
-}
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function joinA(a) { local o = ""; foreach (i, v in a) o += (i > 0 ? ", " : "") + v; return o }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
-local function join(arr, sep) { local o = ""; foreach (i, v in arr) o += (i > 0 ? sep : "") + S(v); return o }
+local function join(arr, sep) { local o = ""; foreach (i, v in arr) o += (i > 0 ? sep : "") + asText(v); return o }
 local ui = { targets = null, targetsFaith = null, targetsTurn = -1, proj = null, projFaith = null, projTurn = -1, canvas = 0, open = false, tab = 0, font = null, title = null, toast = null, toastFrames = 0, sel = 0, frame = 0, pending = null }
 
 // ---------------------------------------------------------------- settings
 local CFG = {
-    holyWarTurns = T4(24),      // 6 years
-    cooldownTurns = T4(16),     // 4 years, per faith, after a holy war ends
+    holyWarTurns = quartersInTurns(24),      // 6 years
+    cooldownTurns = quartersInTurns(16),     // 4 years, per faith, after a holy war ends
     aiDeclareChance = 0.03,     // per turn, AI faith leader with a valid target
     maxWars = 2,                // scripted holy wars running at once, all faiths together
-    joinRange = 220,            // tiles from a joiner's capital to the target
+    joinRange = 90,             // tiles from a joiner's capital to the target (the base game's map is 295 tiles wide)
     maxJoiners = 4,             // AI joiners per holy war, the declarer not counted
     aiJoinBase = 0.10,          // per turn, scaled by favour/10
     aiJoinAtWar = 0.30,         // extra if already at war with the target's owner
-    warriorRange = 45,          // tiles from the target for DLVA_HolyWarrior
+    warriorRange = 12,          // tiles from the target for DLVA_HolyWarrior
     victoryMoney = 5000,
     donateCost = 2000,          // florins per favour point (player button)
     startFavour = 5,
-    electionTurns = T4(40),     // 10 years between regular elections
-    flowerWarTurns = T4(8),     // 2 years
+    electionTurns = quartersInTurns(40),     // 10 years between regular elections
+    flowerWarTurns = quartersInTurns(8),     // 2 years
     nearbyTargets = 8,          // mandate / flower war target list
-    nearbyRange = 160,          // tiles from the leader's seat
-    tributeEvery = T4(8),       // protector tribute interval (2 years)
+    nearbyRange = 40,           // tiles from the leader's seat
+    tributeEvery = quartersInTurns(8),       // protector tribute interval (2 years)
     tribute = 400,
 }
 
@@ -136,7 +129,7 @@ local function onlyGameFaiths() {
             if (n == null || n.tostring() == "") break
             have[n.tostring().tolower()] <- true
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     if (have.len() == 0) return
     local gone = []
     foreach (k, v in FAITHS) if (!(k in have)) gone.append(k)
@@ -164,82 +157,24 @@ local function store() {
 
 // ---------------------------------------------------------------- game access
 function dlva_faiths_turn() {
-    try { return ::game.turnNumber() } catch (e) {}
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    return 0
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
 local function news(text) {
-    local s = store(); s.news.insert(0, "Turn " + S(dlva_faiths_turn()) + ": " + text)
+    local s = store(); s.news.insert(0, "Turn " + asText(dlva_faiths_turn()) + ": " + text)
     while (s.news.len() > 30) s.news.pop()
-    log(text); try { ::dlvaUI.kit.toast(text, 600) } catch (e) {}
+    log(text); try { ::dlvaUI.kit.toast(text, 600) } catch (e) { missed(e) }
 }
-local function factions() {
-    local out = []
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) }
-    } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function alive(f) {
-    if (f == null) return false
-    try { if (!f.valid) return false } catch (e) {}
-    try { if (f.isDead) return false } catch (e) {}
-    try { return f.settlementCount > 0 || f.characterRecordCount > 0 } catch (e) {}
-    return true
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function faithOf(f) {
-    if (f == null) return null
-    try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}
-    try { local n = f.religionName; if (n != null) return n.tostring().tolower() } catch (e) {}
-    try { return ::campaign.religionName(f.religion).tostring().tolower() } catch (e) {}
-    return null
-}
-local function factionByName(name) {
-    foreach (f in factions()) if (fname(f) == name) return f
-    return null
-}
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local cache = { region = null }
-local function regionByName(name) {
-    if (cache.region == null) {
-        cache.region = {}
-        try {
-            local n = ::stratMap.regionCount()
-            for (local i = 0; i < n; i++) {
-                local r = ::stratMap.region(i)
-                if (r == null) continue
-                try { cache.region[r.name] <- i } catch (e) {}
-            }
-        } catch (e) { log("region scan failed: " + e) }
-    }
-    if (!(name in cache.region)) return null
-    try { return ::stratMap.region(cache.region[name]) } catch (e) { return null }
-}
-local function regionSettlement(r) {
-    if (r == null) return null
-    try { return r.settlement } catch (e) {}
-    try { return r.settlementAt(0) } catch (e) {}
-    return null
-}
-local function regionOwner(name) {
-    local r = regionByName(name); local s = regionSettlement(r)
-    if (s != null) try { return s.owner } catch (e) {}
-    try { return r.faction } catch (e) {}
-    return null
-}
+// A realm without land still counts while someone of its house lives.
+local function alive(f) { return f != null && f.valid && ::dlvaGame.isAlive(f) && (f.settlementCount > 0 || f.characterRecordCount > 0) }
+local function faithOf(f) { local n = f == null ? null : ::game.religionName(f.religionId); return n == null || n == "" ? null : n.tolower() }
+local function regionOwner(name) { local s = townOf(regionByName(name)); return s == null ? null : s.owner }
 local function regionLabel(name) {
-    local s = regionSettlement(regionByName(name))
+    local s = townOf(regionByName(name))
     if (s != null) {
-        try { local t = s.displayName; if (t != null && t != "") return t } catch (e) {}
-        try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) {}
-        try { return s.name } catch (e) {}
+        try { local t = s.displayName; if (t != null && t != "") return t } catch (e) { missed(e) }
+        try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) { missed(e) }
+        try { return s.name } catch (e) { missed(e) }
     }
     return name
 }
@@ -248,59 +183,24 @@ local function shown(x) {
     if (x == null) return "no one"
     local f = x
     if (typeof x == "string") { f = factionByName(x); if (f == null) return x }
-    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
-    return S(fname(f))
+    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) { missed(e) }
+    return asText(fname(f))
 }
 local function regionXY(name) {
-    local s = regionSettlement(regionByName(name))
-    try { return [s.tileX, s.tileY] } catch (e) { return null }
+    local s = townOf(regionByName(name))
+    try { return [s.tileX, s.tileY] } catch (e) { missed(e); return null }
 }
 local function each_record(f, fn) {
     try {
         for (local i = 0; i < f.characterRecordCount; i++) {
             local rec = f.characterRecord(i)
             if (rec == null) continue
-            try { if (!rec.valid) continue } catch (e) {}
+            try { if (!rec.valid) continue } catch (e) { missed(e) }
             fn(rec)
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
 }
-local function setTrait(rec, trait, level) {
-    if (rec == null) return
-    local cur = 0
-    try { cur = rec.traitLevel(trait) } catch (e) {}
-    if (cur == level) return
-    try {
-        if (level <= 0) rec.removeTrait(trait)
-        else rec.addTrait(trait, level)
-    } catch (e) { log("trait " + trait + " " + level + " failed: " + e) }
-}
-// runConsoleCommand returns the console's text, not a boolean: log it and let confirm() read the game state.
-local function console(verb, rest, confirm = null) {
-    local ran = false
-    try {
-        local said = ::game.runConsoleCommand(verb, rest); ran = true
-        if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) {}
-    if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { ran = false }
-    if (ran && (confirm == null || confirm())) return true
-    log(verb + " " + rest + " did not take effect")
-    return false
-}
-local function script(cmd, rest) { try { if (::game.runScriptCommand(cmd, rest) != false) return true; log(cmd + " refused: " + rest) } catch (e) { log(cmd + " failed: " + e) } return false }
-local function atWar(a, b) {
-    try { local d = ::Campaign.current().diplomacyWith(a.id, b.id); if (d != null) return d.state == 600 } catch (e) {}
-    try { local st = ::Campaign.current().diplomacyWith(a, b); return st.stance == 2 || st.isAtWar } catch (e) {}
-    return false
-}
-local function declareWar(a, b) { console("diplomatic_stance", fname(a) + " " + fname(b) + " war", @() atWar(a, b)) }
-local function money(f) { try { return f.money } catch (e) { return 0 } }
-local function addMoney(f, n) {
-    if (f == null || n == 0) return
-    // one direct write: a console call that shows up late could otherwise be repeated and pay twice
-    try { f.money = f.money + n } catch (e) { log("money failed: " + e) }
-}
+local function declareWar(a, b) { relate(a, b, "war") }
 
 // ---------------------------------------------------------------- favour
 local function favour(f) {
@@ -331,7 +231,7 @@ local function firstSeatOf(nm, faith) {
     foreach (r in FAITHS[faith].holy) { local o = regionOwner(r); if (o != null && fname(o) == nm) return r }
     return null
 }
-local function regionNameById(id) { try { return ::stratMap.region(id).name } catch (e) { return null } }
+local function regionNameById(id) { try { return ::stratMap.region(id).name } catch (e) { missed(e); return null } }
 // votes a faction's electors cast: sum of priest piety (min 1), doubled at a seat or holy city
 local priestApi = { ok = null }
 local function electorVotes(f, faith) {
@@ -342,20 +242,20 @@ local function electorVotes(f, faith) {
     try {
         for (local i = 0; i < f.characterCount; i++) {
             local ch = f.character(i); if (ch == null) continue
-            local tn = null; try { tn = ch.typeName } catch (e) {}
+            local tn = null; try { tn = ch.typeName } catch (e) { missed(e) }
             if (tn == null) continue
             priestApi.ok = true
             if (tn.tolower() != "priest") continue
-            local pi = 1; try { pi = ch.record.piety } catch (e) {}
+            local pi = 1; try { pi = ch.record.piety } catch (e) { missed(e) }
             if (pi == null || pi < 1) pi = 1
-            local rn = null; try { rn = regionNameById(ch.regionId) } catch (e) {}
+            local rn = null; try { rn = regionNameById(ch.regionId) } catch (e) { missed(e) }
             if (rn != null && (rn in places)) pi *= 2
             votes += pi; priests++
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     if (priests == 0) {
         // fallback when priests cannot be read or none serve: holdings and favour
-        local sc = 0; try { sc = f.settlementCount } catch (e) {}
+        local sc = 0; try { sc = f.settlementCount } catch (e) { missed(e) }
         votes = (sc > 6 ? 6 : sc) + seatsHeld(f, faith) * 2 + favour(f) / 2
     }
     return { votes = votes, priests = priests }
@@ -377,7 +277,7 @@ local function candidatesOf(faith, members) {
     foreach (f in members) if (seatsHeld(f, faith) > 0) out.append(f)
     if (out.len() == 0) {
         out = clone members
-        out.sort(function(a, b) { local x = 0, y = 0; try { x = a.settlementCount; y = b.settlementCount } catch (e) {} return y <=> x })
+        out.sort(function(a, b) { local x = 0, y = 0; try { x = a.settlementCount; y = b.settlementCount } catch (e) { missed(e) } return y <=> x })
         if (out.len() > 4) out = out.slice(0, 4)
     }
     return out
@@ -395,7 +295,7 @@ local function tallyElection(faith) {
         else {
             local best = -999
             foreach (c in cands) {
-                local sc = seatsHeld(c, faith) * 3 + (atWar(f, c) ? -20 : 0) + dlvaRnd() % 3
+                local sc = seatsHeld(c, faith) * 3 + (atWar(f, c) ? -20 : 0) + random() % 3
                 if (sc > best) { best = sc; pick = fname(c) }
             }
         }
@@ -413,10 +313,6 @@ local function tallyElection(faith) {
 // 300 florins a year of church revenue. It ends when the backer falls or changes faith, makes peace with the
 // office holder, takes the office, the council meets again, or after 6 years.
 local SCHISM = { antipopeFrom = 1190, chance = 12, yearsLong = 6, yearsBetween = 10, income = 300 }
-local function yearNow() {
-    try { local y = ::Campaign.current().year; if (y != null && y > 1000) return y.tointeger() } catch (e) {}
-    return 1080 + dlva_faiths_turn() / DLVA_TPY
-}
 local function schisms() {
     local s = store()
     if (!("schism" in s)) s.schism <- {}
@@ -483,7 +379,7 @@ local function tickProtector(faith) {
         if (pn == null) news("The " + d.title + " of the " + FAITH_NAME[faith] + " has no protector; the community scatters.")
         else news("The " + d.title + " of the " + FAITH_NAME[faith] + " lives under the protection of " + shown(pn) + " at " + regionLabel(seat) + ".")
     }
-    if (pn != c.protector && t == 0) log("turn 0: the " + d.title + " of the " + FAITH_NAME[faith] + " is protected by " + S(pn))
+    if (pn != c.protector && t == 0) log("turn 0: the " + d.title + " of the " + FAITH_NAME[faith] + " is protected by " + asText(pn))
     c.protector = pn; c.protectorSeat <- seat
     if (prot != null && t >= c.tributeAt) {
         c.tributeAt = t + CFG.tributeEvery
@@ -529,12 +425,12 @@ local function applyTitleAndFavourTraits() {
         local lvl = head ? 4 : favourLevel(favour(f))
         if (head) store().favour[n] <- 10
         local leaderRec = null, heirRec = null
-        try { leaderRec = f.leader } catch (e) {}
-        try { heirRec = f.heir } catch (e) {}
+        try { leaderRec = f.leader } catch (e) { missed(e) }
+        try { heirRec = f.heir } catch (e) { missed(e) }
         each_record(f, function(rec) {
             local isL = false, isH = false
-            try { isL = rec.isLeader() } catch (e) { try { isL = leaderRec != null && rec.id == leaderRec.id } catch (x) {} }
-            try { isH = rec.isHeir() } catch (e) { try { isH = heirRec != null && rec.id == heirRec.id } catch (x) {} }
+            try { isL = rec.isLeader() } catch (e) { try { isL = leaderRec != null && rec.id == leaderRec.id } catch (x) { missed(x) } }
+            try { isH = rec.isHeir() } catch (e) { try { isH = heirRec != null && rec.id == heirRec.id } catch (x) { missed(x) } }
             setTrait(rec, "DLVA_FaithHead", (isL && head) ? 1 : 0)
             setTrait(rec, "DLVA_FaithFavour", (isL || isH) && !head ? lvl : 0)
         })
@@ -557,11 +453,11 @@ local function nearbyForeign(faith) {
     local l = leaderOf(faith); if (l == null) return []
     local s = store(), seat = (faith in s.leaders) ? s.leaders[faith].seat : null
     local xy = seat == null ? null : regionXY(seat)
-    if (xy == null) { try { local cap = l.capital; xy = [cap.tileX, cap.tileY] } catch (e) {} }
+    if (xy == null) { try { local cap = l.capital; xy = [cap.tileX, cap.tileY] } catch (e) { missed(e) } }
     if (xy == null) return []
-    regionByName("")   // fills the cache
     local found = []
-    foreach (nm, idx in cache.region) {
+    foreach (reg in regions()) {
+        local nm = reg.name
         local o = regionOwner(nm); if (o == null || !alive(o) || faithOf(o) == faith) continue
         local p = regionXY(nm); if (p == null) continue
         local dx = p[0] - xy[0], dy = p[1] - xy[1], d2 = dx * dx + dy * dy
@@ -578,7 +474,6 @@ local function targetsFor(faith) {
     if (k == "mandate" || k == "flower") return nearbyForeign(faith)
     return validTargets(faith)
 }
-local function setCounter(faith, v) { script("set_event_counter", "dlva_holy_war_" + faith + " " + v) }
 function dlva_faiths_declare(faith, region, declarer) {
     if (!(faith in FAITHS)) return false
     local kind = warKind(faith); if (kind == "native" || kind == "none") return false
@@ -589,7 +484,7 @@ function dlva_faiths_declare(faith, region, declarer) {
     local len = kind == "flower" ? CFG.flowerWarTurns : CFG.holyWarTurns
     s.wars[faith] <- { target = region, declarer = fname(declarer), start = t, end = t + len, kind = kind,
                        participants = { [fname(declarer)] = t }, owner = fname(owner) }
-    setCounter(faith, 1)
+    setCounter("dlva_holy_war_" + faith, 1)
     if (owner != null && fname(owner) != "slave" && !atWar(declarer, owner)) declareWar(declarer, owner)
     local what = kind == "flower" ? "a Flower War on " + shown(owner) + " at " + regionLabel(region) + ", for captives, not land" :
                  (kind == "mandate" ? "the Mandate of Heaven against " + regionLabel(region) + " (" + shown(owner) + ")" :
@@ -620,14 +515,14 @@ local function endWar(faith, won, capturer) {
         local f = factionByName(n); if (f == null) continue
         addFavour(f, won ? 1 : -1)
         each_record(f, function(rec) {
-            local had = 0; try { had = rec.traitLevel("DLVA_HolyWarrior") } catch (e) {}
+            local had = 0; try { had = rec.traitLevel("DLVA_HolyWarrior") } catch (e) { missed(e) }
             if (won && had > 0) setTrait(rec, "DLVA_HolyVictor", 1)
             setTrait(rec, "DLVA_HolyWarrior", 0)
         })
     }
     if (won && capturer != null) { addFavour(capturer, 3); addMoney(capturer, CFG.victoryMoney) }
     s.wars.rawdelete(faith); s.cooldown[faith] <- dlva_faiths_turn() + CFG.cooldownTurns
-    setCounter(faith, 0)
+    setCounter("dlva_holy_war_" + faith, 0)
     if (won && capturer == null) news("The Flower War against " + shown(w.owner) + " ends with captives for the altars of the " + FAITH_NAME[faith] + ".")
     else if (won) news("Victory: " + regionLabel(w.target) + " is taken for the " + FAITH_NAME[faith] + " by " + shown(capturer) + ".")
     else news("The holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(w.target) + " has failed.")
@@ -651,12 +546,12 @@ local function tickWar(faith) {
     foreach (n, _ in w.participants) {
         local f = factionByName(n); if (f == null) continue
         each_record(f, function(rec) {
-            local ch = null; try { ch = rec.character } catch (e) {}
+            local ch = null; try { ch = rec.character } catch (e) { missed(e) }
             local near = false
             if (ch != null && xy != null) {
-                try { local dx = ch.x - xy[0], dy = ch.y - xy[1]; near = dx * dx + dy * dy <= CFG.warriorRange * CFG.warriorRange } catch (e) {}
+                try { local dx = ch.x - xy[0], dy = ch.y - xy[1]; near = dx * dx + dy * dy <= CFG.warriorRange * CFG.warriorRange } catch (e) { missed(e) }
             }
-            local gen = false; try { gen = ch != null && ch.army != null } catch (e) {}
+            local gen = false; try { gen = ch != null && ch.army != null } catch (e) { missed(e) }
             setTrait(rec, "DLVA_HolyWarrior", (near && gen) ? 1 : 0)
         })
     }
@@ -665,11 +560,11 @@ local function tickWar(faith) {
     foreach (f in factions()) {
         if (joined > CFG.maxJoiners) break
         if (!alive(f) || isPlayer(f) || faithOf(f) != faith || (fname(f) in w.participants)) continue
-        local cxy = null; try { local cap = f.capital; cxy = [cap.tileX, cap.tileY] } catch (e) {}
+        local cxy = null; try { local cap = f.capital; cxy = [cap.tileX, cap.tileY] } catch (e) { missed(e) }
         if (xy == null || cxy == null || (cxy[0] - xy[0]) * (cxy[0] - xy[0]) + (cxy[1] - xy[1]) * (cxy[1] - xy[1]) > CFG.joinRange * CFG.joinRange) continue
         local p = CFG.aiJoinBase * favour(f) / 10.0
         if (owner != null && atWar(f, owner)) p += CFG.aiJoinAtWar
-        if (dlvaRnd() % 1000 < (p * 1000).tointeger() && dlva_faiths_join(faith, f)) joined++
+        if (random() % 1000 < (p * 1000).tointeger() && dlva_faiths_join(faith, f)) joined++
     }
 }
 local function aiDeclare(faith) {
@@ -679,9 +574,9 @@ local function aiDeclare(faith) {
     local running = 0; foreach (k, v in s.wars) running++
     if (running >= CFG.maxWars) return
     local l = leaderOf(faith); if (l == null || isPlayer(l)) return
-    if (dlvaRnd() % 1000 >= (CFG.aiDeclareChance * 1000).tointeger()) return
+    if (random() % 1000 >= (CFG.aiDeclareChance * 1000).tointeger()) return
     local ts = targetsFor(faith); if (ts.len() == 0) return
-    dlva_faiths_declare(faith, ts[dlvaRnd() % ts.len()], l)
+    dlva_faiths_declare(faith, ts[random() % ts.len()], l)
 }
 
 // ---------------------------------------------------------------- turn
@@ -697,13 +592,13 @@ local function tickSchisms() {
     }
     if (("catholic" in sc) || y < SCHISM.antipopeFrom || t % DLVA_TPY != 0) return
     local last = ("catholic" in s.schismAt) ? s.schismAt.catholic : -9999
-    if (t - last < SCHISM.yearsBetween * DLVA_TPY || dlvaRnd() % 100 >= SCHISM.chance) return
+    if (t - last < SCHISM.yearsBetween * DLVA_TPY || random() % 100 >= SCHISM.chance) return
     local pope = leaderOf("catholic"), pick = null, best = 0
     if (pope == null) return
     foreach (f in faithFactions("catholic")) {
         if (fname(f) == fname(pope) || favour(f) > 3 || !atWar(f, pope)) continue
         local n = 0
-        try { n = f.settlementCount } catch (e) {}
+        try { n = f.settlementCount } catch (e) { missed(e) }
         if (n >= 4 && n > best) { best = n; pick = f }
     }
     if (pick != null) startSchism("catholic", pick, "antipope", shown(pick) + ", at war with the Pope's protector, raises an antipope. Catholic Christendom is divided.")
@@ -726,7 +621,7 @@ local function watchHoly() {
     foreach (faith, d in FAITHS) foreach (r in d.holy) {
         if (r in seen) continue
         seen[r] <- true
-        local o = regionOwner(r), n = o == null ? "" : S(fname(o))
+        local o = regionOwner(r), n = o == null ? "" : asText(fname(o))
         if (!(r in h)) { h[r] <- n; continue }
         if (h[r] == n) continue
         local was = h[r]
@@ -760,7 +655,6 @@ local function onTurn() {
     local s = store(), t = dlva_faiths_turn()
     if (s.lastTurn == t) return
     s.lastTurn = t
-    cache.region = null
     try {
         resolveLeaders()
         try { tickSchisms() } catch (e) { log("schisms failed: " + e) }
@@ -777,14 +671,14 @@ local function onTurn() {
             " | next elections from turn " + CFG.electionTurns)
     } catch (e) { log("turn failed: " + e) }
 }
-::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { onTurn() } })
+::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { missed(x); onTurn() } })
 ::events.on("turnChanged", @(...) onTurn())
 ::events.on("FactionWarDeclared", function(e) {
     try {
         local a = e.faction, b = e.targetFaction
         local faith = faithOf(a)
         if (faith != null && (faith in FAITHS)) { local l = leaderOf(faith); if (l != null && fname(l) == fname(b)) { addFavour(a, -3); news(shown(a) + " makes war on the " + FAITHS[faith].title + ": favour falls.") } }
-    } catch (x) {}
+    } catch (x) { missed(x) }
 })
 
 // ---------------------------------------------------------------- screen (Religious War kit, ::dlvaUI.kit)
@@ -795,20 +689,20 @@ local function favourCol(lv) {
     return lv == 1 ? k.C.bad : (lv == 2 ? k.C.warn : (lv >= 3 ? k.C.good : k.C.gold))
 }
 local function nativeCollege() {
-    try { return ::Campaign.current().college } catch (e) { return null }
+    try { return ::Campaign.current().college } catch (e) { missed(e); return null }
 }
 local function displayName(object, fallback) {
     try {
         local name = object.displayName
         if (name != null && name != "") return name
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return fallback
 }
 local function nativeElement(name) {
     try {
         local element = ::ui.element(name)
         if (element != null && element.valid) return element
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return null
 }
 local function pressCollegeButton() {
@@ -912,7 +806,7 @@ local function drawFaithTab(a, me) {
     local k = K(), x = a.x, y = a.y, w = a.w, h = a.h
     local myFaith = faithOf(me)
     local d = (myFaith != null && myFaith in FAITHS) ? FAITHS[myFaith] : null
-    local fnm = S((myFaith != null && (myFaith in FAITH_NAME)) ? FAITH_NAME[myFaith] : myFaith)
+    local fnm = asText((myFaith != null && (myFaith in FAITH_NAME)) ? FAITH_NAME[myFaith] : myFaith)
     // The Catholic page reads the native Papacy. Other faiths retain their own offices and favour.
     if (myFaith == "catholic") drawPapalStatus(x, y, 300, h, me, true)
     else {
@@ -965,7 +859,7 @@ local function drawFaithTab(a, me) {
         k.label(regionLabel(r), cx + 10, cy + 4, cw - 20, 24, 15, held ? k.C.body : k.C.muted, -1)
         local owner = (o == null) ? "Unheld" : shown(o)
         local religion = faithOf(o)
-        if (!held && religion != null) owner += "  (" + S((religion in FAITH_NAME) ? FAITH_NAME[religion] : religion) + ")"
+        if (!held && religion != null) owner += "  (" + asText((religion in FAITH_NAME) ? FAITH_NAME[religion] : religion) + ")"
         k.hover(cx, cy, cw, 50, regionLabel(r) + " - " + owner)
         k.label(owner, cx + 10, cy + 26, cw - 20, 20, 13, held ? k.C.good : k.C.muted, -1)
         cx += cw + 10; if (cx + cw > rx + rw) { cx = rx; cy += 58 }
@@ -1066,7 +960,7 @@ local function drawWarsTab(a, me) {
             local target = native.war.target
             cards.append({ engine = native.name, target = displayName(target, target.name), text = "Select a general to join from the native campaign controls." })
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     foreach (faith in FAITH_ORDER) { local wr = warFor(faith); if (wr != null) cards.append({ faith = faith, war = wr }) }
     local listW = w - 320
     k.text("Holy wars", x, y, 18, k.C.gold, true)
@@ -1150,12 +1044,12 @@ try {
 } catch (e) { log("panel kit unavailable: " + e) }
 
 // ---------------------------------------------------------------- console helpers
-function dlva_faiths_toggle() { try { return ::dlvaUI.kit.toggle("faiths") } catch (e) { return false } }
+function dlva_faiths_toggle() { try { return ::dlvaUI.kit.toggle("faiths") } catch (e) { missed(e); return false } }
 function dlva_faiths_probe() {
     local me = playerFaction()
-    log("player " + S(fname(me)) + " faith " + S(faithOf(me)) + " money " + S(money(me)) + " turn " + S(dlva_faiths_turn()))
+    log("player " + asText(fname(me)) + " faith " + asText(faithOf(me)) + " money " + asText(money(me)) + " turn " + asText(dlva_faiths_turn()))
     foreach (faith in FAITH_ORDER) {
-        foreach (r in FAITHS[faith].seats) { local o = regionOwner(r); log(faith + " seat " + r + " -> " + (regionByName(r) == null ? "REGION NOT FOUND" : S(fname(o)) + " (" + S(faithOf(o)) + ")")) }
+        foreach (r in FAITHS[faith].seats) { local o = regionOwner(r); log(faith + " seat " + r + " -> " + (regionByName(r) == null ? "REGION NOT FOUND" : asText(fname(o)) + " (" + asText(faithOf(o)) + ")")) }
     }
     onTurn()
     return "see system.log.txt"

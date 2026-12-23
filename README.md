@@ -28,22 +28,28 @@ loads every module of that game's set. It holds no game logic of its own.
    not your mod folder. You can copy both sets; only the running game's set loads. Keep only `00_compat.nut` in
    `script/modules`.
 2. Fill in the data table near the top of the file with your own factions, regions and units. The rows already there are
-   examples that show the shape. Where the set file is a few lines that require `dlva.panels.<name>`, the script is shared by
-   both games: its data table is in `script/dlva/panels/<name>.nut`.
+   examples that show the shape. Where the set file is a few lines that require `dlva.panels.<name>` or
+   `dlva.shared.<name>`, the script is shared by both games: its data table is in that file under `script/dlva/`.
 3. Copy anything it needs into the same set folder. The top of each file lists it under NEEDS:
    - `::dlvaGame` is `script/dlva/game_core.nut`: the calls that differ between the two games. `::dlvaRex` is its Rome name (`rex/00_core.nut` loads it)
+   - `dlva/lib.nut` is the shared helpers; it comes with `script/dlva/`
    - `::dlvaInc` is `01_event_engine.nut`
    - `::dlvaOptionOn` is `02_options.nut`
    - `::dlvaCustoms` is `03_customs_engine.nut`
    - `::dlvaUI` is `00_panel_kit.nut` plus `script/dlva/panel_kit.nut` and `script/ui/panel_kit_renderer.nut`, and the small change in
      `docs/ui_main_patch.md`. The kit's code in `script/dlva/` is shared by both games; each set's `00_panel_kit.nut` only holds
      that game's art, scroll names, icons and caps. See "The panel kit" below.
-4. Scripts run under every mod you have installed. Set `MOD` at the top of `00_compat.nut` to your mod's folder name to
-   load the set only under your mod (`docs/load_modules_for_one_mod.md` has the older way, a check in `main.nut`).
+4. Open `script/dlva/scripts.nut`. It has one line for each script: `"on"`, `"off"` (not loaded) or `"log"` (it changes
+   nothing and writes what it would have done). Put your mod's folder name in `MOD` there too; otherwise the scripts run
+   under every mod you have installed.
 5. Rename the `dlva_` prefix, the `::persistent` names and the console commands to your own, so two mods never share
    saved data.
 6. Start a campaign and check `system.log.txt`. `[COMPAT]` lines say which set loaded; a module that didn't compile shows
-   as `[COMPAT] MOD FAILED [rex.<name>]` (or `m2ex.<name>`).
+   as `[COMPAT] MOD FAILED [rex.<name>]` (or `m2ex.<name>`). In the console, `sq ::dlva_compat_probe()` lists what is on and
+   off, and `sq ::dlva_missed()` lists every error a script caught.
+
+Every script starts with the same header: what it does, SETTINGS, NEEDS, ON ROME (what Rome does differently), NOTES and
+CONSOLE. To write your own on the same helpers, see `docs/script_library.md`.
 
 ## The panel kit
 
@@ -83,7 +89,7 @@ scripts works as before. `script/dlva/panels.nut` loads them together, behind on
 
 On loads the panel kit and its launcher bar, the event engine, options, customs engine, ledger, realm systems, heir and
 council, court favour, ambitions, vassals, goods and changing crowns. They add game rules as well as screens (upkeep, favour, income
-from goods). `skip` in `panels_config.nut` leaves single panels out. `extra` adds the ones that need your own tables first:
+from goods). `skip` in `panels_config.nut`, or `"off"` in `scripts.nut`, leaves single panels out. `extra` adds the ones that need your own tables first:
 culture mechanics, regional cultures, prestige victories, technology spread, the opening book, ruler campaigns and, on Medieval
 II, unit upgrades and the two faith scripts.
 
@@ -174,7 +180,7 @@ python tools/nut_lint.py my_module.nut
 python tools/freevars.py my_module.nut
 ```
 
-Some AI scripts start in dry run: they only write to the log what they would do, until you switch them on.
+Some scripts start on `"log"` in `script/dlva/scripts.nut`: they only write what they would do, until you set them to `"on"`.
 
 ## The REX set
 
@@ -206,7 +212,7 @@ Other differences:
 - Reviving a dead faction (revivals, pretender risings) writes `Faction.status`, which REX allows but hasn't been
   tested in game.
 
-Each REX module says what it does differently under REX SET in its header. Six modules are Medieval II only and have
+Each script says what it does differently on Rome under ON ROME in its header. Six modules are Medieval II only and have
 no REX version: `faith_leaders_and_holy_wars`, `faith_waves`, `faith_yearly_practices`, `holy_cities`,
 `military_orders_events` and `unit_upgrades`.
 
@@ -219,6 +225,10 @@ Nothing in the REX set has been played in game yet.
 | File | What it does |
 | --- | --- |
 | `modules/00_compat.nut` | The loader: finds out which engine is running and loads the M2EX or the REX set. No game logic. |
+| `script/dlva/scripts.nut` | Every script on, off or log only, and your mod's folder name. The one file to edit first. |
+| `script/dlva/lib.nut` | The helpers all scripts share: factions, towns, wars, characters, armies, counters. See `docs/script_library.md`. |
+| `script/dlva/errors.nut` | Log lines, and the list of caught errors behind `sq ::dlva_missed()`. |
+| `script/dlva/game_core.nut` | `::dlvaGame`: the calls that differ between Medieval II and Rome, under one name. |
 | `rex/00_core.nut` | REX set only: what Rome's engine doesn't keep (unrest turns, regard, turns per year, stipends, protectorate turns). |
 | `00_panel_kit.nut` | This game's art, scroll names, icons and caps for the shared panel kit (`script/dlva/panel_kit.nut`), which it then loads. Launcher strip of medallion buttons, one window at a time, tabs, bars, checkboxes, steppers, wrapped text, tooltips, wheel scroll. Screens call kit.register({id,title,tip,icon,order,draw=function(area){...}}) or give view = function(ctx) for a daRg component. |
 | `01_event_engine.nut` | Shared services for event modules: engine-clock quarters, once-per-save receipts, an accept/decline card queue (one player card at a time, AI answers at once), a chronicle, news routing and promises with due dates. |
@@ -234,11 +244,11 @@ Nothing in the REX set has been played in game yet.
 | `ai_activity_log.nut` | Read-only log of what the campaign AI does each round: towns taken, sieges and their age, idle armies, treasuries, turn times. The next two need it. |
 | `ai_army_templates.nut` | Per-faction army templates. Each AI turn: pick an active template by personality, steer recruiting via setProductionControllers -> setRecruitBias, add quick templates (relief/levy/raid) when besieged or short, and top up through Settlement.recruitmentOption/queueRecruitmentOption without ever creating free units. |
 | `ai_personalities.nut` | Living AI personalities: a behaviour vector summed from six layers (base type, world era, ambition, ruler temperament, trait quirks, mood drift) that drives production personas, betrayal tag, agent/region biases (aiTurn) and stance to every faction (calculateLtgd). Switches Faction.aiLabel mid-game. |
-| `ai_rebel_push.nut` | Sends a strong idle AI army at a weak rebel town next door, and the nearest one against rebels in its own land. Starts in dry run: it only logs until you switch it on. |
-| `ai_navy.nut` | Gives idle AI fleets one order a turn: blockade an enemy port it can hold, attack a weaker enemy fleet nearby, or sail home. Starts in dry run. |
+| `ai_rebel_push.nut` | Sends a strong idle AI army at a weak rebel town next door, and the nearest one against rebels in its own land. Starts on `"log"`. |
+| `ai_navy.nut` | Gives idle AI fleets one order a turn: blockade an enemy port it can hold, attack a weaker enemy fleet nearby, or sail home. Starts on `"log"`. |
 | `ocean_sailing.nut` | Sets what a deep-sea and a shallow-sea tile cost a ship, so open ocean can be quicker to cross than coastal water, for fleets with troops aboard too. Not run in game. |
 | `world_edge_crossing.nut` | Lets the player's fleets sail off the east or west edge of a world map and arrive on the other side, with the troops they carry. |
-| `nomad_horde.nut` | Steppe factions that lose their last town become roaming hordes instead of dying, using the engine's own horde code, with limits on rebirths and turns and a nudge for idle hordes. Starts in dry run. |
+| `nomad_horde.nut` | Steppe factions that lose their last town become roaming hordes instead of dying, using the engine's own horde code, with limits on rebirths and turns and a nudge for idle hordes. Starts on `"log"`. |
 | `ai_siege_and_invasion_watch.nut` | Logs AI sieges that could be ended by assault, and which armies could gather against an invader. Gives no orders. |
 | `ai_solvency.nut` | An AI realm deep in debt stands down the troops it cannot pay, at home, mercenaries and green troops first; hopeless debt is written down once it earns again. |
 
@@ -250,13 +260,13 @@ Nothing in the REX set has been played in game yet.
 | `grain_and_famine.nut` | Grain stores, shortage and famine stages judged against each town's own learned seasonal normal, paid relief, delivery contracts drawn at signing (reload-safe), displacement along protected routes. |
 | `settlement_rule_types.nut` | Form of rule per settlement (native / settlers / royal governor) kept as a building chain the script places; capture asks the human ruler, AI chooses by rule. Idea from EB II. |
 | `small_realm_income.nut` | Income floor for tiny realms via Faction.kingsPurse (own purse + stipend), re-applied each quarter and on load. |
-| `foraging.nut` | Armies in the open in an enemy region at war bring in a share of its settlement income: more on devastated land, less for small armies and for regions foraged turn after turn. The land's owner pays, rebels forage too, the tile is despoiled, and a box by the cursor shows what the selected army would get. Needs `01_purse.nut`. Starts in dry run. |
+| `foraging.nut` | Armies in the open in an enemy region at war bring in a share of its settlement income: more on devastated land, less for small armies and for regions foraged turn after turn. The land's owner pays, rebels forage too, the tile is despoiled, and a box by the cursor shows what the selected army would get. Needs `01_purse.nut`. Starts on `"log"`. |
 | `titles_menu.nut` | Shift+G with a general selected: the towns whose title nobody holds, then the titles other generals hold. One click gives a title to him, one title per general. Example data uses the base game's relics. Idea by Tato. |
 | `unit_sort.nut` | A Sort button above the unit cards, and Shift+O, put an army or garrison in order: general, cavalry, infantry, missile troops, siege engines. Idea by Tato. |
 | `unit_type_names.nut` | Hold Alt on a unit card or unit scroll to see the internal type name; Alt+C copies it for `create_unit`. Idea by Tato. |
 | `watchtower_placement.nut` | Shift+T, then click a tile in an own region whose town has a chosen building, to build a watchtower there. A box by the cursor says why a tile will not do. Idea by Tato. |
-| `field_replenishment.nut` | Worn units take in men each turn, 10% in an own settlement and 5% elsewhere in own land, scaled by faith and public order and paid for per man. A "+" on the unit card shows who gets men and why. Starts in dry run. |
-| `resource_estates.nut` | Forts on map resources that pay their holder while garrisoned and give back one unit's upkeep; mine sites once the mine is built. AI realms send a unit to empty estates. Needs `01_purse.nut`. Starts in dry run. |
+| `field_replenishment.nut` | Worn units take in men each turn, 10% in an own settlement and 5% elsewhere in own land, scaled by faith and public order and paid for per man. A "+" on the unit card shows who gets men and why. Starts on `"log"`. |
+| `resource_estates.nut` | Forts on map resources that pay their holder while garrisoned and give back one unit's upkeep; mine sites once the mine is built. AI realms send a unit to empty estates. Needs `01_purse.nut`. Starts on `"log"`. |
 | `siege_aftermath_and_revolts.nut` | Settlement aftermath on the event engine: post-siege cards, market reopening, lasting damage, revolt stages, winter quarters. Every change is detected by comparing this quarter with the saved last quarter. |
 | `convoys_mercenaries_border_quarrels.nut` | Convoys for blockaded ports, mercenary arrears, frontier incidents between neighbours, port charters that survive succession only if honoured. |
 | `unit_upgrades.nut` | Veterans standing in a town that can recruit the better unit are re-equipped for gold and chevrons. Regiments can be named. AI realms use the same rules. RULES switches on the variant by Tato: anywhere in own land, done next turn, half the chevrons kept. |
@@ -267,7 +277,7 @@ Nothing in the REX set has been played in game yet.
 | `homeland_goals.nut` | Small or remote realms earn a seasonal return and a one-time goal for keeping their home town: working buildings, a garrison, a reserve in the treasury, trade with a partner. Examples: Venice, Egypt, Byzantium. |
 | `realm_systems.nut` | The campaign systems of DLV: Battlefield Balanced (Taiji and the DLV team): a per-turn bill, inflation, an economy score with sector crises and booms, shares and loans, government and military levels and defence spending that switch EDB counters, a troop limit, militia and rebels, an optional great plague, ally sight; with a Realm panel. Counter names, chains and units in a data block. |
 | `waymarks_and_refitting.nut` | Mountain passes, pilgrim roads and faith marches as hidden region resources for buildings; dated works by event counter; frontier posts show the land around; worn units refit at home way stations. |
-| `battle_loot.nut` | After a won battle, units may improve weapons or armour from captured gear; the chance follows the victory and the unit's experience. Starts in dry run. |
+| `battle_loot.nut` | After a won battle, units may improve weapons or armour from captured gear; the chance follows the victory and the unit's experience. Starts on `"log"`. |
 | `realm_plague.nut` | Strikes one faction with the plague in all its settlements and characters, by console or from another script; can lift it from the settlements. |
 
 ### Faith
@@ -309,7 +319,7 @@ Nothing in the REX set has been played in game yet.
 
 | File | What it does |
 | --- | --- |
-| `random_start.nut` | At the start of a new campaign it draws random starting towns, armies and capitals for every realm and writes the plan to the log. With LIVE on it carries the plan out: towns, generals, agents, fleets and garrisons. Starts in dry run. Idea by emperorofthegreatunknown. |
+| `random_start.nut` | At the start of a new campaign it draws random starting towns, armies and capitals for every realm and writes the plan to the log. Set to `"on"` it carries the plan out: towns, generals, agents, fleets and garrisons. Starts on `"log"`. Idea by emperorofthegreatunknown. |
 | `colonies_and_revolts.nut` | Colony / breakaway chain using dormant faction slots (dead_until_resurrected): when a crown holds enough of a zone, hand the slot those settlements, make it a client (vassal), raise an army, rename it; later revolts turn the slot against its crown and defect local generals. |
 | `formable_nations.nut` | Formable nations as scripted unions (M2EX cannot create factions): when a faction holds every required region group, it is renamed in place (re-applied every load), juniors hand over their last towns, treasury grant, event counter formed_<id>. |
 | `natural_wonders.nut` | The first time one of your family stands at a wonder (by region, settlement, tile or trait) the court hears of it, with a picture and an optional trait. Stock-map wonders as examples. |
@@ -317,14 +327,14 @@ Nothing in the REX set has been played in game yet.
 | `historical_turning_points.nut` | Historical windows for crusades or jihads: the first outcome seen locks the window, the Pope may call one from targets the live map allows, and a follow-up card stays tied to that expedition. Example: the Fourth Crusade on the stock map. |
 | `ruler_campaigns.nut` | A great ruler of the start must hold named regions (or a number of towns) by a year while he lives and rules; success pays and can set counters. Examples: Alfonso, Alexius, William on the stock map. |
 | `starting_access.nut` | Open borders, and optionally trade rights, on the first turn between vassals and lords, listed pacts and (optionally) allies; never revokes anything. |
-| `siege_reserves.nut` | A besieged town's barracks and ranges call out reserves by building level, only units its owner may field, disbanded after the siege. Stock chains and units as examples; starts in dry run. |
+| `siege_reserves.nut` | A besieged town's barracks and ranges call out reserves by building level, only units its owner may field, disbanded after the siege. Stock chains and units as examples; Starts on `"log"`. |
 | `scripted_risings.nut` | A landless realm rises on a date in a named town: the town passes, a leader and a second commander take the field, war on the old lord, peace with friends; undone if anything fails. The example (the Asen brothers) needs a mod with that realm. |
 | `union_offers.nut` | Timed offers between two realms in a window: propose and answer by card or AI rule, a second offer after a refusal, terms that ally, pay, set counters or change the receiver's faith. Example: the Golden Bull (Byzantium and Venice); a Krewo-style union in comments. |
 | `story_events.nut` | Dated stories that test the map, as news or two-answer cards, run from a list of effects (money, unrest, troops, rebels, war, faith shifts, follow-ups, coin tosses); plus crusade calls, news when great cities change faith, and milestones. Original 1080 examples. |
 | `dated_disasters.nut` | Dated localized disasters (example: an earthquake) with a rising per-quarter chance over a window, reload-safe saved rolls, damage by exposure tier, and a paid repair card. |
 | `technology_spread.nut` | Faction-by-faction technology spread: per-round rolls boosted by homeland, neighbours, war, ports, required buildings; learning a tech grants units per faction (UnitType.setOwnership) and retires others; optional ocean attrition, contact, virgin-soil epidemics, colonial AI. |
 | `inventions_charters_envoys.nut` | Adoption of known civil techniques town by town, ransom chronicle, overseas venture charters, refugees, foreign delegations. |
-| `prestige_victories.nut` | Prestige victories on top of descr_win_conditions (the engine has no scripted 'you win'): hegemony share of a macro-region, holy cities, faith leadership, trade hubs, imperial crowns, endurance; paid once, trait on the leader, panel. |
+| `prestige_victories.nut` | Prestige victories on top of descr_win_conditions (they do not end the campaign): hegemony share of a macro-region, holy cities, faith leadership, trade hubs, imperial crowns, endurance; paid once, trait on the leader, panel. |
 | `civil_wars_and_pretenders.nut` | A disloyal general with a large army rises against his ruler in a borrowed dormant faction slot of the same faith, taking his army and disloyal governors' towns; the player is offered a buy-off card first. He wins the crown on taking the capital, is crushed with no towns, or splits the realm after ten years. Edit `SLOTS` for your own dormant slots. |
 | `faction_revival.nut` | Brings a fallen faction back once: the player restores it as an ally from its old capital, or it rises by itself in a restless town. |
 | `unions_by_agreement.nut` | Long-standing allies of one faith join their crowns by treaty. Towns, garrisons and lords pass over, and the realm may take a new name. |
@@ -340,6 +350,7 @@ Nothing in the REX set has been played in game yet.
 | --- | --- |
 | `script/dlva/panel_kit.nut` | The panel kit's code, the same for M2EX and REX. Loaded by each set's `00_panel_kit.nut`, which fills `::dlvaUIArt` first. |
 | `script/ui/panel_kit_renderer.nut` | daRg renderer for the `::dlvaUI` panel kit: draws the recorded rectangles, images, text and hot spots each frame, and the declarative `view` screens, with tooltips and wheel scrolling. |
+| `docs/script_library.md` | How to write a script on the shared helpers, and what each helper does. |
 | `docs/load_modules_for_one_mod.md` | Why modules also run under other mods, and the check in `script/main.nut` that stops it. |
 | `docs/ui_main_patch.md` | The three changes I make to the stock `ui/main.nut` (keepScene, labels on the campaign map, Labels Redone hook). |
 | `02_options.nut` | Switches for optional scripts, saved with the campaign, on one panel page. Other scripts ask ::dlvaOptionOn("id"). |
@@ -356,7 +367,8 @@ Nothing in the REX set has been played in game yet.
 | `data/descr_caps_ex.template.txt` | `fog_of_war_shroud`, `enable_file_toggles`, `sprite_format xml`. |
 | `docs/edct-edan-edb-patterns.md` | The trait, trigger, ancillary and EDB shapes the modules pair with: hidden label traits, offices as ancillaries, HasAncType rule, event-counter and hidden-resource gates, script-placed buildings, descr_strat shapes. |
 | `data/admiral_traits/` | Six admiral traits with their triggers and text (Sea Wolf, Navigator, Corsair, Honourable Captain, Cautious, Storm Survivor), next to the base game's own. Data only. |
-| `docs/holy-war-traits.txt` | The four traits `faith_leaders_and_holy_wars.nut` gives and removes, and how a building reads its holy war counter. |
+| `data/script_traits/` | The traits the scripts give and remove (holy war, prestige, climate, abdication, noble houses), with text and triggers, and how a building reads the holy war counter |
+| `data/province_rule/` | The two building chains `settlement_rule_types.nut` places |
 
 ### Build and install tools (Python 3)
 

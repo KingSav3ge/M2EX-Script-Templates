@@ -2,32 +2,43 @@
 // dlva/panels/realm_ambitions.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Mission-tree goals for the realm you play, built from each realm's own victory conditions: heartland, each claimed region, realm size, rivals, an ally, a full treasury, the great ambition. Rewards in florins and loyalty.
+// Mission-tree goals for the realm you play, built from each realm's own victory conditions: heartland, each
+// claimed region, realm size, rivals, an ally, a full treasury, the great ambition. Rewards in florins and
+// loyalty.
 //
 // SETTINGS
+//   On or off: "realm_ambitions" in dlva/scripts.nut.
 //   The AMB table (one row per realm, stock examples given) and the CFG rewards.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Ambitions - a chain of goals for the realm you play, in the manner of mission
-// trees.
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   The chain is built from the realm's own victory conditions, so every realm has
-//   one and it follows that realm's history:
-//     Secure the heartland   hold the short-campaign regions
-//     Claim <town>           each further long-campaign region (after the heartland)
-//     A realm of N towns     two steps towards the long-campaign count
-//     Humble <rival>         the rival is gone, or you hold three times its towns
-//     A friend abroad        an alliance with a realm that is not your vassal
-//     A full treasury        CFG.treasury florins in hand
-//     The great ambition     every claim held at once
-//   Realms without victory conditions get the general goals only.
-//   A goal already met when the campaign begins is marked so and pays nothing.
-//   Rewards: florins, and for some goals a point of loyalty for every lord.
-//   Checked once a turn for the player only. Page: Ambitions under Realm.
-// Console: sq ::dlva_ambitions_status()   Log: "[AMBITION]".
+// NOTES
+//   A chain of goals for the realm you play, in the manner of mission
+//   trees.
+//
+//     The chain is built from the realm's own victory conditions, so every realm has
+//     one and it follows that realm's history:
+//       Secure the heartland   hold the short-campaign regions
+//       Claim <town>           each further long-campaign region (after the heartland)
+//       A realm of N towns     two steps towards the long-campaign count
+//       Humble <rival>         the rival is gone, or you hold three times its towns
+//       A friend abroad        an alliance with a realm that is not your vassal
+//       A full treasury        CFG.treasury florins in hand
+//       The great ambition     every claim held at once
+//     Realms without victory conditions get the general goals only.
+//     A goal already met when the campaign begins is marked so and pays nothing.
+//     Rewards: florins, and for some goals a point of loyalty for every lord.
+//     Checked once a turn for the player only. Page: Ambitions under Realm.
+//
+// CONSOLE
+//   sq ::dlva_ambitions_status()
+//   Log: "[AMBITION]".
 // ============================================================================
+let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
+local log = logger("[AMBITION] ")
+local missed = catcher("[AMBITION] ")
 local CFG = {
     frames = 60, rowH = 66,
     heart = 2000, claim = 1500, realm1 = 3000, realm2 = 6000, rival = 2500, friend = 1000, great = 10000,
@@ -35,8 +46,6 @@ local CFG = {
 }
 local function I() { return ::dlvaInc }
 local function K() { return ::dlvaUI.kit }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[AMBITION] " + m) } catch (e) {} }
 local function st() { return I().store("ambitions", { done = {}, start = {}, seen = {} }) }
 
 // ======================================================================== MODDER DATA
@@ -56,7 +65,6 @@ local function rowOf(name) {
     foreach (keys in [d.heart, d.claims]) foreach (k in keys) if (I().region(k) == null) return null
     return d
 }
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
 local function holds(f, key) { local s = I().settlementOf(I().region(key)); return s != null && I().ownerId(s) == f.id }
 local function town(key) { local s = I().settlementOf(I().region(key)); return s == null ? key : I().townName(s) }
 local function list(keys) {
@@ -68,16 +76,16 @@ local function held(f, keys) { local n = 0; foreach (k in keys) if (holds(f, k))
 local function allied(f) {
     foreach (o in I().factions()) {
         try {
-            if (o.id == f.id || !I().alive(o) || o.protectorId == f.id) continue
+            if (o.id == f.id || !I().alive(o) || isVassalOf(o, f)) continue
             if (::Campaign.current().checkStance(::Enum.DiplomaticRelation.alliance, f, o)) return true
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     return false
 }
 local function lordsLoyal(f) {
     for (local i = 0; i < f.characterRecordCount; i++) {
         local r = f.characterRecord(i)
-        try { if (r != null && r.isAlive && r.isMale && !r.isChild && r.loyalty < 10) r.loyalty = r.loyalty + 1 } catch (e) {}
+        try { if (r != null && r.isAlive && r.isMale && !r.isChild && r.loyalty < 10) r.loyalty = r.loyalty + 1 } catch (e) { missed(e) }
     }
 }
 
@@ -110,11 +118,11 @@ local function chain(fac) {
     out.append({ id = "realm2", name = "A realm of " + n2 + " towns", what = "Rule " + n2 + " towns at once.", after = ["realm1"], gold = CFG.realm2, loyal = true,
         test = @(x) x.settlementCount >= n2, progress = @(y) y.settlementCount + " of " + n2 + " towns" })
     foreach (rn in d.rivals) {
-        local rname = rn, rf = byName(rn)
+        local rname = rn, rf = factionByName(rn)
         local shown = rf == null ? rn : I().fname(rf)
         out.append({ id = "rival:" + rname, name = "Humble " + shown, what = "See " + shown + " fall, or hold " + CFG.rivalTimes + " times as many towns.", after = root, gold = CFG.rival, loyal = true,
-            test = function(x) { local r = byName(rname); return r == null || !I().alive(r) || x.settlementCount >= CFG.rivalTimes * r.settlementCount },
-            progress = function(y) { local r = byName(rname); return r == null || !I().alive(r) ? "fallen" : "they hold " + r.settlementCount + ", you " + y.settlementCount } })
+            test = function(x) { local r = factionByName(rname); return r == null || !I().alive(r) || x.settlementCount >= CFG.rivalTimes * r.settlementCount },
+            progress = function(y) { local r = factionByName(rname); return r == null || !I().alive(r) ? "fallen" : "they hold " + r.settlementCount + ", you " + y.settlementCount } })
     }
     out.append({ id = "friend", name = "A friend abroad", what = "Make an alliance with a realm that is not your vassal.", after = [], gold = CFG.friend, loyal = false,
         test = @(x) allied(x), progress = @(y) allied(y) ? "allied" : "no ally" })
@@ -146,7 +154,7 @@ local function fulfil(f, g, quiet) {
 }
 local function step(q) {
     local f = I().player()
-    if (f == null || !I().alive(f) || !wanted("ambitions")) return
+    if (f == null || !I().alive(f) || !switchedOn("ambitions")) return
     local S = st(), first = !(f.name in S.seen), n = 0
     S.seen[f.name] <- true
     foreach (g in chain(f)) {
@@ -167,7 +175,7 @@ local function rows(f) {
     local D = doneOf(f), out = [], tail = []
     foreach (g in chain(f)) {
         local state = g.id in D ? (D[g.id] == "start" ? "start" : "done") : (open(f, g) ? "open" : "locked"), p = ""
-        if (state == "open") try { p = g.progress(f) } catch (e) {}
+        if (state == "open") try { p = g.progress(f) } catch (e) { missed(e) }
         local r = { g = g, state = state, p = p }
         if (state == "open") out.append(r); else tail.append(r)
     }
@@ -182,7 +190,7 @@ local function draw(a) {
     local R = cache.rows, D = doneOf(f), made = 0
     foreach (r in R) if (r.state == "done") made++
     k.label("Goals your court has set for " + I().fname(f) + ". Each is rewarded once, when it is met at the end of a turn. " + made + " fulfilled so far.", a.x, a.y, a.w, 26, 15, k.C.muted, -1)
-    if (!wanted("ambitions")) k.label("Ambitions are switched off in Options.", a.x, a.y + 28, a.w, 24, 15, k.C.warn, -1)
+    if (!switchedOn("ambitions")) k.label("Ambitions are switched off in Options.", a.x, a.y + 28, a.w, 24, 15, k.C.warn, -1)
     local top = a.y + 60, h = a.h - 60, rowH = CFG.rowH
     local first = k.scrolled("ambitions", a.x, top, a.w, h, R.len(), rowH)
     for (local n = first; n < R.len() && (n - first + 1) * rowH <= h; n++) {

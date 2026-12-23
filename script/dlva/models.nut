@@ -14,11 +14,12 @@
 //   ::dlvaModel.character(c)      name, type, faction
 //   ::dlvaModel.faction(f)        id, name, display name, money, culture
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 if (!("dlvaModel" in getroottable())) {
-    local M = {}
+    let { catcher } = require("dlva.errors")
+    local M = {}, missed = catcher("[DLVAUI] ")
     local function g(o, k, fb = null) {
         if (o == null) return fb
         try { local v = o[k]; return v == null ? fb : v } catch (e) { return fb }
@@ -28,15 +29,14 @@ if (!("dlvaModel" in getroottable())) {
         try { local f = o[k]; if (f == null) return fb; local v = f.acall([o].extend(vargv)); return v == null ? fb : v } catch (e) { return fb }
     }
     local function engineName() {
-        try { return ::dlvaUIArt.engine } catch (e) {}
-        try { return ::scripting.port() == "romans" ? "rex" : "m2ex" } catch (e) {}
-        return ""
+        if ("dlvaUIArt" in getroottable() && "engine" in ::dlvaUIArt) return ::dlvaUIArt.engine
+        return ::scripting.port() == "romans" ? "rex" : "m2ex"
     }
 
     M.faction <- function(f) {
         if (f == null) return null
         local culture = null
-        try { culture = ::game.cultureName(g(f, "cultureId", -1)) } catch (e) {}
+        try { culture = ::game.cultureName(g(f, "cultureId", -1)) } catch (e) { missed(e) }
         return { id = g(f, "id", -1), name = g(f, "name", ""), displayName = g(f, "displayName", g(f, "name", "")),
             money = g(f, "money"), isPlayer = g(f, "isPlayerControlled", false), culture = culture }
     }
@@ -79,12 +79,12 @@ if (!("dlvaModel" in getroottable())) {
     local function faith(s) {
         local out = []
         local count = 0
-        try { count = ::game.religionCount() } catch (e) {}
+        try { count = ::game.religionCount() } catch (e) { missed(e) }
         for (local i = 0; i < count; i++) {
             local share = callOn(s, "religion", null, i)
             if (share == null || share <= 0.0) continue
             local name = "" + i
-            try { name = ::game.religionName(i) } catch (e) {}
+            try { name = ::game.religionName(i) } catch (e) { missed(e) }
             out.append({ id = i, name = name, share = share })
         }
         out.sort(@(a, b) b.share <=> a.share)
@@ -107,15 +107,15 @@ if (!("dlvaModel" in getroottable())) {
             local b = callOn(s, "building", null, i)
             if (b == null) continue
             local lv = g(b, "level", 0), kind = g(b, "type"), title = null, line = null
-            try { title = ::buildings.levelText(::buildings.level(kind, lv), g(b, "factionId", -1), 0) } catch (e) {}
-            try { line = ::buildings.displayName(kind) } catch (e) {}
+            try { title = ::buildings.levelText(::buildings.level(kind, lv), g(b, "factionId", -1), 0) } catch (e) { missed(e) }
+            try { line = ::buildings.displayName(kind) } catch (e) { missed(e) }
             local levelId = g(b, "levelName", ""), chainId = g(b, "chainName", "")
             buildings.append({ chain = chainId, level = lv, levelName = levelId, health = g(b, "health", 100),
                 title = title == null || title == "" ? plain(levelId) : title,
                 chainTitle = line == null || line == "" ? plain(chainId) : line })
         }
         local region = null
-        try { region = ::stratMap.region(g(s, "regionId", -1)) } catch (e) {}
+        try { region = ::stratMap.region(g(s, "regionId", -1)) } catch (e) { missed(e) }
         local owner = M.faction(g(s, "owner"))
         return {
             name = g(s, "displayName") ?? g(s, "name", ""), id = g(s, "name", ""), region = g(region, "displayName") ?? g(region, "name", ""),

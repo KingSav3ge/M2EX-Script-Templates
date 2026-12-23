@@ -2,64 +2,71 @@
 // dlva/panels/take_up_another_crown.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// The player may leave the present realm and rule one that has returned, formed a nation or newly risen, from a panel page or an offer card.
+// The player may leave the present realm and rule one that has returned, formed a nation or newly risen, from a
+// panel page or an offer card.
 //
 // SETTINGS
+//   On or off: "take_up_another_crown" in dlva/scripts.nut.
 //   CFG wait (seasons between two changes). The page joins a panel called "realm": change parent
 //   and icon to one of yours, or drop parent. Without the revival, formables or breakaway scripts
 //   only the "newly risen" rule applies.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit), ::dlvaOptionOn (02_options, when present);
 //   reads ::persistent.dlvaForm (formable_nations) and the revival store (faction_revival) when present
 //
-// Take Up Another Crown - the player may leave the present realm and rule a realm
-// that has returned, been formed or newly risen. Needs the event engine (::dlvaInc) and the panel kit
-// (::dlvaUI.kit). Reads, if present, the saved state of the revival, formables
-// and breakaway scripts; works without them.
-//   Who can be taken up: a living realm with land and a ruler, which
-//     - returned: restored or risen again (Faction Revival),
-//     - formed: has formed a nation (formables),
-//     - risen: has land now but had none when this script first ran (colonies,
-//       revolts, dormant realms that woke up).
-//   How: choose a realm on the Crowns page (under Realm), or accept the offer
-//     that comes when one first appears. The hand-over happens at the end of
-//     your turn: the dev-console verb "control" first, then the faction's
-//     isPlayerControlled flags if the verb did nothing. The old realm passes to
-//     the AI and keeps its family, lands and treaties.
-//   Limit: one change of crown in CFG.wait seasons.
-// Console: sq ::dlva_switch_status()   sq ::dlva_switch_to("leon")   (at turn end)
-//          sq ::dlva_switch_now("leon")  (at once, for testing)   Log: "[SWITCH]".
+// NOTES
+//   The player may leave the present realm and rule a realm
+//   that has returned, been formed or newly risen. Reads, if present, the saved state of the revival, formables
+//   and breakaway scripts; works without them.
+//     Who can be taken up: a living realm with land and a ruler, which
+//       - returned: restored or risen again (Faction Revival),
+//       - formed: has formed a nation (formables),
+//       - risen: has land now but had none when this script first ran (colonies,
+//         revolts, dormant realms that woke up).
+//     How: choose a realm on the Crowns page (under Realm), or accept the offer
+//       that comes when one first appears. The hand-over happens at the end of
+//       your turn: the dev-console verb "control" first, then the faction's
+//       isPlayerControlled flags if the verb did nothing. The old realm passes to
+//       the AI and keeps its family, lands and treaties.
+//     Limit: one change of crown in CFG.wait seasons.
+//
+// CONSOLE
+//   sq ::dlva_switch_status()
+//   sq ::dlva_switch_to("leon")   (at turn end)
+//   sq ::dlva_switch_now("leon")  (at once, for testing)
+//   Log: "[SWITCH]".
 // ============================================================================
+let { catcher, factionByName, logger, switchedOn } = require("dlva.lib")
+local log = logger("[SWITCH] ")
+local missed = catcher("[SWITCH] ")
 local CFG = { wait = 8, frames = 60, rowH = 74 }
 local function I() { return ::dlvaInc }
 local function K() { return ::dlvaUI.kit }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[SWITCH] " + m) } catch (e) {} }
 local function st() { return I().store("switch", { based = false, start = {}, seen = {}, pending = "", lastQ = -99, arrived = "", history = [] }) }
 local view = { note = "", good = true }
 local cache = { age = 0, owner = -1, list = [] }
 
 // Internal names: a key that stays the same in saves. fullName() is the name to show.
-local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { missed(e); return "?" } }
 local function fullName(r) {
     try {
         local a = r.displayFirstName, b = r.displayLastName
         if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return keyName(r).replace("_", " ")
 }
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function ruler(f) { try { local r = f.leader; return r != null && r.isAlive ? r : null } catch (e) { return null } }
+local function ruler(f) { try { local r = f.leader; return r != null && r.isAlive ? r : null } catch (e) { missed(e); return null } }
 local function join(a) { local o = ""; foreach (i, x in a) o += (i > 0 ? ", " : "") + x; return o }
-local function humans() { try { return ::Campaign.current().humanFactionCount } catch (e) { return -1 } }
+local function humans() { try { return ::Campaign.current().humanFactionCount } catch (e) { missed(e); return -1 } }
 local function waitLeft() { local n = st().lastQ + CFG.wait - I().quarter(); return n > 0 ? n : 0 }
 
 // ---------------------------------------------------------------- who can be taken up
-local function returned() { try { return I().store("revival", { fell = {}, asked = {}, back = {} }).back } catch (e) { return {} } }
+local function returned() { try { return I().store("revival", { fell = {}, asked = {}, back = {} }).back } catch (e) { missed(e); return {} } }
 local function formed() {
     local out = {}
-    try { foreach (id, fn in ::persistent.dlvaForm.formed) out[fn] <- id } catch (e) {}
+    if ("dlvaForm" in ::persistent && "formed" in ::persistent.dlvaForm) foreach (id, fn in ::persistent.dlvaForm.formed) out[fn] <- id
     return out
 }
 local function reason(f, back, made) {
@@ -70,7 +77,7 @@ local function reason(f, back, made) {
     return ""
 }
 local function open(f) {
-    try { return f.name != "slave" && I().alive(f) && !I().isPlayer(f) && ruler(f) != null } catch (e) { return false }
+    try { return f.name != "slave" && I().alive(f) && !I().isPlayer(f) && ruler(f) != null } catch (e) { missed(e); return false }
 }
 local function crowns() {
     local out = [], back = returned(), made = formed()
@@ -90,7 +97,7 @@ local function kept(p) {
 local function baseline() {
     local s = st()
     if (s.based) return
-    foreach (f in I().factions()) { try { if (I().alive(f)) s.start[f.name] <- true } catch (e) {} }
+    foreach (f in I().factions()) { try { if (I().alive(f)) s.start[f.name] <- true } catch (e) { missed(e) } }
     s.based = true
     foreach (c in crowns()) s.seen[c.f.name] <- true
     log("baseline: " + s.start.len() + " realms hold land, " + s.seen.len() + " can already be taken up")
@@ -128,7 +135,7 @@ local function welcome(f) {
     if (s.arrived != f.name) return
     s.arrived = ""
     local seat = null, x = -1, y = -1
-    try { seat = f.capital } catch (e) {}
+    try { seat = f.capital } catch (e) { missed(e) }
     if (seat == null && f.settlementCount > 0) seat = f.settlement(0)
     if (seat != null) {
         local reg = I().region(seat.regionId)
@@ -139,7 +146,7 @@ local function welcome(f) {
         " Your former realm has passed to other hands and keeps its lands and treaties.", false, x, y, [f.id])
 }
 local function choose(name) {
-    local p = I().player(), f = byName(name)
+    local p = I().player(), f = factionByName(name)
     if (p == null || f == null || !open(f)) { view.note = "That crown can no longer be taken up."; view.good = false; return }
     if (waitLeft() > 0) { view.note = "You changed crowns lately."; view.good = false; return }
     st().pending = name
@@ -151,7 +158,7 @@ local function choose(name) {
     try {
         local s = st()
         if (s.pending == "" || !I().isPlayer(e.faction)) return
-        local to = byName(s.pending)
+        local to = factionByName(s.pending)
         if (to == null || !open(to)) { log("cancelled, " + s.pending + " can no longer be taken up"); s.pending = ""; return }
         if (!switchNow(e.faction, to)) s.pending = ""
     } catch (err) { log("turn end: " + err) }
@@ -174,7 +181,7 @@ local function offers(q) {
         if (f.name in s.seen) continue
         // a realm is only marked as offered once it really is offered (or offers are off),
         // so one held back by the wait, a pending change or another offer this season is asked later.
-        if (!wanted("crown_offers")) { s.seen[f.name] <- true; continue }
+        if (!switchedOn("crown_offers")) { s.seen[f.name] <- true; continue }
         if (asked || s.pending != "" || waitLeft() > 0) continue
         s.seen[f.name] <- true
         asked = true
@@ -199,7 +206,7 @@ local function draw(a) {
         a.x, a.y + 28, a.w, 24, 14, k.C.muted, -1)
     local top = a.y + 60
     if (s.pending != "") {
-        local to = byName(s.pending)
+        local to = factionByName(s.pending)
         k.card(a.x, top, a.w, 50, true)
         k.text("At the end of this turn you take up the crown of " + (to == null ? s.pending : I().fname(to)) + ".", a.x + 14, top + 14, 16, k.C.gold)
         if (k.button("Stay", a.x + a.w - 136, top + 8, 120, 34, true, "Keep your present realm", false, "switchstay"))
@@ -234,9 +241,9 @@ try {
 }
 // Testing: schedule a change to any living realm, whatever the rules say.
 ::dlva_switch_to <- function(name) {
-    local f = byName(name)
+    local f = factionByName(name)
     if (f == null || !I().alive(f)) { log("no living realm " + name); return false }
     st().pending = name; log("forced for turn end: " + name); return true
 }
-::dlva_switch_now <- function(name) { return switchNow(I().player(), byName(name)) }
+::dlva_switch_now <- function(name) { return switchNow(I().player(), factionByName(name)) }
 log("loaded")

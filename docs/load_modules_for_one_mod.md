@@ -4,7 +4,11 @@
 loads every file there, whatever mod is running. A module without a check of its own therefore also acts in other
 people's mods. I've seen mine change unit ownership while another mod was running.
 
-The safest fix is one check in `script/main.nut`. I haven't tested it in game yet.
+For the scripts in this repo, set `MOD` in `script/dlva/scripts.nut` to your mod's folder name. The loader then loads
+nothing under any other mod, and you can stop reading here.
+
+For modules of your own that sit directly in `script/modules`, the safest fix is one check in `script/main.nut`. I haven't
+tested it in game yet.
 
 Put this above `loadMods`:
 
@@ -24,4 +28,4 @@ if (!belongsHere(name)) continue
 
 - Give all your modules one prefix. Files without the prefix still load under every mod.
 - An M2EX update can replace `script/main.nut`, so check for the change after each update.
-- If you ship a module on its own, also keep a check inside it: `if (::game.modName() != MOD) return` at the start of each event handler.
+- If you ship such a module on its own, also keep a check inside it: `if (::game.modName() != MOD) return` at the start of each event handler.

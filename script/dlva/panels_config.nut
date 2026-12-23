@@ -13,7 +13,6 @@
 //                            "technology_spread", "opening_book", "ruler_campaigns"
 //               Medieval II  "unit_upgrades", "faith_leaders_and_holy_wars", "faith_yearly_practices"
 // ============================================================================
-
 return {
     enabled = null
     skip = []

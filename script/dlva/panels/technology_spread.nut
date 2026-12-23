@@ -7,6 +7,7 @@
 // others; optional ocean attrition, contact, virgin-soil epidemics, colonial AI.
 //
 // SETTINGS
+//   On or off: "technology_spread" in dlva/scripts.nut.
 //   TECHS table, spheres, regions (COAST, AMERICAS, homelands), unit grants, CFG switches. Grants are
 //   not saved: re-applied on load from ::persistent.
 //   CODE: one short code per technique. The script sets the event counter dt_<code>_<faction> to 1 on
@@ -14,63 +15,52 @@
 //   "and event_counter dt_<code>_<faction> 1". Install the script before such lines.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaTechVolatile, ::dlvaUI, ::persistent.dlvaTech
 //
+// NOTES
+//   Faction-by-faction spread of military and civil techniques,
+//   from the campaign's first year on
 //
-// Technology - faction-by-faction spread of military and civil techniques,
-// from the campaign's first year on
-// The tables below were generated from a hand-edited table; here you edit them directly.
+//   Each round every faction rolls for each tech of its sphere that has reached
+//   its earliest year: a base chance, more when it holds land in the tech's
+//   homeland, borders a faction that has it, is at war with one, or holds ports,
+//   and only when it has the building the tech needs. A faction that learns a
+//   tech may field its units (unit ownership, granted per faction) and loses the
+//   units the tech retires. Event counters are world-wide, so they are not used
+//   for this; gunpowder_discovered is still set once, when the first faction
+//   learns gunpowder, so the gunsmith buildings open.
 //
-// Each round every faction rolls for each tech of its sphere that has reached
-// its earliest year: a base chance, more when it holds land in the tech's
-// homeland, borders a faction that has it, is at war with one, or holds ports,
-// and only when it has the building the tech needs. A faction that learns a
-// tech may field its units (unit ownership, granted per faction) and loses the
-// units the tech retires. Event counters are world-wide, so they are not used
-// for this; gunpowder_discovered is still set once, when the first faction
-// learns gunpowder, so the gunsmith buildings open.
+//   Also, each behind a switch in CFG:
+//     ocean     fleets without oceanic navigation lose crew on the open Atlantic
+//               (Norse route exempt above GEO.norseY);
+//     contact   Old World stacks west of GEO.contactX mark nearby American peoples
+//               as contacted; contact starts their adaptation clock;
+//     epidemic  contact brings a virgin-soil epidemic that spreads to
+//               neighbouring American regions and burns out after CFG.epiTurns;
+//     colonial  AI sea powers with oceanic navigation aim naval invasions at
+//               American landing regions.
 //
-// Also, each behind a switch in CFG:
-//   ocean     fleets without oceanic navigation lose crew on the open Atlantic
-//             (Norse route exempt above GEO.norseY);
-//   contact   Old World stacks west of GEO.contactX mark nearby American peoples
-//             as contacted; contact starts their adaptation clock;
-//   epidemic  contact brings a virgin-soil epidemic that spreads to
-//             neighbouring American regions and burns out after CFG.epiTurns;
-//   colonial  AI sea powers with oceanic navigation aim naval invasions at
-//             American landing regions.
+//   Screen: "Technology" button under "Victories", or sq ::dlva_tech_toggle().
 //
-// Screen: "Technology" button under "Victories", or sq ::dlva_tech_toggle().
-// Console: sq ::dlva_tech_probe()   API check, logged;
-//          sq ::dlva_tech_grant("spain", "tech_oceanic_navigation")
-//          sq ::dlva_tech_force_turn()
-// Log lines start with "[TECH]". Save state: ::persistent.dlvaTech.
+// CONSOLE
+//   sq ::dlva_tech_probe()   API check, logged
+//   sq ::dlva_tech_grant("spain", "tech_oceanic_navigation")
+//   sq ::dlva_tech_force_turn()
+//   Log: "[TECH]". Save state: ::persistent.dlvaTech.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { alive, asText, atWar, catcher, displayName, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, random, setCounter, turnNow, turnsPerYear, yearNow } = require("dlva.lib")
 local P = "[TECH] "
+local log = logger(P)
+local missed = catcher(P)
+local DLVA_TPY = turnsPerYear()
 // random numbers: Quirrel keeps rand in the "math" module; fall back to ::rand, then a small LCG
-local RNG = { f = null, s = 1180 }
-try { RNG.f = require("math").rand } catch (e) {}
-local function dlvaRnd() {
-    if (RNG.f != null) { try { return RNG.f() } catch (e) { RNG.f = null } }
-    try { return ::rand() } catch (e) {}
-    RNG.s = (RNG.s * 1103515245 + 12345) & 0x7fffffff
-    return RNG.s >> 8
-}
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
 // A sphere key as a name: "middle_eastern" reads "Middle eastern".
 local function sphereName(key) {
-    local t = S(key)
+    local t = asText(key)
     if (t == "") return t
     local out = ""
     for (local i = 0; i < t.len(); i++) { local ch = t.slice(i, i + 1); out += ch == "_" ? " " : ch }
@@ -83,8 +73,8 @@ local CFG = {
     startYear = 1080, turnsPerYear = DLVA_TPY,   // used only when the campaign's year cannot be read
     ocean = true, oceanLoss = 0.5, norseLoss = 0.1,
     contact = true, contactRadius = 60,          // tiles
-    epidemic = true, epiTurns = T4(12), epiSpread = 0.3, epiGarrisonLoss = 0.25,
-    colonial = true, colonialCooldown = T4(20), colonialMoney = 8000,
+    epidemic = true, epiTurns = quartersInTurns(12), epiSpread = 0.3, epiGarrisonLoss = 0.25,
+    colonial = true, colonialCooldown = quartersInTurns(20), colonialMoney = 8000,
     colonialFactions = ["spain", "portugal", "england", "france", "venice", "moors", "turks", "sicily"],
     eventPicture = "points",
 }
@@ -515,51 +505,9 @@ local TECH = {}
 foreach (t in TECHS) TECH[t.id] <- t
 
 // ---------------------------------------------------------------- game access
-local function turnNo() {
-    try { return ::game.turnNumber() } catch (e) {}
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    return 0
-}
-local function yearNow() {
-    try { local y = ::Campaign.current().year; if (y != null && y > 0) return y.tointeger() } catch (e) {}
-    return CFG.startYear + turnNo() / CFG.turnsPerYear
-}
 local function firstYear() {
-    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) { missed(e) }
     return CFG.startYear
-}
-local function factions() {
-    local out = []
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) }
-    } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function fid(f) {
-    try { return f.factionID } catch (e) {}
-    try { return f.factionId } catch (e) {}
-    try { return f.id } catch (e) {}
-    return null
-}
-local function alive(f) {
-    if (f == null) return false
-    try { if (f.isDead) return false } catch (e) {}
-    try { return f.settlementCount > 0 } catch (e) {}
-    return true
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local function displayName(f) {
-    local n = fname(f)
-    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
-    try { local t = ::game.stratText(n.toupper()); if (t != null && t != "") return t } catch (e) {}
-    return n
 }
 local function sphereOf(fn) { return (fn in SPHERE_OF) ? SPHERE_OF[fn] : null }
 local function hasTech(fn, tid) { local h = store().has; return (fn in h) && (tid in h[fn]) }
@@ -573,12 +521,12 @@ local function scanMap() {
         for (local i = 0; i < n; i++) {
             local r = ::stratMap.region(i)
             if (r == null) continue
-            local nm = null; try { nm = r.name } catch (e) {}
+            local nm = null; try { nm = r.name } catch (e) { missed(e) }
             if (nm == null) continue
             handle[nm] <- r
-            local s = null; try { s = r.settlement } catch (e) {}
-            if (s == null) try { s = r.settlementAt(0) } catch (e) {}
-            local o = null; if (s != null) try { o = fname(s.owner) } catch (e) {}
+            local s = null; try { s = r.settlement } catch (e) { missed(e) }
+            if (s == null) try { s = r.settlementAt(0) } catch (e) { missed(e) }
+            local o = null; if (s != null) try { o = fname(s.owner) } catch (e) { missed(e) }
             owner[nm] <- o
             if (o != null) {
                 if (!(o in byF)) { byF[o] <- []; setts[o] <- [] }
@@ -605,78 +553,25 @@ local function holdsOrigin(fn, t) {
 }
 
 // ---------------------------------------------------------------- probed APIs (logged once; a missing one switches its feature off)
-local API = { probed = false, units = null, unitBy = null, own = null, ownFail = 0, war = null, gate = null, counter = null }
+local API = { probed = false, ownFail = 0 }
 local FIDX = { map = {} }   // faction name -> faction object, per scan
-local function unitRegistry() {
-    foreach (path in [@() ::units, @() ::game.registries.units, @() ::game.registries.unitTypes, @() ::registries.units, @() ::registries.unitTypes, @() ::UnitType, @() ::game.unitTypes]) {
-        try { local r = path(); if (r != null) return r } catch (e) {}
-    }
-    return null
-}
-local function findUnit(name) {
-    local reg = API.units
-    if (reg == null) return null
-    if (API.unitBy != null) { try { return API.unitBy(reg, name) } catch (e) { return null } }
-    foreach (k, fnc in {
-        byName = @(r, n) r.byName(n), find = @(r, n) r.find(n), get = @(r, n) r.get(n), named = @(r, n) r.named(n),
-        lookup = @(r, n) r.lookup(n), at = @(r, n) r.at(r.indexOf(n)), byIndex = @(r, n) r.byIndex(r.indexOf(n)) }) {
-        try { local u = fnc(reg, name); if (u != null) { API.unitBy = fnc; log("unit lookup: " + k); return u } } catch (e) {}
-    }
-    return null
-}
-local function ownsUnit(u, f) {
-    foreach (fnc in [@(u, f) u.hasOwnership(fid(f)), @(u, f) u.hasOwnership(f), @(u, f) u.hasOwnership(fname(f))]) {
-        try { local v = fnc(u, f); if (v != null) return v == true || v == 1 } catch (e) {}
-    }
-    return null
-}
+local function findUnit(name) { return ::units.get(name) }
+local function ownsUnit(u, f) { return u.hasOwnership(f.id) }
+// A change only counts once hasOwnership reads it back.
 local function setOwn(u, f, on) {
-    // the documented call takes the faction id; a call only counts once hasOwnership reads the change back
-    local ways = [["byId", @(u, f, on) u.setOwnership(fid(f), on)], ["byFaction", @(u, f, on) u.setOwnership(f, on)], ["byName", @(u, f, on) u.setOwnership(fname(f), on)]]
-    foreach (way in ways) {
-        if (API.own != null && API.own != way[0]) continue
-        try { way[1](u, f, on) } catch (e) { continue }
-        if (ownsUnit(u, f) == on) {
-            if (API.own == null) { API.own = way[0]; log("unit ownership: setOwnership " + way[0] + ", read back ok") }
-            return true
-        }
-    }
+    u.setOwnership(f.id, on)
+    if (ownsUnit(u, f) == on) return true
     API.ownFail++
     return false
 }
-local function atWar(a, b) {
-    if (API.war == false) return false
-    local fb = (b in FIDX.map) ? FIDX.map[b] : null
-    local fa = (a in FIDX.map) ? FIDX.map[a] : null
-    if (fa == null || fb == null) return false
-    foreach (k, fnc in {
-        aiFaction = @(x, y) x.aiFaction.atWar(fid(y)), aiFactionObj = @(x, y) x.aiFaction.atWar(y),
-        isAtWar = @(x, y) x.isAtWar(y), atWarWith = @(x, y) x.atWarWith(y), campaign = @(x, y) ::Campaign.current().atWar(x, y) }) {
-        if (API.war != null && API.war != k) continue
-        try { local v = fnc(fa, fb); if (v != null) { if (API.war == null) { API.war = k; log("war test: " + k) } return v == true || v == 1 } } catch (e) {}
-    }
-    if (API.war == null) { API.war = false; log("war test unavailable: war bonus off") }
-    return false
-}
+local function namesAtWar(a, b) { return a in FIDX.map && b in FIDX.map && atWar(FIDX.map[a], FIDX.map[b]) }
+// Whether one of the realm's towns has a building the technique needs: [chain, lowest level].
 local function hasGate(fn, t) {
-    if (t.gates.len() == 0 || API.gate == false) return true
-    local setts = (fn in MAP.setts) ? MAP.setts[fn] : []
-    foreach (s in setts) foreach (g in t.gates) {
-        foreach (k, fnc in {
-            ofChain = function(s, c, lv) { local b = s.buildingOfChain(c); if (b == null) return false; local l = 0; try { l = b.level } catch (e) { try { l = b.levelIndex } catch (e2) {} } return l >= lv },
-            hasLevel = function(s, c, lv) { return s.hasBuildingLevel(c, lv) } }) {
-            if (API.gate != null && API.gate != k) continue
-            try { local v = fnc(s, g[0], g[1]); if (API.gate == null) { API.gate = k; log("building gate: " + k) } if (v) return true } catch (e) {}
-        }
+    if (t.gates.len() == 0) return true
+    foreach (s in (fn in MAP.setts) ? MAP.setts[fn] : []) foreach (g in t.gates) {
+        local b = s.buildingOfChain(g[0])
+        if (b != null && b.level >= g[1]) return true
     }
-    if (API.gate == null && setts.len() > 0) { API.gate = false; log("building gate test unavailable: gates off") ; return true }
-    return false
-}
-local function setCounter(name, v) {
-    foreach (fnc in [@() ::game.setEventCounter(name, v), @() ::game.runScriptCommand("set_event_counter", name + " " + v)]) {
-        try { if (fnc() != false) return true } catch (e) {}
-    }
-    log("could not set counter " + name)
     return false
 }
 
@@ -701,13 +596,12 @@ local function listFor(fn, units) {
     foreach (u in units) {
         if ((u in OWN.orig) ? !(fn in OWN.orig[u]) : (u.indexof("DLVA ") == 0)) continue
         local nm = u, rec = findUnit(u)
-        if (rec != null) try { if (rec.displayName != null && rec.displayName != "") nm = rec.displayName } catch (e) {}
+        if (rec != null) try { if (rec.displayName != null && rec.displayName != "") nm = rec.displayName } catch (e) { missed(e) }
         o += (o == "" ? "" : ", ") + nm
     }
     return o
 }
 local function applyOwnership(onlyFaction = null) {
-    if (API.units == null) return
     local fs = factions(), changed = 0
     foreach (u, m in MANAGED) {
         local rec = findUnit(u)
@@ -740,9 +634,9 @@ local CODE = {
 local function techCounter(fn, tid) {
     if (!(tid in CODE)) return true
     local name = "dt_" + CODE[tid] + "_" + fn
-    try { if (::game.eventCounter(name) == 1) return true } catch (e) {}
+    try { if (::game.eventCounter(name) == 1) return true } catch (e) { missed(e) }
     if (!setCounter(name, 1)) return false
-    try { return ::game.eventCounter(name) == 1 } catch (e) { return false }
+    try { return ::game.eventCounter(name) == 1 } catch (e) { missed(e); return false }
 }
 local function techCounters() {
     local held = 0, bad = 0
@@ -752,19 +646,19 @@ local function techCounters() {
 // Do long counter names survive? Sets the longest one for a moment and looks for a cut-off twin.
 local function testCounterNames() {
     local a = "dt_example_a_faction_with_a_very_long_name", twin = "dt_example_a_faction_with_a_very_long_namz", was = 0
-    try { local v = ::game.eventCounter(a); was = v == null ? 0 : v } catch (e) {}
+    try { local v = ::game.eventCounter(a); was = v == null ? 0 : v } catch (e) { missed(e) }
     setCounter(a, 1)
     local got = null, other = null
     try { got = ::game.eventCounter(a); other = ::game.eventCounter(twin) } catch (e) { log("counter name test: " + e) }
     setCounter(a, was)
-    local back = null; try { back = ::game.eventCounter(a) } catch (e) {}
+    local back = null; try { back = ::game.eventCounter(a) } catch (e) { missed(e) }
     local ok = got == 1 && (other == null || other == 0) && (back == null ? 0 : back) == was
-    log("counter name test, 42 characters: " + (ok ? "ok" : "FAILED") + " (set " + S(got) + ", twin " + S(other) + ", back " + S(back) + ")")
+    log("counter name test, 42 characters: " + (ok ? "ok" : "FAILED") + " (set " + asText(got) + ", twin " + asText(other) + ", back " + asText(back) + ")")
 }
 
 // ---------------------------------------------------------------- learning
 local POWDER = ["tech_gunpowder"]
-local function counterNow(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { return -1 } }
+local function counterNow(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { missed(e); return -1 } }
 local function worldCounters() {
     local s = store(), on = false
     foreach (tid in POWDER) if (tid in s.first) on = true
@@ -775,7 +669,7 @@ local function learn(f, tid, why) {
     local fn = fname(f), s = store(), t = TECH[tid]
     if (!(fn in s.has)) s.has[fn] <- {}
     if (tid in s.has[fn]) return
-    s.has[fn][tid] <- turnNo()
+    s.has[fn][tid] <- turnNow()
     if (!techCounter(fn, tid)) log("tech counter for " + tid + " of " + fn + " could not be confirmed")
     if (!(tid in s.first)) {
         s.first[tid] <- fn
@@ -793,7 +687,7 @@ local function learn(f, tid, why) {
         if (closed != "") body += "\nNo longer raised: " + closed + "."
         if (!content) body += "\n\n(The buildings and units of this technique are still being made.)"
         try { if ("showHistoricEvent" in ::game) ::game.showHistoricEvent(CFG.eventPicture, t.name, body) } catch (e) { log("popup failed: " + e) }
-        try { ::dlvaUI.kit.toast("New technique: " + t.name, 600) } catch (e) {}
+        try { ::dlvaUI.kit.toast("New technique: " + t.name, 600) } catch (e) { missed(e) }
     } else if (mfn != null && (fn in neighbours(mfn))) {
         news(yearNow() + ": our neighbour " + displayName(f) + " has learned " + t.name + " (" + why + ").")
     }
@@ -810,38 +704,27 @@ local function chance(fn, t, explain = null) {
     if (e == null || yearNow() < t.year) return 0.0
     if (t.contact > 0) {
         local c = store().contact
-        if (!(fn in c) || turnNo() - c[fn] < T4(t.contact)) return 0.0
+        if (!(fn in c) || turnNow() - c[fn] < quartersInTurns(t.contact)) return 0.0
     }
     if (!hasGate(fn, t)) return 0.0
     local p = e == "full" ? t.baseP : 0.0
     if (holdsOrigin(fn, t) && p < PACE.origin) p = PACE.origin
     local nb = neighbours(fn), nHas = false, wHas = false
-    foreach (o, _ in nb) if (hasTech(o, t.id)) { nHas = true; if (t.war > 0 && atWar(fn, o)) wHas = true }
+    foreach (o, _ in nb) if (hasTech(o, t.id)) { nHas = true; if (t.war > 0 && namesAtWar(fn, o)) wHas = true }
     if (nHas) p += PACE.spread * t.neigh
     if (wHas) p += PACE.spread * t.war
     if (t.port > 0 && hasPort(fn)) p += PACE.spread * t.port
     return p * 4.0 / CFG.turnsPerYear     // chances were set per quarter year; keep the pace per year
 }
-local function roll(p) { if (p <= 0) return false; return (dlvaRnd() % 10000) < (p * 10000).tointeger() }   // RAND_MAX may be 32767
+local function roll(p) { if (p <= 0) return false; return (random() % 10000) < (p * 10000).tointeger() }   // RAND_MAX may be 32767
 
 // ---------------------------------------------------------------- contact, epidemic, ocean, colonial
 local function stacksOf(f) {
     local out = []
-    try { for (local i = 0; i < f.armyCount; i++) { local a = f.army(i); if (a != null) out.append(a) } } catch (e) {}
+    try { for (local i = 0; i < f.armyCount; i++) { local a = f.army(i); if (a != null) out.append(a) } } catch (e) { missed(e) }
     return out
 }
-local function stackXY(a) {
-    foreach (fnc in [@(a) [a.x, a.y], @(a) [a.character.x, a.character.y], @(a) [a.general.x, a.general.y], @(a) [a.leader.x, a.leader.y]]) {
-        try { local p = fnc(a); if (p[0] != null) return p } catch (e) {}
-    }
-    return null
-}
-local function isFleet(a) {
-    try { return a.isNavy == true || a.isNavy == 1 } catch (e) {}
-    try { return a.isFleet == true } catch (e) {}
-    try { return a.isAdmiral == true } catch (e) {}
-    return false
-}
+local function stackXY(a) { return [a.tileX, a.tileY] }
 local function onOcean(x, y) {
     if (!(y in OCEAN)) return false
     local r = OCEAN[y]
@@ -850,14 +733,14 @@ local function onOcean(x, y) {
 }
 local function thin(a, frac) {
     local n = 0
-    try { n = a.unitCount } catch (e) { try { n = a.numOfUnits } catch (e2) {} }
+    try { n = a.unitCount } catch (e) { try { n = a.numOfUnits } catch (e2) { missed(e2) } }
     for (local i = 0; i < n; i++) {
         try {
             local u = a.unit(i)
             local c = u.soldiers                      // Unit.soldiers (soldierCountStratMap does not exist)
             local k = (c * (1.0 - frac)).tointeger(); if (k < 1) k = 1
             u.soldiers = k
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
 }
 local function indigenous(fn) { local s = sphereOf(fn); return s == "woodland" || s == "meso" || s == "andes" }
@@ -866,12 +749,12 @@ local function outbreak(region) {
     if (region in s.epi) return
     s.epi[region] <- CFG.epiTurns
     local h = (region in MAP.handle) ? MAP.handle[region] : null
-    local sett = null; if (h != null) try { sett = h.settlement } catch (e) {}
+    local sett = null; if (h != null) try { sett = h.settlement } catch (e) { missed(e) }
     if (sett != null) {
-        try { local g = sett.army; if (g != null) thin(g, CFG.epiGarrisonLoss) } catch (e) {}   // fix: Settlement.army (no .garrison)
-        try { sett.plagued = true } catch (e) {}      // fix: Settlement.plagued; there is no plagueDuration (the epi counter times it)
+        try { local g = sett.army; if (g != null) thin(g, CFG.epiGarrisonLoss) } catch (e) { missed(e) }   // fix: Settlement.army (no .garrison)
+        try { sett.plagued = true } catch (e) { missed(e) }      // fix: Settlement.plagued; there is no plagueDuration (the epi counter times it)
     }
-    try { if (h != null) h.setHiddenResource("virgin_soil", true) } catch (e) {}
+    try { if (h != null) h.setHiddenResource("virgin_soil", true) } catch (e) { missed(e) }
     local o = (region in MAP.owner) ? MAP.owner[region] : null
     news(yearNow() + ": a strange sickness strikes " + region + (o != null ? (" (" + o + ")") : "") + ".")
 }
@@ -889,7 +772,7 @@ local function contactCheck(f) {
             local o = (r in MAP.owner) ? MAP.owner[r] : null
             if (o == null || !indigenous(o)) continue
             local c = store().contact
-            if (!(o in c)) { c[o] <- turnNo(); news(yearNow() + ": strangers from the sea reach the lands of " + o + ".") }
+            if (!(o in c)) { c[o] <- turnNow(); news(yearNow() + ": strangers from the sea reach the lands of " + o + ".") }
             if (CFG.epidemic) outbreak(r)
         }
     }
@@ -900,7 +783,7 @@ local function epidemicStep() {
     foreach (r, left in s.epi) {
         if (left <= 0) continue
         s.epi[r] = left - 1
-        if (left - 1 == 0) { try { MAP.handle[r].setHiddenResource("virgin_soil", false) } catch (e) {} continue }
+        if (left - 1 == 0) { try { MAP.handle[r].setHiddenResource("virgin_soil", false) } catch (e) { missed(e) } continue }
         if (r in ADJ) foreach (q in ADJ[r]) {
             local o = (q in MAP.owner) ? MAP.owner[q] : null
             if (o != null && indigenous(o) && !(q in s.epi) && roll(CFG.epiSpread)) next.append(q)
@@ -914,12 +797,12 @@ local function oceanCheck(f) {
     if (hasTech(fn, "tech_oceanic_navigation")) return
     local norse = sphereOf(fn) == "europe"
     foreach (a in stacksOf(f)) {
-        if (!isFleet(a)) continue
+        if (!a.isNavy) continue
         local p = stackXY(a)
         if (p == null || !onOcean(p[0], p[1])) continue
         local loss = (norse && p[1] >= GEO.norseY) ? CFG.norseLoss : CFG.oceanLoss
         thin(a, loss)
-        if (isPlayer(f)) { try { ::dlvaUI.kit.toast("Open-ocean storms batter our fleet: our hulls are not built for the deep sea.", 600) } catch (e) {} }
+        if (isPlayer(f)) { try { ::dlvaUI.kit.toast("Open-ocean storms batter our fleet: our hulls are not built for the deep sea.", 600) } catch (e) { missed(e) } }
     }
 }
 local function colonialStep(f) {
@@ -929,15 +812,13 @@ local function colonialStep(f) {
     local s = store()
     local cd = (fn in s.cool) ? s.cool[fn] : 0
     if (cd > 0) { s.cool[fn] = cd - 1; return }
-    local money = 0; try { money = f.money } catch (e) {}
+    local money = 0; try { money = f.money } catch (e) { missed(e) }
     if (money < CFG.colonialMoney) return
     local pick = null
     foreach (r in regionsOf(fn)) if (r in AMERICAS) pick = r          // reinforce a colony first
     if (pick == null) foreach (r in LANDING) { local o = (r in MAP.owner) ? MAP.owner[r] : null; if (o == null || indigenous(o) || o == "slave") { pick = r; break } }
     if (pick == null) return
-    local rid = null
-    try { rid = MAP.handle[pick].regionID } catch (e) { try { rid = MAP.handle[pick].index } catch (e2) {} }
-    if (rid == null) return
+    local rid = MAP.handle[pick].id
     // Faction.ai.ltgd.navalTargetRegionId (aiFaction.LTGD.navalTargetRegionID does not exist,
     // so every attempt failed and switched colonial expeditions off for the session)
     try { f.ai.ltgd.navalTargetRegionId = rid; s.cool[fn] <- CFG.colonialCooldown; log(fn + " aims a naval expedition at " + pick) } catch (e) { log("colonial target failed: " + e); CFG.colonial = false }
@@ -945,7 +826,7 @@ local function colonialStep(f) {
 
 // ---------------------------------------------------------------- turn
 local function worldStep() {
-    local s = store(), t = turnNo()
+    local s = store(), t = turnNow()
     if (s.lastTurn == t) return
     s.lastTurn = t
     scanMap()
@@ -969,20 +850,9 @@ local function factionStep(f) {
     try { oceanCheck(f) } catch (e) { log("ocean: " + e) }
     try { colonialStep(f) } catch (e) { log("colonial: " + e) }
 }
-local function probe() {
-    API.units = unitRegistry()
-    log("unit registry: " + (API.units == null ? "NOT FOUND - unit gating off" : "found"))
-    if (API.units != null) {
-        local u = findUnit("NE Trebuchet")
-        log("unit lookup NE Trebuchet: " + (u == null ? "FAILED - unit gating off" : "ok"))
-        if (u == null) API.units = null
-        else { local me = playerFaction(); log("hasOwnership(player): " + S(me == null ? null : ownsUnit(u, me))) }
-    }
-    API.probed = true
-}
 local function onLoad() {
     try {
-        if (!API.probed) probe()
+        API.probed = true
         scanMap()
         applyOwnership()
         worldCounters()
@@ -993,12 +863,18 @@ local function onLoad() {
 }
 ::events.on("campaignMapLoaded", @(...) onLoad())
 ::events.on("FactionTurnStart", function(e) {
-    local f = null; try { f = e.faction } catch (x) {}
+    local f = null; try { f = e.faction } catch (x) { missed(x) }
     if (!API.probed) onLoad()
     try { if (f == null || isPlayer(f)) { worldStep(); worldCounters() } } catch (x) { log("world: " + x) }
     factionStep(f)
 })
-function dlva_tech_probe() { API.probed = false; API.unitBy = null; API.own = null; API.war = null; API.gate = null; probe(); return "see [TECH] lines in the log" }
+function dlva_tech_probe() {
+    local none = []
+    foreach (u, _ in MANAGED) if (findUnit(u) == null) none.append(u)
+    log(MANAGED.len() + " units handled" + (none.len() > 0 ? "; not in export_descr_unit.txt: " + ", ".join(none) : ", all found"))
+    techCounters()
+    return none.len() == 0 ? "ok" : none.len() + " units unknown, see [TECH] in the log"
+}
 function dlva_tech_force_turn() { store().lastTurn = -1; worldStep(); return "ok" }
 function dlva_tech_grant(fn, tid) {
     scanMap()
@@ -1113,7 +989,7 @@ try {
     ::dlvaUI.kit.register({ id = "tech", name = "Technology", title = "Technology", subtitle = "Discoveries, requirements, and unlocks", order = 3, icon = "tab_tech",
         tip = "Technology: techniques of your sphere, their chances and what they bring", draw = drawScreen })
 } catch (e) { log("panel kit unavailable: " + e) }
-function dlva_tech_toggle() { try { return ::dlvaUI.kit.toggle("tech") } catch (e) { return false } }
+function dlva_tech_toggle() { try { return ::dlvaUI.kit.toggle("tech") } catch (e) { missed(e); return false } }
 
 // Console commands and calls from other modules: a plain `function` is local to this file, so name them at the root.
 ::dlva_tech_probe <- dlva_tech_probe

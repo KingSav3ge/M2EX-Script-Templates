@@ -1,5 +1,5 @@
 // ============================================================================
-// foraging.nut
+// m2ex/foraging.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // Armies standing in the open in a region of a faction they are at war with live off the land. At the start of
@@ -10,18 +10,25 @@
 // While the player has an army selected, a box by the cursor shows what it would forage on the land there.
 //
 // SETTINGS
-//   CONFIG below. LIVE = false (the default) only writes to the log what would be paid.
+//   On or off, or log only: "foraging" in dlva/scripts.nut.
+//   CONFIG below. It starts on "log".
 //   Materials beside gold: switch on 01_stores.nut.
 //   The gold goes through the king's purse for one turn, so it is part of the income forecast.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   01_purse.nut, ::persistent.dlvaForaging. The box needs 01_screen_marks.nut and the UI framework.
-// Console: sq ::dlva_foraging_status()   Log: "[FORAGE]".
+//
+// CONSOLE
+//   sq ::dlva_foraging_status()
+//   Log: "[FORAGE]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, isPlayer, logger, mode, turnNow } = require("dlva.lib")
+local LIVE = mode("foraging") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
+local log = logger("[FORAGE] ")
+local missed = catcher("[FORAGE] ")
 local CONFIG = {
-    LIVE = false,
-    MOD = null,                 // your mod folder name; null runs under any mod
     SHARE = 0.10,               // of the income on the settlement's panel, for a full army on untouched land
     DEVASTATED_BONUS = 0.5,     // up to half as much again where all the farmland is devastated
     FULL_ARMY = 12,             // units; a smaller army brings in proportionally less
@@ -38,25 +45,18 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[FORAGE] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 local function store() {
     if (!("dlvaForaging" in ::persistent)) ::persistent.dlvaForaging <- { land = {} }
     return ::persistent.dlvaForaging
 }
-local function turnNow() { try { return ::Campaign.current().turnNumber } catch (e) { return -1 } }
 local function outside(a) {
-    try { return !a.isNavy && a.transportingNavy == null && a.inSettlement() == null && a.inFort() == null } catch (e) { return false }
+    try { return !a.isNavy && a.transportingNavy == null && a.inSettlement() == null && a.inFort() == null } catch (e) { missed(e); return false }
 }
 local function income(s) {
     try {
         local t = s.stats()
         if (t != null && t.netIncome > 0) return t.netIncome
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return 0
 }
 // How many turns in a row this region has been foraged, before this one.
@@ -69,10 +69,10 @@ local function worn(key, now) {
 local function yieldOf(r, units, now) {
     local out = { gold = 0, goods = null, size = 1.0, waste = 0.0, row = worn("r" + r.id, now) }
     if (units < CONFIG.FULL_ARMY) out.size = units.tofloat() / CONFIG.FULL_ARMY
-    try { if (r.fertileTileCount > 0) out.waste = r.devastatedTileCount.tofloat() / r.fertileTileCount } catch (e) {}
+    try { if (r.fertileTileCount > 0) out.waste = r.devastatedTileCount.tofloat() / r.fertileTileCount } catch (e) { missed(e) }
     if (out.waste > 1.0) out.waste = 1.0
     local tired = 1.0 - CONFIG.WEAR * out.row
-    if (units >= CONFIG.MIN_UNITS && tired > 0.0 && "dlvaStores" in getroottable() && ::dlvaStores.active()) {
+    if (units >= CONFIG.MIN_UNITS && tired > 0.0 && "dlvaStores" in getroottable()) {
         local g = ::dlvaStores.fromRegion(r, CONFIG.GOODS * out.size * tired)
         if (g.len() > 0) out.goods = g
     }
@@ -93,15 +93,14 @@ local function purse(f, gold) {
 }
 
 ::events.on("FactionTurnStart", function(e) {
-    if (!active()) return
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
     local rebels = f.name == "slave"
     // last turn's foraging has been paid by now
-    if (!rebels && (!CONFIG.LIVE || (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI))) {
+    if (!rebels && (!LIVE || (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI))) {
         purse(f, 0)
-        if (CONFIG.LIVE) return
+        if (LIVE) return
     }
     if (rebels ? !CONFIG.REBELS : (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI)) return
     local now = turnNow(), here = {}, sum = 0
@@ -120,7 +119,7 @@ local function purse(f, gold) {
     foreach (id, h in here) {
         if (h.units < CONFIG.MIN_UNITS) continue
         local y = yieldOf(h.region, h.units, now), gold = y.gold, key = "r" + id, row = y.row
-        if (CONFIG.LIVE) {
+        if (LIVE) {
             local L = store().land
             // several factions may forage one region in the same turn: that is still one turn of wear
             if (!(key in L) || L[key].turn != now) L[key] <- { turn = now, row = row + 1 }
@@ -137,9 +136,9 @@ local function purse(f, gold) {
                 } catch (x) { log("owner: " + x) }
             }
         }
-        if (!rebels || gold > 0) log((CONFIG.LIVE ? "" : "dry run: ") + f.name + " forages " + h.region.name + ": " + gold + (y.goods == null ? "" : ", " + ::dlvaStores.text(y.goods)) + " (" + h.units + " units, " + row + " turns running)")
+        if (!rebels || gold > 0) log((LIVE ? "" : "dry run: ") + f.name + " forages " + h.region.name + ": " + gold + (y.goods == null ? "" : ", " + ::dlvaStores.text(y.goods)) + " (" + h.units + " units, " + row + " turns running)")
     }
-    if (CONFIG.LIVE && !rebels) purse(f, sum)
+    if (LIVE && !rebels) purse(f, sum)
 })
 
 // The box: what the selected army would bring in if it stood on the tile when its next turn starts.
@@ -160,10 +159,10 @@ local function preview(tile, a) {
         y.row == 0 ? "Not foraged lately" : "Foraged " + y.row + (y.row == 1 ? " turn" : " turns") + " in a row"])
     return out
 }
-if (CONFIG.LIVE && CONFIG.PREVIEW && "dlvaMarks" in getroottable()) ::dlvaMarks.tile("foraging", @(tile, a) active() ? preview(tile, a) : null)
+if (LIVE && CONFIG.PREVIEW && "dlvaMarks" in getroottable()) ::dlvaMarks.tile("foraging", @(tile, a) preview(tile, a))
 ::dlva_foraging_status <- function() {
     local n = 0, now = turnNow()
     foreach (k, v in store().land) if (now - v.turn <= CONFIG.REST) { n++; log(k + ": " + v.row + " turns, last on turn " + v.turn) }
     return n + " regions worn by foraging"
 }
-log("loaded" + (CONFIG.LIVE ? "" : " (dry run)"))
+log("loaded" + (LIVE ? "" : " (dry run)"))

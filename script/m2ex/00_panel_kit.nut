@@ -1,5 +1,5 @@
 // ============================================================================
-// 00_panel_kit.nut (M2EX set)
+// m2ex/00_panel_kit.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Medieval II's look for the shared panel kit (::dlvaUI), then the kit itself. The defaults (colours, scroll names,
@@ -12,7 +12,6 @@
 // NEEDS
 //   script/dlva/panel_kit.nut, script/dlva/panels/art.nut, script/ui/panel_kit_renderer.nut, ::uiTools
 // ============================================================================
-
 ::dlvaUIArt <- clone require("dlva.panels.art").m2ex
 ::dlvaUIArt.dir = "data/ui_hd/dlva_panels/"
 

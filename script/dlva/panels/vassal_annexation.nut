@@ -2,30 +2,41 @@
 // dlva/panels/vassal_annexation.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// A lord can take a long-loyal vassal into his own realm: years of homage, its trust and its size decide, its lords may refuse; AI lords take in small vassals now and then.
+// A lord can take a long-loyal vassal into his own realm: years of homage, its trust and its size decide, its
+// lords may refuse; AI lords take in small vassals now and then.
 //
 // SETTINGS
-//   CFG years, standing, prices and chances. The page joins a panel called "realm": change parent and icon, or drop parent.
+//   On or off: "vassal_annexation" in dlva/scripts.nut.
+//   CFG years, standing, prices and chances. The page joins a panel called "realm": change parent and icon, or
+//   drop parent.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Annexation of vassals - a lord can fold a long-loyal vassal into his own realm.
+// NOTES
+//   A lord can fold a long-loyal vassal into his own realm.
 //
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   Vassal: a realm whose protector is the lord (Faction.protectorId).
-//   Ready: a vassal for CFG.years years, thinking well enough of its lord
-//     (standing CFG.standing or more), and with at most half the lord's towns.
-//   Player: the Vassals page under Realm lists every vassal, what is still missing,
-//     the price and the chance. Its lords may refuse; then the vassal thinks less of
-//     you and you can ask again after CFG.wait seasons.
-//   AI: a lord with a vassal of one or two towns held for CFG.aiYears years may take
-//     it in, at a small chance each year (option "ai_annex"). The player's own realm
-//     is never annexed.
-//   On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
-// Console: sq ::dlva_annex_status()   sq ::dlva_annex_force("vassal")   Log: "[ANNEX]".
+//     Vassal: a realm whose protector is the lord (FactionDiplomacy.isProtectorate).
+//     Ready: a vassal for CFG.years years, thinking well enough of its lord
+//       (standing CFG.standing or more), and with at most half the lord's towns.
+//     Player: the Vassals page under Realm lists every vassal, what is still missing,
+//       the price and the chance. Its lords may refuse; then the vassal thinks less of
+//       you and you can ask again after CFG.wait seasons.
+//     AI: a lord with a vassal of one or two towns held for CFG.aiYears years may take
+//       it in, at a small chance each year (option "ai_annex"). The player's own realm
+//       is never annexed.
+//     On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
+//
+// CONSOLE
+//   sq ::dlva_annex_status()
+//   sq ::dlva_annex_force("vassal")
+//   Log: "[ANNEX]".
 // ============================================================================
+let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
+local log = logger("[ANNEX] ")
+local missed = catcher("[ANNEX] ")
 local CFG = {
     frames = 60, rowH = 92,
     years = 10, standing = 0.25,
@@ -36,35 +47,32 @@ local CFG = {
 }
 local function I() { return ::dlvaInc }
 local function K() { return ::dlvaUI.kit }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[ANNEX] " + m) } catch (e) {} }
 local function st() { return I().store("annex", { since = {}, asked = {}, taken = {}, lastYear = -1 }) }
 local view = { note = "", good = true }
 local cache = { age = 0, owner = -1, list = [] }
 
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
 local function years(q) { return q / 4 }
 // How long v has been the vassal of lord, in quarters. The engine's own count where it has one,
 // else from the first season this script saw the bond.
 local function heldQ(v, lord) {
     local S = st().since, key = v.name + ">" + lord.name, q = I().quarter(), n = -1
     if (!(key in S)) S[key] <- q
-    try { local t = ::dlvaGame.protectorateTurns(v, lord); if (t != null && t > 0) n = t * I().qpt() } catch (e) {}
+    try { local t = ::dlvaGame.protectorateTurns(v, lord); if (t != null && t > 0) n = t * I().qpt() } catch (e) { missed(e) }
     local own = q - S[key]
     return n > own ? n : own
 }
-local function standing(v, lord) { try { return ::dlvaGame.regard(v, lord) } catch (e) { return 0.0 } }
+local function standing(v, lord) { try { return ::dlvaGame.regard(v, lord) } catch (e) { missed(e); return 0.0 } }
 local function vassalsOf(lord) {
     local out = []
     foreach (f in I().factions()) {
-        try { if (f.id != lord.id && I().alive(f) && f.protectorId == lord.id) out.append(f) } catch (e) {}
+        try { if (f.id != lord.id && I().alive(f) && isVassalOf(f, lord)) out.append(f) } catch (e) { missed(e) }
     }
     return out
 }
 local function cost(v) { return CFG.flat + CFG.perTown * v.settlementCount }
 local function chance(v, lord) {
     local n = CFG.chance + (standing(v, lord) * CFG.perStanding).tointeger() + CFG.perYear * (years(heldQ(v, lord)) - CFG.years)
-    try { n += ::dlvaGame.creedOf(v) == ::dlvaGame.creedOf(lord) ? CFG.sameFaith : -CFG.otherFaith } catch (e) {}     // in Rome, shared belief, else shared culture
+    try { n += ::dlvaGame.creedOf(v) == ::dlvaGame.creedOf(lord) ? CFG.sameFaith : -CFG.otherFaith } catch (e) { missed(e) }     // in Rome, shared belief, else shared culture
     return n < 5 ? 5 : (n > CFG.most ? CFG.most : n)
 }
 local function waitLeft(v, lord) {
@@ -76,6 +84,7 @@ local function waitLeft(v, lord) {
 // Why v cannot be annexed now ("" when it can).
 local function why(v, lord) {
     if (I().isPlayer(v)) return "Your own realm"
+    if (v.settlementCount == 0) return "It holds no town"
     local y = years(heldQ(v, lord))
     if (y < CFG.years) return "A vassal for " + y + " of " + CFG.years + " years"
     if (standing(v, lord) < CFG.standing) return "Its lords do not trust you enough"
@@ -120,13 +129,13 @@ local function annex(v, lord, pay) {
     local towns = [], moved = 0, bill = cost(v), was = I().fname(v), where = -1
     for (local i = 0; i < v.settlementCount; i++) towns.append(v.settlement(i))
     if (towns.len() == 0) return false
-    try { where = towns[0].regionId } catch (e) {}
-    // An engine with Faction.annexVassal hands over towns, garrisons, lords and armies in one step and lets the
-    // vassal end properly. Older engines have no such call: then each town and lord is moved by hand.
+    try { where = towns[0].regionId } catch (e) { missed(e) }
+    // Medieval II's Faction.annexVassal hands over towns, garrisons, lords and armies in one step and lets the
+    // vassal end properly. Rome has no such call: there each town and lord is moved by hand.
     local whole = false
-    try { whole = lord.annexVassal(v) == true } catch (e) {}
+    if (::dlvaGame.port == "medieval2") try { whole = lord.annexVassal(v) == true } catch (e) { missed(e) }
     if (whole) {
-        foreach (s in towns) { try { if (s.owner.id == lord.id) { moved++; ::dlvaGame.addUnrest(s, CFG.unrest) } } catch (e) {} }
+        foreach (s in towns) { try { if (s.owner.id == lord.id) { moved++; ::dlvaGame.addUnrest(s, CFG.unrest) } } catch (e) { missed(e) } }
     } else foreach (k, s in towns) {
         if (k == towns.len() - 1) lords(v, lord)      // before the last town goes: a realm without land is gone
         if (handOver(s, lord)) moved++
@@ -134,7 +143,7 @@ local function annex(v, lord, pay) {
     if (moved == 0) { log(v.name + ": no town changed hands"); return false }
     if (pay) lord.money = lord.money - bill
     st().taken[v.name] <- lord.name
-    try { I().store("revival", { fell = {}, asked = {}, back = {} }).back[v.name] <- I().quarter() } catch (e) {}   // taken in, not fallen
+    try { I().store("revival", { fell = {}, asked = {}, back = {} }).back[v.name] <- I().quarter() } catch (e) { missed(e) }   // taken in, not fallen
     local text = was + " is a vassal no longer: its lords have sworn directly to " + I().fname(lord) + ". " + moved + (moved == 1 ? " town passes" : " towns pass") + " into the realm."
     I().news("A vassal annexed", text, [lord.id], where)
     log(text)
@@ -164,7 +173,7 @@ local function step(q) {
     }
     if (y == S.lastYear) return
     S.lastYear = y
-    if (!wanted("ai_annex")) return
+    if (!switchedOn("ai_annex")) return
     foreach (lord in I().factions()) {
         if (!I().alive(lord) || I().isPlayer(lord) || lord.name == "slave") continue
         foreach (v in vassalsOf(lord)) {
@@ -210,8 +219,9 @@ try {
     log(r); return r
 }
 ::dlva_annex_force <- function(name) {
-    local v = byName(name), f = I().player()
-    if (v == null || f == null || v.protectorId != f.id) return "not your vassal"
+    local v = factionByName(name), f = I().player()
+    if (v == null || f == null || !isVassalOf(v, f)) return "not your vassal"
+    if (v.settlementCount == 0) return "it holds no town"
     return annex(v, f, false) ? "annexed" : "failed"
 }
 log("loaded")

@@ -6,7 +6,8 @@ What I've learned writing scripts for M2EX. If I've got something wrong, tell me
 
 - The root script world is `<game>\script\manifest.nut` (plugin `base`, entry `main.nut`), in the **game
   root**, not the mod folder. So everything in `<game>\script\modules\` runs under **every** mod. So
-  each module should gate itself (`::game.modName() == "<mod folder>"`, or a check for a mod-only faction).
+  a module there should gate itself (`::game.modName() == "<mod folder>"`). My loader does it for all my scripts: set
+  `MOD` in `script/dlva/scripts.nut`.
 - Stock `main.nut` calls `require()` on every `script/modules/*.nut`, once, on the first `campaignMapLoaded`
   or `battleTick`, in name order. A module that fails to compile logs `script: MOD FAILED [modules.x]`
   and the rest still load. I use the order on purpose: `00_panel_kit` and
@@ -69,10 +70,31 @@ What I've learned writing scripts for M2EX. If I've got something wrong, tell me
 - AI: hooks `aiTurn`, `calculateLtgd` (long-term goals: `attitudeTowards(id)`), `setProductionControllers`
   (`setRecruitBias`, `setBuildBias`). `set_ai_personality` only reached faction ids 0-30 in testing;
   `Faction.aiLabel` switches a faction's entry in descr_campaign_ai_db and gets past that.
-- Masks like `neighbourFactionMask` hold 32 bits; use per-id calls (`isNeighbourFaction(id)`) past id 31.
-- API spelling fallback: My scripts often try several spellings in a row
-  (`try { a() } catch(e) { try { b() } ... }`) and remember the one that worked (see `API.own` in
-  technology_spread). Some fallbacks (`::campaign.*`) are dead; they are harmless but can be removed.
+- Masks like `neighbourFactionMask` hold 32 bits; use `isNeighbourFaction(faction)`, which takes the
+  Faction itself and not its id, past id 31.
+- `Army.blockadePort` on a port without a dock crashes the game. A coastal town without a port building is one:
+  check that `Port.level` is not `::Enum.PortLevel.fishingVillage` first.
+- `Port.dockX()` gives the dock's place as `{ xCoord, yCoord }`; the documentation calls the fields `x` and `y`.
+- Don't guess at names. My older scripts tried several spellings in a row and hid the errors, and two features never
+  worked because of it. Look the member up in the API file, call it once, and log what you catch
+  (`script/dlva/errors.nut`).
+- Prefer a direct call to a console command: `Campaign.setStance`, `Faction.displayName`, `Faction.money`,
+  `Settlement.changeOwner`, `Army.createUnit`, `::game.setEventCounter`. `script/dlva/lib.nut` wraps them.
+
+### Members that are easy to get wrong
+
+| You want | Use | Not |
+| --- | --- | --- |
+| Is this realm a vassal of that one? | `Campaign.diplomacyWith(a.id, b.id).isProtectorate` | `Faction.protectorId` (it sits on `Faction.aiStats()`, not on the faction) |
+| Where an army stands | `Army.tileX`, `Army.tileY` | `Army.x` (characters, forts and ports have `x`) |
+| A unit type by name | `::units.get(name)` | `::units.byName` (does not exist) |
+| The leader as a person on the map | `Faction.leader.character` | `Faction.leader` alone, which is his record |
+| Who leads an army | `Army.leader`, null for an army without a general | assuming every army has one |
+| A capital | `Faction.capital`, null for a realm without towns | reading it unchecked |
+
+Only Medieval II has `Faction.annexVassal` and `Campaign.declareVictory`. `Faction.religionId` and `Faction.kingsPurse`
+exist on Rome but always read 0.
+`::dlvaGame` gives Rome's way for faith (`creedOf`) and income (`purseOf`).
 
 ### Confirm a console command before counting it
 
@@ -86,7 +108,7 @@ local function console(verb, rest, confirm = null) {
     try {
         local said = ::game.runConsoleCommand(verb, rest); ran = true
         if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) {}
+    } catch (e) { log(verb + ": " + e) }
     if (ran && (confirm == null || confirm())) return true
     try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { ran = false }
     if (ran && (confirm == null || confirm())) return true
@@ -104,7 +126,7 @@ A `Settlement` has `tileX`/`tileY`; `x`/`y` belong to characters, forts and port
 - Without a `confirm`, success only means that the command ran.
 - `confirm` has to read something that changes at once. If the change shows up later, the second path repeats the
   command, which matters for money and new units.
-- Used in `faith_leaders_and_holy_wars`, `faith_yearly_practices`, `culture_mechanics` and `military_orders_events`.
+- My own scripts no longer need this: they use direct calls. Keep it for a command that has no call of its own.
 
 ## 5. UI
 
@@ -114,6 +136,9 @@ A `Settlement` has `tileX`/`tileY`; `x`/`y` belong to characters, forts and port
 - In the classic UI the daRg scene only runs while something holds it: `hud.keepScene(true)` in
   ui/main.nut (docs/ui_main_patch.md).
 - Native UI cannot be created by script, only read and repositioned.
+- `UiElement.close()` on the battle report (`post_battle_scroll`) shuts it without the work its seal does, and the turn
+  never goes on. Press the seal instead: the report's child without a name, with `press()`.
+- `campaignTick` stands still while a diplomacy or battle screen waits for the player. A panel's own frame still runs.
 
 ## 6. Data-file switches you may need
 

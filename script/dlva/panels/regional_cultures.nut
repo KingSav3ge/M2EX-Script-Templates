@@ -7,41 +7,37 @@
 // rulers. Has a panel page.
 //
 // SETTINGS
+//   On or off: "regional_cultures" in dlva/scripts.nut.
 //   REGION_RC (region -> regional culture), culture data, CFG.clashTurns. EDB side uses hidden resources
 //   per region (rcg_/rcs_ tags) because regional counters do not exist.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaUI
 //
-// Culture depth - the peoples of the realm  M2EX squi
-// module in <game>\script\modules\. The tables below were generated;
-// here you edit them directly.
+// NOTES
+//   Each regional culture carries an ethos and up to three traditions,
+//   applied as building effects in its own regions (EDB, core
+//   buildings, gated on the region's rcg/rcs tags), and a cultural regiment
+//   recruited there by realms that own the unit.
+//   Culture clash: once a year a town of a regional culture that sits outside the
+//   ruling realm's culture family gets a turn of unrest, until it has been held
+//   CFG.clashTurns turns (20 years).
+//   Screen: "Peoples of the Realm" page of the panel kit.
 //
-// Each regional culture carries an ethos and up to three traditions,
-// applied as building effects in its own regions (EDB, core
-// buildings, gated on the region's rcg/rcs tags), and a cultural regiment
-// recruited there by realms that own the unit.
-// Culture clash: once a year a town of a regional culture that sits outside the
-// ruling realm's culture family gets a turn of unrest, until it has been held
-// CFG.clashTurns turns (20 years).
-// Screen: "Peoples of the Realm" page of the panel kit.
-// Console: sq ::dlva_peoples_toggle()  sq ::dlva_peoples_probe()
-// Log lines start with "[PEOPLES]".
+// CONSOLE
+//   sq ::dlva_peoples_toggle()
+//   sq ::dlva_peoples_probe()
+//   Log: "[PEOPLES]".
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { asText, catcher, cultureOf, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, turnNow } = require("dlva.lib")
 local P = "[PEOPLES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
-local CFG = { clashTurns = T4(80), clashTurmoil = 1 }   // 20 years
+local log = logger(P)
+local missed = catcher(P)
+local CFG = { clashTurns = quartersInTurns(80), clashTurmoil = 1 }   // 20 years
 
 // ======================================================================== MODDER DATA
 // REGION_RC: region (as named in descr_regions.txt) -> the people who live there (a key of RC). A region with
@@ -106,42 +102,22 @@ local RC = {
 
 local state = { lastTurn = -1, regionName = {} }
 local function turn() {
-    try { return ::game.turnNumber() } catch (e) {}
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    return 0
-}
-local function factions() {
-    local out = []
-    try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local function cultureOf(f) {
-    local id = null
-    try { id = f.cultureId } catch (e) {}
-    if (id == null) try { id = f.record.cultureId } catch (e) {}
-    if (id == null) return null
-    try { return ::game.cultureName(id).tolower() } catch (e) { return null }
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
 local function settlements(f) {
     local out = []
-    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null) out.append(s) } } catch (e) {}
+    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null) out.append(s) } } catch (e) { missed(e) }
     return out
 }
 local function rcOf(st) {
-    local id = null; try { id = st.regionId } catch (e) { return null }
-    if (!(id in state.regionName)) { local n = null; try { n = ::stratMap.region(id).name } catch (e) {} state.regionName[id] <- n }
+    local id = null; try { id = st.regionId } catch (e) { missed(e); return null }
+    if (!(id in state.regionName)) { local n = null; try { n = ::stratMap.region(id).name } catch (e) { missed(e) } state.regionName[id] <- n }
     local n = state.regionName[id]
     return (n != null && n in REGION_RC) ? REGION_RC[n] : null
 }
-local function held(st) { try { return st.turnsOwned } catch (e) { return 0 } }
-local function addTurmoil(st, n) { try { ::dlvaGame.addUnrest(st, n) } catch (e) {} }
+local function held(st) { try { return st.turnsOwned } catch (e) { missed(e); return 0 } }
+local function addTurmoil(st, n) { try { ::dlvaGame.addUnrest(st, n) } catch (e) { missed(e) } }
 
 // ---------------------------------------------------------------- culture clash
 local function onTurn() {
@@ -161,10 +137,10 @@ local function onTurn() {
                 if (me != null && fname(me) == n) mine++
             }
         }
-        if (mine > 0) try { ::dlvaUI.kit.toast(mine + " towns of other peoples resent your rule this year.", 500) } catch (e) {}
+        if (mine > 0) try { ::dlvaUI.kit.toast(mine + " towns of other peoples resent your rule this year.", 500) } catch (e) { missed(e) }
     } catch (e) { log("turn failed: " + e) }
 }
-::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { onTurn() } })
+::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { missed(x); onTurn() } })
 ::events.on("turnChanged", @(...) onTurn())
 
 // ---------------------------------------------------------------- screen
@@ -213,10 +189,10 @@ try {
         tip = "The regional peoples you rule, their traditions and their mood", draw = drawScreen })
 } catch (e) { log("panel kit unavailable: " + e) }
 
-function dlva_peoples_toggle() { try { return ::dlvaUI.kit.toggle("peoples") } catch (e) { return false } }
+function dlva_peoples_toggle() { try { return ::dlvaUI.kit.toggle("peoples") } catch (e) { missed(e); return false } }
 function dlva_peoples_probe() {
     local me = playerFaction()
-    log("player " + S(fname(me)) + " culture " + S(cultureOf(me)))
+    log("player " + asText(fname(me)) + " culture " + asText(cultureOf(me)))
     foreach (r in buildRows(me)) log(r.rc + ": " + r.towns + " towns, " + r.unsettled + " restless")
     return "see system.log.txt"
 }

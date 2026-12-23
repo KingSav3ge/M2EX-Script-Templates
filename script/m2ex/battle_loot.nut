@@ -1,20 +1,28 @@
 // ============================================================================
-// battle_loot.nut
+// m2ex/battle_loot.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // After a won battle each surviving unit may improve its weapons or armour from captured gear. The chance
 // rises with how decisive the victory was and with the unit's experience. Every faction plays by the same rule.
 //
 // SETTINGS
-//   CONFIG below. LIVE = false (the default) only writes to the log what would be given.
+//   On or off, or log only: "battle_loot" in dlva/scripts.nut.
+//   CONFIG below. It starts on "log".
 //   The engine limits how far a unit can be upgraded, so a unit already at its best is passed over.
 //
-// Console: sq ::dlva_loot_status()   Log: "[LOOT]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// CONSOLE
+//   sq ::dlva_loot_status()
+//   Log: "[LOOT]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, isPlayer, logger, mode } = require("dlva.lib")
+local LIVE = mode("battle_loot") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
+local log = logger("[LOOT] ")
+local missed = catcher("[LOOT] ")
 local CONFIG = {
-    LIVE = false,
-    MOD = null,                 // your mod folder name; null runs under any mod
     CHANCE = { close = 3, average = 6, clear = 10, crushing = 20 },   // percent for each unit
     PER_CHEVRON = 1,            // percent more for each point of experience (0-9)
     ARMOUR_SHARE = 50,          // of 100 finds, how many are armour; the rest are weapons
@@ -26,15 +34,9 @@ local CONFIG = {
 
 local LEVELS = { [0] = "close", [1] = "average", [2] = "clear", [3] = "crushing" }
 local rand = null
-try { rand = require("math").rand } catch (e) {}
+try { rand = require("math").rand } catch (e) { missed(e) }
 local DONE = { battles = 0, given = 0 }
-local function log(m) { try { println("[LOOT] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
 local function roll(pct) { return rand != null && rand() % 100 < pct }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 // How the battle went for this faction: null unless it won, else how decisive the victory was. battle.recent() is the
 // battle that has just closed. (Game.evaluateCondition is no use here: some engine builds skip the condition's first word,
 // so "WonBattle" came out true for the losers as well.)
@@ -48,7 +50,7 @@ local function victory(f) {
                 return s.result == 2 && s.success in LEVELS ? LEVELS[s.success] : null
             }
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return null
 }
 // Raise one level and read it back: the engine refuses a level the unit cannot have.
@@ -57,15 +59,14 @@ local function raise(u, what) {
         local was = u[what]
         u[what] = was + 1
         return u[what] > was
-    } catch (e) { return false }
+    } catch (e) { missed(e); return false }
 }
 
 ::events.on("PostBattle", function(e) {
-    if (!active()) return
     local army = null, f = null
-    try { army = e.characterRecord.character.army; f = army.faction } catch (x) { return }
+    try { army = e.characterRecord.character.army; f = army.faction } catch (x) { missed(x); return }
     if (army == null || f == null) return
-    try { if (army.isNavy) return } catch (x) {}
+    try { if (army.isNavy) return } catch (x) { missed(x) }
     if (f.name == "slave" ? !CONFIG.REBELS : (!isPlayer(f) && !CONFIG.AI)) return
     local how = victory(f), given = 0
     if (how == null) return
@@ -74,13 +75,13 @@ local function raise(u, what) {
         local u = army.unit(i)
         if (u == null) continue
         local pct = CONFIG.CHANCE[how]
-        try { pct += u.experience * CONFIG.PER_CHEVRON } catch (x) {}
+        try { pct += u.experience * CONFIG.PER_CHEVRON } catch (x) { missed(x) }
         if (!roll(pct)) continue
         local first = roll(CONFIG.ARMOUR_SHARE) ? "armourLevel" : "weaponLevel"
         local other = first == "armourLevel" ? "weaponLevel" : "armourLevel"
         local name = "?"
-        try { name = u.type.name } catch (x) {}
-        if (!CONFIG.LIVE) { given++; log("dry run: " + f.name + ", " + name + " would gain " + first + " (" + how + " victory)"); continue }
+        try { name = u.type.name } catch (x) { missed(x) }
+        if (!LIVE) { given++; log("dry run: " + f.name + ", " + name + " would gain " + first + " (" + how + " victory)"); continue }
         local got = raise(u, first) ? first : (raise(u, other) ? other : null)
         if (got == null) continue
         given++
@@ -89,8 +90,8 @@ local function raise(u, what) {
     DONE.given += given
 })
 ::dlva_loot_status <- function() {
-    local t = DONE.battles + " battles won, " + DONE.given + (CONFIG.LIVE ? " units improved" : " units would have improved (dry run)") + " this session"
+    local t = DONE.battles + " battles won, " + DONE.given + (LIVE ? " units improved" : " units would have improved (dry run)") + " this session"
     log(t)
     return t
 }
-log("loaded" + (CONFIG.LIVE ? "" : " (dry run)"))
+log("loaded" + (LIVE ? "" : " (dry run)"))

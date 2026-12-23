@@ -2,57 +2,55 @@
 // dlva/panels/prestige_victories.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Prestige victories on top of descr_win_conditions (the engine has no scripted 'you win'): hegemony
+// Prestige victories on top of descr_win_conditions (they do not end the campaign): hegemony
 // share of a macro-region, holy cities, faith leadership, trade hubs, imperial crowns, endurance; paid
 // once, trait on the leader, panel.
 //
+// Its traits are ready to paste: data/script_traits (README there).
+//
 // SETTINGS
+//   On or off: "prestige_victories" in dlva/scripts.nut.
 //   HEG/HUBS/CROWNS tables, CFG turns, trait names.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaUI, ::dlvaVictoriesVolatile, ::persistent.dlvaFaiths, ::persistent.dlvaVictories
 //
-// Victories - prestige victories beyond descr_win_conditions.
-// M2EX squi module: lives in <game>\script\modules\ and is required by
-// script\main.nut once the campaign map is up. The
-// tables below were generated from data files; here you edit them directly.
+// NOTES
+//   Prestige victories beyond descr_win_conditions.
 //
-// The engine has no scripted "you win", so these are prestige victories: each is
-// won once per faction, announced (popup for the player, news for all), paid
-// once in florins, recorded in the save, and its title trait sits on whoever
-// leads the faction now.
+//   These do not end the campaign. Each is
+//   won once per faction, announced (popup for the player, news for all), paid
+//   once in florins, recorded in the save, and its title trait sits on whoever
+//   leads the faction now.
 //
-// Hegemony:   own HEG.share of the settlements of a macro-region (at least HEG.min).
-// Holy cities: hold every holy city of your faith for CFG.holyTurns turns.
-// Faith leadership: hold your faith's leader seat (faith_leaders_and_holy_wars module) for
-//             CFG.faithTurns turns.
-// Trade:      hold HUBS.min trade hubs and keep HUBS.money florins for HUBS.turns turns.
-// Crowns:     hold every region of an imperial crown.
-// Endurance:  still holding land in the year CFG.enduranceYear.
+//   Hegemony:   own HEG.share of the settlements of a macro-region (at least HEG.min).
+//   Holy cities: hold every holy city of your faith for CFG.holyTurns turns.
+//   Faith leadership: hold your faith's leader seat (faith_leaders_and_holy_wars module) for
+//               CFG.faithTurns turns.
+//   Trade:      hold HUBS.min trade hubs and keep HUBS.money florins for HUBS.turns turns.
+//   Crowns:     hold every region of an imperial crown.
+//   Endurance:  still holding land in the year CFG.enduranceYear.
 //
-// Screen: the crown medallion on the right edge of the campaign map, or console
-//         sq ::dlva_victories_toggle().  Probe: sq ::dlva_victories_probe()
-// Log lines start with "[VICTORY]". Save state: ::persistent.dlvaVictories.
+//   Screen: the crown medallion on the right edge of the campaign map, or console
+//           sq ::dlva_victories_toggle().  Probe: sq ::dlva_victories_probe()
+//
+// CONSOLE
+//   Log: "[VICTORY]". Save state: ::persistent.dlvaVictories.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { addMoney, alive, asText, catcher, displayName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, setTrait, turnNow, yearNow } = require("dlva.lib")
 local P = "[VICTORY] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
+local log = logger(P)
+local missed = catcher(P)
 local ui = { canvas = 0, open = false, tab = 0, font = null, title = null, toast = null, toastFrames = 0, pending = null, scroll = 0 }
 
 // ---------------------------------------------------------------- settings
 local CFG = {
-    holyTurns = T4(8),          // 2 years
-    faithTurns = T4(40),        // 10 years
+    holyTurns = quartersInTurns(8),          // 2 years
+    faithTurns = quartersInTurns(40),        // 10 years
     enduranceYear = 1300,       // "Survivor of the Age": still holding land in this year
     enduranceTurn = 480,        // used only when the campaign's year cannot be read
     eventPicture = "points",    // eventpics token for the popup
@@ -107,12 +105,8 @@ local function store() {
     return ::dlvaVictoriesVolatile
 }
 // The campaign's year, and the year it began; null / the first year seen when the engine cannot say.
-local function yearNow() {
-    try { local y = ::Campaign.current().year; if (y != null && y > 0) return y.tointeger() } catch (e) {}
-    return null
-}
 local function startYear() {
-    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) {}
+    try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) { missed(e) }
     local s = store()
     if (!("year0" in s)) { local y = yearNow(); if (y == null) return 0; s.year0 <- y }
     return s.year0
@@ -126,55 +120,15 @@ local function news(text) {
 
 // ---------------------------------------------------------------- game access
 function dlva_victories_turn() {
-    try { return ::game.turnNumber() } catch (e) {}
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    return 0
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
-local function factions() {
-    local out = []
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) }
-    } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function alive(f) {
-    if (f == null) return false
-    try { if (!f.valid) return false } catch (e) {}
-    try { if (f.isDead) return false } catch (e) {}
-    try { return f.settlementCount > 0 } catch (e) {}
-    return true
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
 local function faithOf(f) {
     if (f == null) return null
     { local n = ::dlvaGame.creedOf(f); if (n != null) return n }   // the faith on Medieval II; the belief, else the culture, on Rome
     return null
 }
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local function displayName(f) {
-    local n = fname(f)
-    try { local t = f.displayName; if (t != null && t != "") return t } catch (e) {}
-    try { local t = ::game.stratText(n.toupper()); if (t != null && t != "") return t } catch (e) {}
-    return n
-}
 local function shownName(n) { foreach (f in factions()) if (fname(f) == n) return displayName(f); return n }
-local function money(f) { try { return f.money } catch (e) { return 0 } }
-local function console(verb, rest) {
-    // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
-    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) {}
-    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) {}
-    return false
-}
-local function addMoney(f, amount) {
-    try { local n = f.money + amount; f.money = n; if (f.money == n) return } catch (e) {}
-    console("add_money", fname(f) + " " + amount)
-}
 
 // region name -> owner name, rebuilt once per turn
 local OWN = { map = {} }   // table field, so closures see the rebuilt map
@@ -186,13 +140,12 @@ local function scanOwners() {
             local r = ::stratMap.region(i)
             if (r == null) continue
             local nm = null, o = null
-            try { nm = r.name } catch (e) {}
+            try { nm = r.name } catch (e) { missed(e) }
             if (nm == null) continue
             local s = null
-            try { s = r.settlement } catch (e) {}
-            if (s == null) try { s = r.settlementAt(0) } catch (e) {}
-            if (s != null) try { o = s.owner } catch (e) {}
-            if (o == null) try { o = r.faction } catch (e) {}
+            try { s = r.settlement } catch (e) { missed(e) }
+            if (s != null) try { o = s.owner } catch (e) { missed(e) }
+            if (o == null) try { o = r.faction } catch (e) { missed(e) }
             owners[nm] <- fname(o)
         }
     } catch (e) { log("region scan failed: " + e) }
@@ -230,7 +183,7 @@ local function award(f, key, kind, title, body) {
         local text = body + (amount > 0 ? ("\n\nThe treasury receives " + amount + " florins.") : "")
         local shown = false
         try { if ("showHistoricEvent" in ::game) shown = ::game.showHistoricEvent(CFG.eventPicture, title, text) } catch (e) { log("popup failed: " + e) }
-        try { ::dlvaUI.kit.toast("Victory: " + title, 600) } catch (e) {}
+        try { ::dlvaUI.kit.toast("Victory: " + title, 600) } catch (e) { missed(e) }
     }
 }
 
@@ -238,28 +191,18 @@ local function award(f, key, kind, title, body) {
 local TRAIT = { hegemony = "DLVA_Hegemon", holy = "DLVA_HolyCitiesKeeper", faith = "DLVA_FaithSteward",
                 trade = "DLVA_MerchantPrince", crown = "DLVA_ImperialCrown", endurance = "DLVA_Enduring" }
 local TRAIT_MAX = { hegemony = 3, holy = 1, faith = 1, trade = 1, crown = 2, endurance = 1 }
-local function setTrait(rec, trait, level) {
-    if (rec == null) return
-    local cur = 0
-    try { cur = rec.traitLevel(trait) } catch (e) {}
-    if (cur == level) return
-    try {
-        if (level <= 0) rec.removeTrait(trait)
-        else rec.addTrait(trait, level)
-    } catch (e) { log("trait " + trait + " " + level + " failed: " + e) }
-}
 local function applyTraits(f) {
     local fn = fname(f), counts = {}
     foreach (k, v in wonTable(fn)) counts[v.kind] <- ((v.kind in counts) ? counts[v.kind] : 0) + 1
     local leaderRec = null
-    try { leaderRec = f.leader } catch (e) {}
+    try { leaderRec = f.leader } catch (e) { missed(e) }
     try {
         for (local i = 0; i < f.characterRecordCount; i++) {
             local rec = f.characterRecord(i)
             if (rec == null) continue
-            try { if (!rec.valid) continue } catch (e) {}
+            try { if (!rec.valid) continue } catch (e) { missed(e) }
             local isL = false
-            try { isL = rec.isLeader() == true } catch (e) { try { isL = leaderRec != null && rec.index == leaderRec.index } catch (e2) {} }   // isFactionLeader does not exist
+            try { isL = rec.isLeader() == true } catch (e) { try { isL = leaderRec != null && rec.index == leaderRec.index } catch (e2) { missed(e2) } }   // isFactionLeader does not exist
             foreach (kind, trait in TRAIT) {
                 local n = (kind in counts) ? counts[kind] : 0
                 local lvl = 0
@@ -300,11 +243,11 @@ local function checkFaction(f, t) {
     // faith leadership (faith_leaders_and_holy_wars module)
     local lead = false
     try {
-        local fs = ::persistent.dlvaFaiths
+        local fs = "dlvaFaiths" in ::persistent ? ::persistent.dlvaFaiths : { leaders = {} }     // only with faith_leaders_and_holy_wars
         if (faith != null && (faith in fs.leaders) && fs.leaders[faith].faction == fn) lead = true
-    } catch (e) {}
+    } catch (e) { missed(e) }
     if (streak(fn, "faith", lead) >= CFG.faithTurns)
-        award(f, "faith_" + S(faith), "faith", "Steward of the Faith",
+        award(f, "faith_" + asText(faith), "faith", "Steward of the Faith",
               "For ten years your realm has held the leading seat of your faith. Its office and its faithful are bound to your house.")
     // trade
     local hubs = countHeld(HUBS.regions, fn)
@@ -335,7 +278,7 @@ local function onTurn() {
         if (!alive(f)) continue
         local fn = fname(f)
         if (fn == null || fn == "slave") continue
-        try { checkFaction(f, t); applyTraits(f) } catch (e) { log("check " + S(fn) + " failed: " + e) }
+        try { checkFaction(f, t); applyTraits(f) } catch (e) { log("check " + asText(fn) + " failed: " + e) }
     }
     if (SEED.on) {
         s.seeded <- t; SEED.on = false
@@ -349,7 +292,7 @@ local function onTurn() {
         }
     }
 }
-::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { onTurn() } })
+::events.on("FactionTurnStart", function(e) { try { if (isPlayer(e.faction)) onTurn() } catch (x) { missed(x); onTurn() } })
 ::events.on("turnChanged", @(...) onTurn())
 
 // ---------------------------------------------------------------- progress for the screen
@@ -383,7 +326,7 @@ local function progress(f) {
     }
     local kf = fn + "|faith", kt = fn + "|trade"
     local ft = (kf in st) ? st[kf] : 0, tt = (kt in st) ? st[kt] : 0, hubs = countHeld(HUBS.regions, fn), cash = money(f)
-    rows.append({ won = hasWon(fn, "faith_" + S(faith)), kind = "faith", faith = faith, label = "Steward of the Faith", sub = "Lead your faith for ten years",
+    rows.append({ won = hasWon(fn, "faith_" + asText(faith)), kind = "faith", faith = faith, label = "Steward of the Faith", sub = "Lead your faith for ten years",
                   value = ft + " / " + CFG.faithTurns + " turns as faith leader", frac = frac(ft, CFG.faithTurns), sort = 60,
                   tip = "Hold your faith's leading seat for " + CFG.faithTurns + " turns in a row. Reward " + CFG.reward.faith + " florins." })
     rows.append({ won = hasWon(fn, "trade"), kind = "trade", label = "Master of the Trade Routes", sub = "Hold the great markets with a full treasury",
@@ -477,7 +420,7 @@ try {
 } catch (e) { log("panel kit unavailable: " + e) }
 
 // ---------------------------------------------------------------- console helpers
-function dlva_victories_toggle() { try { return ::dlvaUI.kit.toggle("victories") } catch (e) { return false } }
+function dlva_victories_toggle() { try { return ::dlvaUI.kit.toggle("victories") } catch (e) { missed(e); return false } }
 function dlva_victories_probe() {
     scanOwners()
     local missing = 0
