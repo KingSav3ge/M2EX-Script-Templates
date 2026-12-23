@@ -79,7 +79,7 @@ local function finish(f, c, run, won, why) {
         I().chronicle(who + " of " + I().fname(f) + " is hailed " + c.title + ".")
         try { ::dlvaUI.kit.toast("Victory: " + c.title, 600) } catch (e) { missed(e) }
     } else {
-        I().show("POINTS", "The campaign of " + who + " is over", why + " The great design is left unfinished, but the realm goes on.", false, -1, -1, [f.id])
+        I().show("POINTS", who + ": an unfinished design", why + " The great design is left unfinished, but the realm goes on.", false, -1, -1, [f.id])
         I().chronicle("The campaign of " + who + " ended unfinished: " + why)
     }
     log(c.id + " " + run.state + (why == "" ? "" : ": " + why))
@@ -94,7 +94,7 @@ local function step(q) {
             local r = leader(p)
             if (r == null || !named(r, c.ruler) || year > c.by) { S[c.id] <- { key = "", state = "never", name = "" }; continue }
             S[c.id] <- { key = keyOf(r), state = "open", name = nameOf(r) }
-            I().show("POINTS", "The campaign of " + nameOf(r), c.text + "\n\nHold " + goal(c) + " by " + c.by + " while " + nameOf(r) + " lives and rules. " +
+            I().show("POINTS", nameOf(r) + ": the great design", c.text + "\n\nHold " + goal(c) + " by " + c.by + " while " + nameOf(r) + " lives and rules. " +
                 "If he dies first, the campaign is lost, though the realm goes on.", false, -1, -1, [p.id])
             log(c.id + " started for " + nameOf(r))
             continue

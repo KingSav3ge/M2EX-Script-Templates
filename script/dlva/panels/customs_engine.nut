@@ -138,7 +138,7 @@ local function shownRec(r) {
 local function kin(r) { try { return r.isFamilyMember } catch (e) { missed(e); return false } }
 local function generals(f) {
     local out = []
-    foreach (r in records(f)) { local a = null; try { a = r.character.army } catch (e) { missed(e) } if (a != null) out.append(r) }
+    foreach (r in records(f)) { if (r.character != null && r.character.army != null) out.append(r) }
     return out
 }
 local function createUnit(s, unit) { local a = garrisonOf(s); return a != null && addUnits(a, [unit]) == 1 }

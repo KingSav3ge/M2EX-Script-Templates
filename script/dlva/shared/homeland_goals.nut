@@ -150,7 +150,7 @@ local function updateFaction(faction) {
         if (regionNamed(p.home) == null) { bad++; log("NOT FOUND region " + p.home + " (" + name + ")") }
         try { if (::Campaign.current().factionByName(name) == null) { bad++; log("NOT FOUND faction " + name) } } catch (e) { missed(e) }
     }
-    try { foreach (k, v in ::persistent.dlvaHomelands) log(k + ": last year paid " + v.lastYear + ", goal " + (v.completed == 1 ? "done" : "open")) } catch (e) { missed(e) }
+    if ("dlvaHomelands" in ::persistent) try { foreach (k, v in ::persistent.dlvaHomelands) log(k + ": last year paid " + v.lastYear + ", goal " + (v.completed == 1 ? "done" : "open")) } catch (e) { missed(e) }
     return bad + " bad names"
 }
 log("loaded")

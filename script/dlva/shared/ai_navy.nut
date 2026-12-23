@@ -77,13 +77,19 @@ local function all_fleets() {
     }
     return out
 }
-// every port, read once a round: { port, x, y }
+// A coastal town without a port building is a fishing village: it has no dock, no fleet can lie there, and ordering
+// a blockade of it crashes the game.
+local function has_dock(pt) {
+    local level = get(pt, "level")
+    return level != null && level != ::Enum.PortLevel.fishingVillage
+}
+// every port with a dock, read once a round: { port, x, y }
 local function all_ports() {
     local out = [], c = openCampaign(), n = whole(get(c, "portCount"))
     for (local i = 0; i < n; i++) {
         local pt = null
         try { pt = c.port(i) } catch (e) { warn_once("port", "ports not readable: " + e); break }
-        if (pt == null) continue
+        if (pt == null || !has_dock(pt)) continue
         out.append({ port = pt, x = whole(get(pt, "x")), y = whole(get(pt, "y")) })
     }
     return out
@@ -143,7 +149,7 @@ local function pick_home(f, fl) {
     for (local i = 0; i < n; i++) {
         local pt = null
         try { pt = f.port(i) } catch (e) { warn_once("fport", "own ports not readable: " + e); break }
-        if (pt == null) continue
+        if (pt == null || !has_dock(pt)) continue
         local dk = null
         try { dk = pt.dockX() } catch (e) { missed(e) }
         if (dk == null) continue

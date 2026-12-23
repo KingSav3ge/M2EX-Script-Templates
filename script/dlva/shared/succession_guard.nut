@@ -44,7 +44,7 @@ let { catcher, fname, logger, sameRecord, turnNow } = require("dlva.lib")
 local P = "[HEIR] "
 local log = logger(P)
 local missed = catcher(P)
-local function nameOf(r) { try { return r.fullName } catch (e) { missed(e); return "?" } }
+local function nameOf(r) { return r == null ? "nobody" : r.fullName }
 
 local function lives(r) {
     if (r == null) return false

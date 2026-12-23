@@ -92,11 +92,11 @@ local function candidates(f) {
             list.append({ u = u, key = (merc ? 0 : 100000) + u.experience * 10000 - cost })
         }
         list.sort(@(x, y) x.key <=> y.key)
-        if (a.inSettlement() != null) {
-            local more = a.unitCount - CFG.keep         // a garrison keeps its last CFG.keep units, the steadiest
-            if (more <= 0) continue
-            if (list.len() > more) list = list.slice(0, more)
-        }
+        // a garrison keeps its last CFG.keep units, the steadiest; an army in the field keeps one, as an army of nobody
+        // is an error in the engine
+        local more = a.unitCount - (a.inSettlement() != null ? CFG.keep : 1)
+        if (more <= 0) continue
+        if (list.len() > more) list = list.slice(0, more)
         out.extend(list)
     }
     out.sort(@(x, y) x.key <=> y.key)

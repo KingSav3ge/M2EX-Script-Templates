@@ -65,6 +65,8 @@ local function I() { return ::dlvaInc }
 local function st() { return I().store("ventures", { adopted = {}, farm = {}, owners = {}, venture = {}, line = {}, envoy = {}, lastEnvoy = -100 }) }
 local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { missed(e); return null } }
 local function knows(f, tid) {
+    // the technology script keeps this table; it is not there before its first turn or when that script is off
+    if (!("dlvaTech" in ::persistent)) return false
     try { local h = ::persistent.dlvaTech.has; return f.name in h && tid in h[f.name] } catch (e) { missed(e); return false }
 }
 local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { missed(e); return "" } }
@@ -286,7 +288,7 @@ local function ransomNote(kind, e) {
         if (!("dlvaInc" in getroottable())) return
         local who = "", what = ""
         try { who = I().fname(e.faction) } catch (x) { missed(x) }
-        try { what = e.character.record.fullName } catch (x) { missed(x) }
+        try { if (e.characterRecord != null) what = e.characterRecord.displayName } catch (x) { missed(x) }
         I().chronicle(kind + (who != "" ? " (" + who + ")" : "") + (what != "" ? ": " + what : "") + ".")
     } catch (x) { log("ransom note failed: " + x) }
 }

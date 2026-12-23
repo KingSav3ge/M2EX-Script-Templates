@@ -188,12 +188,13 @@ local function calm(f) {
 }
 local ACTS = [
     { id = "feast", name = "Call the lords to council", what = "Every lord with a command gains one loyalty.", none = "No lord needs winning over",
-      who = lords, each = CFG.feast, unit = " lords",
+      who = lords, each = CFG.feast, one = " lord", many = " lords",
       run = winOver },
     { id = "pardon", name = "Proclaim a general pardon", what = "Unrest left by war and revolt ends three turns sooner in every town.", none = "No town is in turmoil",
-      who = restless, each = CFG.pardon, unit = " towns",
+      who = restless, each = CFG.pardon, one = " town", many = " towns",
       run = calm }
 ]
+local function counted(n, c) { return n + (n == 1 ? c.one : c.many) }
 local function act(f, c) {
     local cost = c.who(f).len() * c.each
     if (cost <= 0 || f.money < cost || waitLeft(f, c.id) > 0) return
@@ -202,7 +203,7 @@ local function act(f, c) {
     if (n == 0) { view.note = "Nothing came of it, and nothing was spent."; view.good = false; return }
     f.money = f.money - n * c.each
     spendTurn(f, c.id)
-    view.note = c.name + ": " + n + c.unit + ", for " + (n * c.each) + " florins."; view.good = true
+    view.note = c.name + ": " + counted(n, c) + ", for " + (n * c.each) + " florins."; view.good = true
     I().chronicle(view.note)
 }
 local function drawCouncil(a) {
@@ -216,7 +217,7 @@ local function drawCouncil(a) {
         k.card(a.x, y, a.w, 104)
         k.text(c.name, a.x + 16, y + 12, 19, k.C.gold)
         k.text(c.what, a.x + 16, y + 42, 15, k.C.body)
-        k.text(why != "" ? why : n + c.unit + ", " + cost + " florins", a.x + 16, y + 68, 15, why == "" ? k.C.good : k.C.warn)
+        k.text(why != "" ? why : counted(n, c) + ", " + cost + " florins", a.x + 16, y + 68, 15, why == "" ? k.C.good : k.C.warn)
         if (k.button("Proclaim", a.x + a.w - 166, y + 33, 150, 38, why == "", null, false, "act" + c.id)) k.pending.append(function() { act(f, it) })
         y += 116
     }

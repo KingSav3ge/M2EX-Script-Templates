@@ -706,7 +706,7 @@ local function coast_of(f, nm) {
     }
     foreach (on, o in owners) if (at_war(f, o)) {
         c.seaWar = true
-        try { if (!f.isNeighbourFaction(o.id)) c.overseas = true } catch (e) { missed(e) }
+        try { if (!f.isNeighbourFaction(o)) c.overseas = true } catch (e) { missed(e) }
     }
     try { if (truthy(f.ai.ltgd.planningNavalInvasion)) c.overseas = true } catch (e) { missed(e) }
     return c
