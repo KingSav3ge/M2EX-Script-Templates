@@ -10,13 +10,15 @@
 //     local missed = catcher("[MY SCRIPT] ")    // catch (e) { missed(e) } instead of catch (e) {}
 //
 // SETTINGS
-//   VERBOSE: false (default) prints an error that was caught only when it names a member the engine does not have, which
+//   VERBOSE: false (default) prints an error that was caught only when it names a member the engine does not have,
+//   which
 //   means a typing mistake or a changed engine. true prints every kind of caught error, once each.
-//
-// Caught errors are never thrown away: sq ::dlva_missed() lists them all, with a count, whatever VERBOSE says.
 //
 // NEEDS
 //   ::dlvaGame (dlva/game_core.nut)
+//
+// NOTES
+//   Caught errors are never thrown away: sq ::dlva_missed() lists them all, with a count, whatever VERBOSE says.
 // ============================================================================
 require("dlva.game_core")
 let math = require("math")
@@ -250,8 +252,9 @@ local function raiseArmy(f, first, last, age, x, y, units, guardType = null) {
 // ------------------------------------------------------------------ the scripts themselves
 // Whether the player has this script switched on (Options in the panel; on when there is no Options page).
 local function switchedOn(id) { return !("dlvaOptionOn" in getroottable()) || ::dlvaOptionOn(id) }
-// Whether the running mod is the one a script is meant for. null means any mod.
-local function rightMod(mod) { return mod == null || mod == "" || ::game.modName() == mod }
+// How a script is set in dlva/scripts.nut: "on", "off" or "log" (change nothing, only write what would happen).
+local SCRIPTS = require("dlva.scripts").RUN
+local function mode(id) { return id in SCRIPTS ? SCRIPTS[id] : "on" }
 local function listen(event, fn) { ::events.on(event, fn) }
 
 return {
@@ -261,5 +264,5 @@ return {
     diplomacy, related, atWar, allied, relate, isVassalOf, vassalize, lordOf,
     regions, regionByName, townOf, townName, towns, capitalOf, give, freeTile,
     characters, records, living, sameRecord, traitLevel, setTrait, ancillary, addUnits, garrisonOf, raiseArmy,
-    switchedOn, rightMod, listen
+    switchedOn, mode, listen
 }

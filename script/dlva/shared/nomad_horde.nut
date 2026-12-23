@@ -1,61 +1,72 @@
 // ============================================================================
-// nomad_horde.nut
+// dlva/shared/nomad_horde.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Steppe factions that lose their last town become roaming hordes instead of dying, using the engine's own
 // Barbarian Invasion horde code (FactionRecord.canHorde and the horde_* sizes, UnitType.canHorde). Limits: hordes per
-// faction, turns per horde, no horde for the player unless allowed, an exclude list. Spawns a horde army if none is left
+// faction, turns per horde, no horde for the player unless allowed, an exclude list. Spawns a horde army if none
+// is left
 // in the field, and nudges an idle horde at the weakest town in reach.
 //
 // SETTINGS
-//   DATA: rebels (the rebel faction name), factions, exclude (slots another script borrows), spawn_age, units (unit types a horde army is topped up with), flag_units (types no
-//   settled faction owns; only these are flagged as horde units), horde sizes, max_rebirths, max_turns, nudge. start_dry true logs only.
-//   For a permanent switch you may also add can_horde and horde_* lines to descr_sm_factions; this script does not need them.
-//
-// nomad horde - a steppe faction that loses its last town becomes a roaming horde instead of dying,
-// then settles again when it takes a town. Built on the engine's own horde system (the Barbarian Invasion
-// code that Medieval II still carries): this module switches it on per faction and adds limits and a nudge.
-//
-// What it does:
-//   1. On every campaign load it sets the descr_sm_factions horde switch (FactionRecord.canHorde) and the horde
-//      size for each faction in DATA.factions. It marks as horde units (UnitType.canHorde) only DATA.flag_units:
-//      units that no faction outside DATA.factions owns. Flagging a unit that a settled faction (or the rebels) also
-//      owns makes the engine log one "[fatal] unit_db.cpp ... horde unit has been assigned to a non-hording faction"
-//      assert per owner, so shared units are never flagged. The engine keeps none of this in the save, so it is set
-//      again on each load. Horde composition otherwise comes from the engine (descr_sm_factions horde_unit lines).
-//   2. The engine does the rest: when such a faction loses its last settlement it turns into a horde
-//      (Faction.isHorde), its strategy AI picks a target region, and the horde settles when it takes a town.
-//   3. Limits: at most DATA.max_rebirths hordes per faction per campaign; a horde that has not settled after
-//      DATA.max_turns turns loses the switch (the engine may then let the faction die); the player's faction
-//      is left alone unless DATA.allow_player is true (the engine's own switch for the same rule is
-//      horde_for_player in descr_ex.txt, where the engine has it). Counts are kept in ::persistent, so they survive a save.
-//   5. Spawn: if a faction turns horde with no led army in the field, one horde army is spawned once per horde at
-//      its last town (Faction.spawnArmy + Army.createUnit, DATA.horde.min_units units from DATA.units it owns) and its
-//      general made leader when the faction has none on the map. Factions in DATA.exclude are never made hordes.
-//      Top-up: once per horde, a horde army smaller than DATA.horde.min_units gets units from DATA.units it owns
-//      (Army.createUnit), so the horde keeps its size without flagging shared unit types.
-//   At load it warns when a horde faction has no living family member besides its leader (it may die anyway).
-//   4. Nudge: if a horde's main army has sat still for DATA.nudge.idle_turns turns, it is sent to besiege the
-//      weakest town in reach that it clearly outnumbers, rebels first - the same calls as the rebel push
-//      (Army.canBesiege, Army.besiegeSettlement). At most DATA.nudge.max_orders such orders a round.
-// DATA.start_dry true: nothing is switched on and no order is given; it logs what it would do.
-// Console: sq ::dlva_horde_dry(true|false)   sq ::dlva_horde_list()
-// Log: "[HORDE]".
-// Idea credit: nomad hordes as in Rome: Total War - Barbarian Invasion and the REX survey.
+//   On or off, or log only: "nomad_horde" in dlva/scripts.nut.
+//   DATA: rebels (the rebel faction name), factions, exclude (slots another script borrows), spawn_age, units
+//   (unit types a horde army is topped up with), flag_units (types no
+//   settled faction owns; only these are flagged as horde units), horde sizes, max_rebirths, max_turns, nudge.
+//   For a permanent switch you may also add can_horde and horde_* lines to descr_sm_factions; this script does not
+//   need them.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
+//
+// NOTES
+//   A steppe faction that loses its last town becomes a roaming horde instead of dying,
+//   then settles again when it takes a town. Built on the engine's own horde system (the Barbarian Invasion
+//   code that Medieval II still carries): this module switches it on per faction and adds limits and a nudge.
+//
+//   What it does:
+//     1. On every campaign load it sets the descr_sm_factions horde switch (FactionRecord.canHorde) and the horde
+//        size for each faction in DATA.factions. It marks as horde units (UnitType.canHorde) only DATA.flag_units:
+//        units that no faction outside DATA.factions owns. Flagging a unit that a settled faction (or the rebels)
+//        also
+//        owns makes the engine log one "[fatal] unit_db.cpp ... horde unit has been assigned to a non-hording
+//        faction"
+//        assert per owner, so shared units are never flagged. The engine keeps none of this in the save, so it is set
+//        again on each load. Horde composition otherwise comes from the engine (descr_sm_factions horde_unit lines).
+//     2. The engine does the rest: when such a faction loses its last settlement it turns into a horde
+//        (Faction.isHorde), its strategy AI picks a target region, and the horde settles when it takes a town.
+//     3. Limits: at most DATA.max_rebirths hordes per faction per campaign; a horde that has not settled after
+//        DATA.max_turns turns loses the switch (the engine may then let the faction die); the player's faction
+//        is left alone unless DATA.allow_player is true (the engine's own switch for the same rule is
+//        horde_for_player in descr_ex.txt, where the engine has it). Counts are kept in ::persistent, so they
+//        survive a save.
+//     5. Spawn: if a faction turns horde with no led army in the field, one horde army is spawned once per horde at
+//        its last town (Faction.spawnArmy + Army.createUnit, DATA.horde.min_units units from DATA.units it owns)
+//        and its
+//        general made leader when the faction has none on the map. Factions in DATA.exclude are never made hordes.
+//        Top-up: once per horde, a horde army smaller than DATA.horde.min_units gets units from DATA.units it owns
+//        (Army.createUnit), so the horde keeps its size without flagging shared unit types.
+//     At load it warns when a horde faction has no living family member besides its leader (it may die anyway).
+//     4. Nudge: if a horde's main army has sat still for DATA.nudge.idle_turns turns, it is sent to besiege the
+//        weakest town in reach that it clearly outnumbers, rebels first - the same calls as the rebel push
+//        (Army.canBesiege, Army.besiegeSettlement). At most DATA.nudge.max_orders such orders a round.
+//   Idea credit: nomad hordes as in Rome: Total War - Barbarian Invasion and the REX survey.
+//
+// CONSOLE
+//   sq ::dlva_horde_dry(true|false)
+//   sq ::dlva_horde_list()
+//   Log: "[HORDE]".
 // ============================================================================
 require("dlva.game_core")
 
 
-let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+let { catcher, far, fname, get, listen, logger, mode, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[HORDE] "
 local say = logger(PREFIX)
 local missed = catcher(PREFIX)
 local DATA = {
     rebels = "slave"
-    start_dry = true
     allow_player = false
     factions = ["mongols", "timurids"]
     exclude = []
@@ -85,7 +96,7 @@ foreach (n in DATA.exclude) NOT[n] <- true
 local FAC = {}
 foreach (n in DATA.factions) if (!(n in NOT)) FAC[n] <- true
 
-local p = { dry = DATA.start_dry != false, warned = {}, units0 = {}, rec0 = {}, round = null, orders = 0, seen = {} }
+local p = { dry = mode("nomad_horde") == "log", warned = {}, units0 = {}, rec0 = {}, round = null, orders = 0, seen = {} }
 
 local warn_once = warner(PREFIX)
 local function put(o, k, v) {

@@ -1,5 +1,5 @@
 // ============================================================================
-// starting_access.nut
+// dlva/shared/starting_access.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Open borders at the start of a campaign. descr_strat can make two realms allies, or vassal and lord, but
@@ -14,8 +14,16 @@
 // HOW TO USE IT
 //   All the data is in CONFIG and PACTS. The engine code below names no faction. The examples are two pacts
 //   of 1080 between stock Medieval II factions.
+//
+// SETTINGS
+//   On or off: "starting_access" in dlva/scripts.nut.
+//
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// CONSOLE
+//   sq ::dlva_access_probe()
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { campaign, catcher, factionByName, logger } = require("dlva.lib")
 local P = "[ACCESS] "
@@ -26,7 +34,6 @@ local CONFIG = {
     VASSALS = true,      // open borders between every vassal and its lord
     ALLIES = false,      // open borders between every pair of allies too
     TRADE = false,       // trade rights for all of these pairs as well
-    MOD = null,          // your mod folder name to run only under it, e.g. "YOUR_MOD_FOLDER"; null runs under any
 }
 // [faction, faction]: open borders both ways at the start
 local PACTS = [
@@ -91,14 +98,12 @@ local function applyAll() {
 
 local RUN = { turn = -1 }
 ::events.on("FactionTurnStart", function(e) {
-    if (CONFIG.MOD != null) { try { if (::game.modName() != CONFIG.MOD) return } catch (x) { missed(x); return } }
     local t = -1
     try { t = campaign().turnNumber } catch (x) { missed(x); return }
     if (t == RUN.turn) return
     RUN.turn = t
     if (t <= CONFIG.LAST_TURN) try { applyAll() } catch (x) { log("failed: " + x) }
 })
-// Console: sq ::dlva_access_probe()
 ::dlva_access_probe <- function() {
     foreach (p in PACTS) {
         local a = factionByName(p[0]), b = factionByName(p[1])

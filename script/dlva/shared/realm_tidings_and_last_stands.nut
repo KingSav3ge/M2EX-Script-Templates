@@ -1,25 +1,30 @@
 // ============================================================================
-// realm_tidings_and_last_stands.nut
+// dlva/shared/realm_tidings_and_last_stands.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // News when a neighbour or ally rises, declines, or has its capital besieged or lost. A beaten AI realm
 // makes one last stand.
 //
 // SETTINGS
+//   On or off: "realm_tidings_and_last_stands" in dlva/scripts.nut.
 //   CFG only. It has no faction data.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine)
 //
-// Tidings and last stands. Needs the event engine (::dlvaInc).
-//   Tidings: the player hears when a neighbour or ally grows fast, shrinks fast, or
-//     has its capital besieged or lost. At most CFG.perQuarter notices a quarter,
-//     capitals first; the rest go to the chronicle only.
-//   Last stand: once per realm, an AI realm that has lost most of its land and is
-//     down to two towns raises its remaining men at its capital, from the troops
-//     that town can recruit.
-// Console: sq ::dlva_tidings_status()   Log: "[TIDINGS]".
+// NOTES
+//     Tidings: the player hears when a neighbour or ally grows fast, shrinks fast, or
+//       has its capital besieged or lost. At most CFG.perQuarter notices a quarter,
+//       capitals first; the rest go to the chronicle only.
+//     Last stand: once per realm, an AI realm that has lost most of its land and is
+//       down to two towns raises its remaining men at its capital, from the troops
+//       that town can recruit.
+//
+// CONSOLE
+//   sq ::dlva_tidings_status()
+//   Log: "[TIDINGS]".
 // ============================================================================
 require("dlva.game_core")
 let { allied, logger, switchedOn } = require("dlva.lib")

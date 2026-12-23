@@ -1,5 +1,5 @@
 // ============================================================================
-// watchtower_placement.nut
+// m2ex/watchtower_placement.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // The player presses a key and clicks a tile to build a watchtower there, with no general on the spot. The
@@ -7,17 +7,21 @@
 // The key or Escape ends it.
 //
 // SETTINGS
+//   On or off: "watchtower_placement" in dlva/scripts.nut.
 //   CONFIG below. The example asks for the base game's town watch or better.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   01_screen_marks.nut and the UI framework.
-// Console: sq ::dlva_tower_mode()   Log: "[TOWERS]".
+//
+// CONSOLE
+//   sq ::dlva_tower_mode()
+//   Log: "[TOWERS]".
 // ============================================================================
 // ======================================================================== MODDER DATA
-let { logger, rightMod } = require("dlva.lib")
+let { logger } = require("dlva.lib")
 local log = logger("[TOWERS] ")
 local CONFIG = {
-    MOD = null,                     // your mod folder name; null runs under any mod
     KEY = "shift+t",
     BUILDING = "town_watch",        // building level the region's town needs, or better; null for none
     BUILDING_NAME = "a Town Watch", // how the box calls it
@@ -27,7 +31,6 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function active() { return rightMod(CONFIG.MOD) }
 // Why no tower can stand here, or null.
 local function why(t, f) {
     local r = ::stratMap.region(t.regionId), s = r == null ? null : r.settlement
@@ -68,7 +71,6 @@ local function click(t) {
 }
 local function toggle() {
     if (MODE.on) { ::dlvaMarks.aim(null); return "off" }
-    if (!active()) return "not this mod"
     MODE.note = null
     ::dlvaMarks.aim({ lines = lines, click = click, stop = function() { MODE.on = false } })
     MODE.on = true

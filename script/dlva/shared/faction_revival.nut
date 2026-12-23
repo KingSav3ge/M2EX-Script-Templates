@@ -1,31 +1,38 @@
 // ============================================================================
-// faction_revival.nut
+// dlva/shared/faction_revival.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Brings a fallen faction back once: the player restores it as an ally from its old capital, or it rises by
 // itself in a restless town.
 //
 // SETTINGS
+//   On or off: "faction_revival" in dlva/scripts.nut.
 //   HOMES (old capital region and field units), CFG prices and delays, and the faith groups in kin().
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine)
-//
-// Faction Revival - fallen realms can return. Needs the event engine (::dlvaInc).
-//   Restore: the player holds the old capital of a dead realm of a kindred faith.
-//     A card offers to restore it for a price: the town is handed back, a new lord
-//     and a small army appear, and the realm returns as an ally.
-//   Exile:   a dead realm may rise by itself when its old capital is held by a
-//     restless lord: rebel held, in turmoil, or of low order under another faith. It must not
-//     be besieged or be a capital. At most one exile returns per quarter.
-//   Limits:  each realm returns once, never sooner than CFG.waitQuarters after its fall.
-// HOMES: faction = [old capital region, field units...]. The rows are the stock campaign's realms.
-// Console: sq ::dlva_revival_status()   sq ::dlva_revival_force("portugal")   Log: "[REVIVE]".
 //
 // ON ROME
 //   Untested in game: a revival writes Faction.status, which REX's API allows. A refused write is undone.
 //   Kinship is by the realm's belief, else its culture.
+//
+// NOTES
+//   Fallen realms can return.
+//     Restore: the player holds the old capital of a dead realm of a kindred faith.
+//       A card offers to restore it for a price: the town is handed back, a new lord
+//       and a small army appear, and the realm returns as an ally.
+//     Exile:   a dead realm may rise by itself when its old capital is held by a
+//       restless lord: rebel held, in turmoil, or of low order under another faith. It must not
+//       be besieged or be a capital. At most one exile returns per quarter.
+//     Limits:  each realm returns once, never sooner than CFG.waitQuarters after its fall.
+//   HOMES: faction = [old capital region, field units...]. The rows are the stock campaign's realms.
+//
+// CONSOLE
+//   sq ::dlva_revival_status()
+//   sq ::dlva_revival_force("portugal")
+//   Log: "[REVIVE]".
 // ============================================================================
 require("dlva.game_core")
 let { catcher, factionByName, freeTile, isRebel, logger, relate, switchedOn } = require("dlva.lib")

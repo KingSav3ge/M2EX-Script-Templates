@@ -14,17 +14,22 @@
 //     takes at the panel width, for spacing), factions = ["name", ...] (optional: only for these realms)
 //   The example is written for the stock Medieval II 1080 campaign.
 //
+// SETTINGS
+//   On or off: "opening_book" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaUI (00_panel_kit, optional); reads and clears ::openingBookNotes and
 //   ::dlvaAgeNote (the opening notes of ai_personalities.nut)
+//
+// CONSOLE
+//   sq ::dlva_opening_book()   open it again at any time
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[OPENING] ")
 local missed = catcher("[OPENING] ")
 local BOOK = {
-    MOD = null,                  // your mod folder name, or null to run under any mod
     LAST_TURN = 0,               // highest turn number that still counts as a new campaign
     NAME = "1080",               // short name on the launcher bar while the book is open
     TITLE = "The World in This Age",
@@ -54,10 +59,6 @@ local function pick() {
     foreach (c in CHAPTERS) if (!("factions" in c) || c.factions.indexof(me) != null) out.append(c)
     return out
 }
-local function modOk() {
-    if (BOOK.MOD == null) return true
-    try { return ::game.modName() == BOOK.MOD } catch (e) { missed(e); return false }
-}
 // "yes" once, on the first turn(s) of a campaign that has not shown the book; "wait" while the
 // campaign cannot be read yet; "no" otherwise.
 local function fresh() {
@@ -72,7 +73,6 @@ local function fresh() {
     return "no"
 }
 local function check() {
-    if (!modOk()) return "no"
     return fresh()
 }
 local function takeNotes() {
@@ -134,7 +134,6 @@ local function open() {
     plain()
     return false
 }
-// Console: sq ::dlva_opening_book()   open it again at any time
 ::dlva_opening_book <- function() { return open() ? "open" : "shown as scrolls" }
 
 // Frames only run on the campaign map, so the book opens once the map is up.

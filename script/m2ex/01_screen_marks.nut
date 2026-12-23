@@ -1,5 +1,5 @@
 // ============================================================================
-// 01_screen_marks.nut
+// m2ex/01_screen_marks.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Marks, hints and keys on the campaign screen, for any script:
@@ -11,24 +11,31 @@
 //   ::dlvaMarks.key(id, "shift+g", function() { ... })
 //       runs when the player presses the keys, not while typing. ctrl, shift and alt go in front of the key's name.
 //   ::dlvaMarks.hint(id, function(ctx) { return ["line"] })
-//       a box by the cursor that depends on what is held or pointed at: ctx = { alt, unit, cm, copy }, where unit is the
-//       one whose card is under the cursor (or null) cm the game's card manager and copy(text) fills the clipboard. null: no box.
-//   ::dlvaMarks.button(id, { text = "Sort", tip = "...", show = function(cm) { return true }, onClick = function() {} })
+//       a box by the cursor that depends on what is held or pointed at: ctx = { alt, unit, cm, copy }, where unit
+//       is the
+//       one whose card is under the cursor (or null) cm the game's card manager and copy(text) fills the
+//       clipboard. null: no box.
+//   ::dlvaMarks.button(id, { text = "Sort", tip = "...", show = function(cm) { return true }, onClick = function()
+//   {} })
 //       a small button above the first unit card.
-//   ::dlvaMarks.aim({ lines = function(tile) { return [...] }, click = function(tile) { return true }, stop = function() {} })
-//       the player picks a map tile: lines beside the cursor, click on a left click (true ends it). Escape ends it too.
+//   ::dlvaMarks.aim({ lines = function(tile) { return [...] }, click = function(tile) { return true }, stop =
+//   function() {} })
+//       the player picks a map tile: lines beside the cursor, click on a left click (true ends it). Escape ends it
+//       too.
 //       ::dlvaMarks.aim(null) ends it from script. tile is null while the cursor is off the map.
 //   ::dlvaMarks.tick(id, function() { return true })
 //       runs about ten times a second until it answers false.
 // The functions are called often, so keep them quick, and they must only read.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   script/dlva/ui_registry.nut and script/ui/dlva (the UI framework), script/ui/dlva/marks.nut (the drawing).
 //   The framework version must be the one from pull request 10 or later.
 //   An engine with cardManager().unitCardRectFor and stratMap.hoveredTile. Without them nothing is drawn.
-// Log: "[MARKS]".
+//
+// CONSOLE
+//   Log: "[MARKS]".
 // ============================================================================
-
 let { logger } = require("dlva.lib")
 local log = logger("[MARKS] ")
 local said = {}

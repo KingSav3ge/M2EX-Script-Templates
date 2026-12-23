@@ -2,29 +2,36 @@
 // dlva/panels/goods_of_the_land.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Trade goods do something for the town that works them: fish speeds growth, wine eases unrest, luxuries and cloth pay dues, a working gold or silver mine strikes coin.
+// Trade goods do something for the town that works them: fish speeds growth, wine eases unrest, luxuries and cloth
+// pay dues, a working gold or silver mine strikes coin.
 //
 // SETTINGS
+//   On or off: "goods_of_the_land" in dlva/scripts.nut.
 //   KIND (resource type by icon name to effect) and CFG amounts.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Goods of the land - the trade goods of a region do something for the town that
-// works them, beside their trade value. Needs the event engine (::dlvaInc); the Goods page needs the panel kit.
-//   Grain has its own script (dlva_grain: stores, shortages and famine).
-//   Each turn, for every town of every realm:
-//     fish                     the town grows a little faster (CFG.fish per fish, of its people)
-//     wine                     one turn of unrest from war or revolt ends sooner
-//     silk, spices, dyes, sugar, chocolate, ivory, amber, tobacco
-//                              luxury dues: CFG.luxury florins for each point of trade value,
-//                              unless the town's trade is blocked
-//     wool, cotton, textiles   cloth dues: CFG.cloth florins for each point of trade value
-//     gold, silver             a mint: CFG.mint florins for each point of value, once the mine is built
-//   The type of a good is read from its icon (resource_<type>.tga).
-//   Page: Goods under Ledger (what your towns gave last turn). Option "goods".
-// Console: sq ::dlva_goods_status()   Log: "[GOODS]".
+// NOTES
+//   The trade goods of a region do something for the town that
+//   works them, beside their trade value.
+//     Grain has its own script (dlva_grain: stores, shortages and famine).
+//     Each turn, for every town of every realm:
+//       fish                     the town grows a little faster (CFG.fish per fish, of its people)
+//       wine                     one turn of unrest from war or revolt ends sooner
+//       silk, spices, dyes, sugar, chocolate, ivory, amber, tobacco
+//                                luxury dues: CFG.luxury florins for each point of trade value,
+//                                unless the town's trade is blocked
+//       wool, cotton, textiles   cloth dues: CFG.cloth florins for each point of trade value
+//       gold, silver             a mint: CFG.mint florins for each point of value, once the mine is built
+//     The type of a good is read from its icon (resource_<type>.tga).
+//     Page: Goods under Ledger (what your towns gave last turn). Option "goods".
+//
+// CONSOLE
+//   sq ::dlva_goods_status()
+//   Log: "[GOODS]".
 // ============================================================================
 let { catcher, logger, switchedOn } = require("dlva.lib")
 local log = logger("[GOODS] ")

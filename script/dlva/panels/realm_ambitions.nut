@@ -2,31 +2,39 @@
 // dlva/panels/realm_ambitions.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Mission-tree goals for the realm you play, built from each realm's own victory conditions: heartland, each claimed region, realm size, rivals, an ally, a full treasury, the great ambition. Rewards in florins and loyalty.
+// Mission-tree goals for the realm you play, built from each realm's own victory conditions: heartland, each
+// claimed region, realm size, rivals, an ally, a full treasury, the great ambition. Rewards in florins and
+// loyalty.
 //
 // SETTINGS
+//   On or off: "realm_ambitions" in dlva/scripts.nut.
 //   The AMB table (one row per realm, stock examples given) and the CFG rewards.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Ambitions - a chain of goals for the realm you play, in the manner of mission
-// trees.
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   The chain is built from the realm's own victory conditions, so every realm has
-//   one and it follows that realm's history:
-//     Secure the heartland   hold the short-campaign regions
-//     Claim <town>           each further long-campaign region (after the heartland)
-//     A realm of N towns     two steps towards the long-campaign count
-//     Humble <rival>         the rival is gone, or you hold three times its towns
-//     A friend abroad        an alliance with a realm that is not your vassal
-//     A full treasury        CFG.treasury florins in hand
-//     The great ambition     every claim held at once
-//   Realms without victory conditions get the general goals only.
-//   A goal already met when the campaign begins is marked so and pays nothing.
-//   Rewards: florins, and for some goals a point of loyalty for every lord.
-//   Checked once a turn for the player only. Page: Ambitions under Realm.
-// Console: sq ::dlva_ambitions_status()   Log: "[AMBITION]".
+// NOTES
+//   A chain of goals for the realm you play, in the manner of mission
+//   trees.
+//
+//     The chain is built from the realm's own victory conditions, so every realm has
+//     one and it follows that realm's history:
+//       Secure the heartland   hold the short-campaign regions
+//       Claim <town>           each further long-campaign region (after the heartland)
+//       A realm of N towns     two steps towards the long-campaign count
+//       Humble <rival>         the rival is gone, or you hold three times its towns
+//       A friend abroad        an alliance with a realm that is not your vassal
+//       A full treasury        CFG.treasury florins in hand
+//       The great ambition     every claim held at once
+//     Realms without victory conditions get the general goals only.
+//     A goal already met when the campaign begins is marked so and pays nothing.
+//     Rewards: florins, and for some goals a point of loyalty for every lord.
+//     Checked once a turn for the player only. Page: Ambitions under Realm.
+//
+// CONSOLE
+//   sq ::dlva_ambitions_status()
+//   Log: "[AMBITION]".
 // ============================================================================
 let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
 local log = logger("[AMBITION] ")

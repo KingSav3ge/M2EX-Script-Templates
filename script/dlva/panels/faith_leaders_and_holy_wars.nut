@@ -9,53 +9,56 @@
 // Its traits are ready to paste: data/script_traits (README there).
 //
 // SETTINGS
+//   On or off: "faith_leaders_and_holy_wars" in dlva/scripts.nut.
 //   Faith list, leader seats, holy cities, council names, trait names, timers. Event counter
 //   dlva_holy_war_<faith> is set while a war runs (EDB recruit pools can read it).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaFaithsVolatile, ::dlvaUI, ::persistent.dlvaFaiths
 //
-// Faiths - faith leaders, favour and holy wars for every faith, with a
-// screen of their own. M2EX squi module: lives in <game>\script\modules\ and is
-// required by script\main.nut once the campaign map is up.
+// NOTES
+//   Faith leaders, favour and holy wars for every faith, with a
+//   screen of their own.
 //
-// Catholic (Pope, Crusades) and Sunni Islam (Jihad) keep the engine's own holy
-// wars; this module adds a leader seat, favour and scripted holy wars for the
-// faiths the engine leaves out (Orthodox, Oriental, Shia, Ibadi, Tengri, Baltic
-// and Finnic, African, Sun, Spirit), and shows all of them on one screen.
+//   Catholic (Pope, Crusades) and Sunni Islam (Jihad) keep the engine's own holy
+//   wars; this module adds a leader seat, favour and scripted holy wars for the
+//   faiths the engine leaves out (Orthodox, Oriental, Shia, Ibadi, Tengri, Baltic
+//   and Finnic, African, Sun, Spirit), and shows all of them on one screen.
 //
-// Leader:   the faction of the faith that holds the first of its seats.
-//           Its faction leader carries the faith's title trait (DLVA_FaithHead).
-// Favour:   0-10 per faction with its faith leader (start 5). Joining and winning
-//           holy wars raise it, failing lowers it, declaring war on the leader
-//           costs 3. Faction leader and heir carry DLVA_FaithFavour
-//           (1 Anathema, 2 Disfavoured, 3 Favoured, 4 Blessed).
-// Holy war: declared by the faith leader on a holy city held by another faith.
-//           Factions of that faith join; their generals near the target carry
-//           DLVA_HolyWarrior. Taking the city wins (favour, money, DLVA_HolyVictor);
-//           the timer running out loses (favour -1). Event counter
-//           dlva_holy_war_<faith> is 1 while a war runs (for EDB recruit pools).
-// Councils: every faith but Catholic and Sunni (the engine's Pope and Caliph) elects
-//           its leader through its own body (Holy Synod, Kurultai, Ulama ...).
-//           Electors are the priests of that faith's factions; each casts his
-//           piety (min 1) in votes, doubled at a seat or holy city. Candidates
-//           are the faith's factions holding a seat or holy city. AI factions
-//           vote for themselves if standing, else for the strongest seat holder;
-//           the player backs a candidate on the Council page. Elections when
-//           the office falls vacant, the holder loses every seat, or every
-//           electionTurns. Orthodox: the Emperor (Orthodox holder of
-//           Constantinople) confirms one of the top three. Faiths with no
-//           faction of their own (Judaism, Church of the East, Cathars before a
-//           Cathar state) keep their office under a protector, the seat holder,
-//           who draws a tribute from the community.
-// War kinds: holy (take a holy city), mandate (Tengri: take any nearby foreign
-//           city), flower (Sun: a ritual war on a near neighbour, won by keeping
-//           the war going to the end; captives, not land), none.
-// Screen:   the faiths medallion on the right edge of the campaign map, or console
-//           sq ::dlva_faiths_toggle().  Probe: sq ::dlva_faiths_probe()
-// Log lines start with "[FAITHS]". Save state: ::persistent.dlvaFaiths.
+//   Leader:   the faction of the faith that holds the first of its seats.
+//             Its faction leader carries the faith's title trait (DLVA_FaithHead).
+//   Favour:   0-10 per faction with its faith leader (start 5). Joining and winning
+//             holy wars raise it, failing lowers it, declaring war on the leader
+//             costs 3. Faction leader and heir carry DLVA_FaithFavour
+//             (1 Anathema, 2 Disfavoured, 3 Favoured, 4 Blessed).
+//   Holy war: declared by the faith leader on a holy city held by another faith.
+//             Factions of that faith join; their generals near the target carry
+//             DLVA_HolyWarrior. Taking the city wins (favour, money, DLVA_HolyVictor);
+//             the timer running out loses (favour -1). Event counter
+//             dlva_holy_war_<faith> is 1 while a war runs (for EDB recruit pools).
+//   Councils: every faith but Catholic and Sunni (the engine's Pope and Caliph) elects
+//             its leader through its own body (Holy Synod, Kurultai, Ulama ...).
+//             Electors are the priests of that faith's factions; each casts his
+//             piety (min 1) in votes, doubled at a seat or holy city. Candidates
+//             are the faith's factions holding a seat or holy city. AI factions
+//             vote for themselves if standing, else for the strongest seat holder;
+//             the player backs a candidate on the Council page. Elections when
+//             the office falls vacant, the holder loses every seat, or every
+//             electionTurns. Orthodox: the Emperor (Orthodox holder of
+//             Constantinople) confirms one of the top three. Faiths with no
+//             faction of their own (Judaism, Church of the East, Cathars before a
+//             Cathar state) keep their office under a protector, the seat holder,
+//             who draws a tribute from the community.
+//   War kinds: holy (take a holy city), mandate (Tengri: take any nearby foreign
+//             city), flower (Sun: a ritual war on a near neighbour, won by keeping
+//             the war going to the end; captives, not land), none.
+//   Screen:   the faiths medallion on the right edge of the campaign map, or console
+//             sq ::dlva_faiths_toggle().  Probe: sq ::dlva_faiths_probe()
+//
+// CONSOLE
+//   Log: "[FAITHS]". Save state: ::persistent.dlvaFaiths.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 let { addMoney, asText, atWar, catcher, factionByName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, random, regionByName, regions, relate, setCounter, setTrait, townOf, turnNow, turnsPerYear, yearNow } = require("dlva.lib")

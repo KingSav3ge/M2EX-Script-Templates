@@ -6,7 +6,6 @@
 // and caps. script/dlva/panels.nut uses this. To use your own art, ship a copy of this file at the same path
 // with dir = your art folder (data/ui_hd/<folder>/, file names as in dlva/panel_kit.nut).
 // ============================================================================
-
 return {
     m2ex = {
         engine = "m2ex"

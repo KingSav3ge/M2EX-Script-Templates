@@ -1,5 +1,5 @@
 // ============================================================================
-// 00_panel_kit.nut (REX set)
+// rex/00_panel_kit.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Rome's look for the shared panel kit (::dlvaUI), then the kit itself. The defaults (colours, scroll names,
@@ -12,7 +12,6 @@
 // NEEDS
 //   script/dlva/panel_kit.nut, script/dlva/panels/art.nut, script/ui/panel_kit_renderer.nut, ::uiTools
 // ============================================================================
-
 ::dlvaUIArt <- clone require("dlva.panels.art").rex
 ::dlvaUIArt.dir = "data/ui_hd/dlva_panels/"
 

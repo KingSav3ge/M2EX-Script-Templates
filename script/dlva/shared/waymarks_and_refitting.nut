@@ -1,44 +1,49 @@
 // ============================================================================
-// waymarks_and_refitting.nut
+// dlva/shared/waymarks_and_refitting.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Mountain passes, pilgrim roads and faith marches as hidden region resources for buildings; dated works by event counter; frontier posts show the land around; worn units refit at home way stations.
+// Mountain passes, pilgrim roads and faith marches as hidden region resources for buildings; dated works by event
+// counter; frontier posts show the land around; worn units refit at home way stations.
 //
 // SETTINGS
+//   On or off: "waymarks_and_refitting" in dlva/scripts.nut.
 //   The pass and pilgrim region lists, CFG building names and watch ranges. The three hidden resource
 //   names must be on the hidden_resources line of export_descr_buildings.txt.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine)
-//
-// Waymarks - passes, marches, pilgrim roads and regional refitting.
-//
-// To reuse it, change the tables under "data" and the building names under CFG.
-//
-// 1. Region tags. Buildings can ask for a hidden resource. The engine lets a
-//    script switch one on for a region but does not save it, so this module
-//    sets three on every load and every quarter; descr_regions.txt is not
-//    touched:
-//      dlva_pass     mountain passes and gates (fixed list)
-//      dlva_pilgrim  pilgrim roads and shrines (fixed list)
-//      dlva_march    land borders with a realm of another faith (worked out)
-//    The three names must be on the hidden_resources line of
-//    export_descr_buildings.txt.
-// 2. Dated works. Sets event counters from a given year, for buildings whose
-//    craft did not exist at the start.
-// 3. Watch range. The human player's frontier posts show the land around.
-// 4. Regional refitting. A worn unit standing in its own realm's region, where
-//    the town has a way station or frontier fort, gets some men back each
-//    quarter, but only if that town can raise the same unit itself. Never in
-//    a siege, at sea, or in a region the realm does not hold.
-//
-// Needs 01_event_engine (::dlvaInc) for the quarter clock.
-// Console: sq ::dlva_waymarks_probe()      Log lines start with "[WAY]".
 //
 // ON ROME
 //   Refitting uses what the town can recruit now (Rome has no recruitment pools); foreign means
 //   another faith (belief, else culture).
+//
+// NOTES
+//   Passes, marches, pilgrim roads and regional refitting.
+//
+//   To reuse it, change the tables under "data" and the building names under CFG.
+//
+//   1. Region tags. Buildings can ask for a hidden resource. The engine lets a
+//      script switch one on for a region but does not save it, so this module
+//      sets three on every load and every quarter; descr_regions.txt is not
+//      touched:
+//        dlva_pass     mountain passes and gates (fixed list)
+//        dlva_pilgrim  pilgrim roads and shrines (fixed list)
+//        dlva_march    land borders with a realm of another faith (worked out)
+//      The three names must be on the hidden_resources line of
+//      export_descr_buildings.txt.
+//   2. Dated works. Sets event counters from a given year, for buildings whose
+//      craft did not exist at the start.
+//   3. Watch range. The human player's frontier posts show the land around.
+//   4. Regional refitting. A worn unit standing in its own realm's region, where
+//      the town has a way station or frontier fort, gets some men back each
+//      quarter, but only if that town can raise the same unit itself. Never in
+//      a siege, at sea, or in a region the realm does not hold.
+//
+// CONSOLE
+//   sq ::dlva_waymarks_probe()
+//   Log: "[WAY]".
 // ============================================================================
 require("dlva.game_core")
 let { catcher, isPlayer, logger } = require("dlva.lib")

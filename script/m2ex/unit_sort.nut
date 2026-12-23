@@ -1,5 +1,5 @@
 // ============================================================================
-// unit_sort.nut
+// m2ex/unit_sort.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // A Sort button above the unit cards, and a key, put the selected army or garrison in order: general, cavalry,
@@ -7,11 +7,16 @@
 // Generals keep the places the game gives them.
 //
 // SETTINGS
+//   On or off: "unit_sort" in dlva/scripts.nut.
 //   CONFIG below: the key, the order of the groups, and where missile cavalry goes.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   01_screen_marks.nut and the UI framework; an engine with Army.moveUnit.
-// Console: sq ::dlva_sort()   Log: "[SORT]".
+//
+// CONSOLE
+//   sq ::dlva_sort()
+//   Log: "[SORT]".
 // ============================================================================
 // ======================================================================== MODDER DATA
 let { logger } = require("dlva.lib")

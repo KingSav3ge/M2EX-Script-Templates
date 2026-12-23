@@ -8,11 +8,13 @@
 //   unrestOf(town), setUnrest(town, n), addUnrest(town, n), protectorateTurns(vassal, lord),
 //   statusOf(f), setStatus(f, v), purseOf(f), setKingsPurse(f, v), recruitableTypes(town),
 //   faithOf(f), sameFaith(a, b), beliefIndex(name), setFaith(f, name), shiftFaith(f, from, to, pct),
-//   creedOf(f) (faith in Medieval II, strongest belief or else culture in Rome), weightOf(record) (authority / influence), offMap(record)
+//   creedOf(f) (faith in Medieval II, strongest belief or else culture in Rome), weightOf(record) (authority /
+//   influence), offMap(record)
 //
 // Medieval II's engine answers all of these itself. The rest of this file is for Rome: script-side state for
 // the things its engine does not keep. ::dlvaRex is its old Rome name, kept for
-// scripts written before the two sets were joined. Members checked against REX's generated api.d.nut (engine source of 2026-12-17; every
+// scripts written before the two sets were joined. Members checked against REX's generated api.d.nut (engine
+// source of 2026-12-17; every
 // member used here is also in the 2026-12-04 build).
 //
 // SETTINGS (Rome)
@@ -23,26 +25,29 @@
 // NEEDS
 //   ::persistent.dlvaRex (Rome)
 //
-// What it keeps (Rome):
-//   unrest        turns of unrest per settlement. While turns are left, governor mode adds UNREST_POINTS to
-//                 the governor's CharacterRecord.unrest (and takes it off again); building mode keeps
-//                 UNREST_LEVEL standing (give its EDB level a negative order_bonus_fine). With no governor
-//                 and no building mode the turns count down with no effect.
-//   regard        a regard table per faction pair, -1.0 .. 1.0, seeded from the diplomatic state (allied
-//                 0.6, suspicious 0.2, neutral 0, hostile -0.4, war -0.8). Writing it never changes a stance.
-//   turns/year    measured from Campaign.year between turns; 2 until known.
-//   status        Faction.status; if it reads null, alive means holding a settlement or a character.
-//                 Writes are read back. Reviving a faction this way is untested in game.
-//   purse         a per-faction stipend added to Faction.money at that faction's turn start (not booked as
-//                 income, so netIncome does not show it).
-//   protectorate  turns counted while FactionDiplomacy.isProtectorate holds.
-//   recruitable   unit types from Settlement.recruitmentOption (agents left out).
-//   faith         a faction's faith: the belief strongest across its towns when the mod has beliefs
-//                 (descr_beliefs.txt), else its culture. setFaith keeps one in script; shiftFaith moves town shares.
+// NOTES
+//   What it keeps (Rome):
+//     unrest        turns of unrest per settlement. While turns are left, governor mode adds UNREST_POINTS to
+//                   the governor's CharacterRecord.unrest (and takes it off again); building mode keeps
+//                   UNREST_LEVEL standing (give its EDB level a negative order_bonus_fine). With no governor
+//                   and no building mode the turns count down with no effect.
+//     regard        a regard table per faction pair, -1.0 .. 1.0, seeded from the diplomatic state (allied
+//                   0.6, suspicious 0.2, neutral 0, hostile -0.4, war -0.8). Writing it never changes a stance.
+//     turns/year    measured from Campaign.year between turns; 2 until known.
+//     status        Faction.status; if it reads null, alive means holding a settlement or a character.
+//                   Writes are read back. Reviving a faction this way is untested in game.
+//     purse         a per-faction stipend added to Faction.money at that faction's turn start (not booked as
+//                   income, so netIncome does not show it).
+//     protectorate  turns counted while FactionDiplomacy.isProtectorate holds.
+//     recruitable   unit types from Settlement.recruitmentOption (agents left out).
+//     faith         a faction's faith: the belief strongest across its towns when the mod has beliefs
+//                   (descr_beliefs.txt), else its culture. setFaith keeps one in script; shiftFaith moves town
+//                   shares.
 //
-// Console: sq ::dlva_rex_probe()      Log lines: "[REX]".  State: ::persistent.dlvaRex
+// CONSOLE
+//   sq ::dlva_rex_probe()
+//   Log: "[REX]". State: ::persistent.dlvaRex.
 // ============================================================================
-
 local PORT = "medieval2"
 try { PORT = ::scripting.port() } catch (e) { println("[GAME] scripting.port() failed, taking Medieval II: " + e) }
 

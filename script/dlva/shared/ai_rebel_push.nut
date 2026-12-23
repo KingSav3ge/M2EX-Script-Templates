@@ -1,44 +1,52 @@
 // ============================================================================
-// ai_rebel_push.nut
+// dlva/shared/ai_rebel_push.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Sends one strong idle AI army at a weak neighbouring rebel town, and the nearest idle army against rebels in its own land. DATA.start_dry chooses dry run (log only) or live; at most one order per faction per turn and DATA.max_orders a round.
+// Sends one strong idle AI army at a weak neighbouring rebel town, and the nearest idle army against rebels in its
+// own land. At most one order per realm per turn.
 //
 // SETTINGS
-//   DATA: rebels, skip_resource, ratio, max_tiles, chance. ruler_state names a global function(faction name) returning a table; ruler_field is the key with the ruler type. Without one, chance_default is used.
+//   On or off, or log only: "ai_rebel_push" in dlva/scripts.nut.
+//   DATA: rebels, skip_resource, ratio, max_tiles, chance. ruler_state names a global function(faction name)
+//   returning a table; ruler_field is the key with the ruler type. Without one, chance_default is used.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ai_activity_log.nut (required); ai_personalities.nut (optional)
 //
-// rebel push - an AI realm sends one strong, idle field army at a weak rebel town next door,
-// and sends its nearest idle army against rebels in its own land.
-// DATA.start_dry sets how it starts: true = dry run (logs what it would do, gives no order), false = live.
-// sq ::dlva_rebelpush_dry(true) is the off switch at any time; (false) turns it back on.
-//
-// At an AI faction's turn start:
-//   1. The ruler's temperament (ai_personalities) sets the chance that he looks for a rebel town this turn.
-//   2. Army: the strongest idle land army in the field (from ai_activity_log), never the faction leader or
-//      heir, never a crusade, never a stack that is a town's garrison.
-//   3. Target: the weakest rebel town in a region that borders one of the faction's own, within DATA.max_tiles,
-//      not besieged, not marked with DATA.skip_resource. The army needs DATA.ratio times the garrison's strength.
-//   4. One push at a time, then DATA.cooldown turns of rest. Large realms push less often.
-//   5. At most one order per faction per turn (help or push), and at most DATA.max_orders live orders in one round.
-//      Only armies outside every town and fort are used, so no garrison is ever drawn down.
-// Help comes first: when rebels besiege one of its towns, or stand in its land, the nearest idle army strong
-// enough answers. There is no roll for this, and an army that answers does not also push.
-// Live, the orders are Army.attackArmy(rebels) for help and, for a push, Army.besiegeSettlement(town, false) after
-// Army.canBesiege. Both are issue-and-return, and the engine's own AI may still redirect the army; a push is followed by name for DATA.follow turns.
-// The player's faction and the rebels are skipped. Nothing is spawned, paid or saved.
-// Idea credit: AI attacks on rebels were inspired by Divide and Conquer (EUR).
-// Console: sq ::dlva_rebelpush_dry(true|false)   sq ::dlva_rebelpush_list()
-// Log: "[REBELPUSH]". Needs ai_activity_log.nut for the army scan; without it this module does nothing.
-//
 // ON ROME
 //   Every rebel town counts (Rome has no crusade targets to skip).
+//
+// NOTES
+//   An AI realm sends one strong, idle field army at a weak rebel town next door,
+//   and sends its nearest idle army against rebels in its own land.
+//   sq ::dlva_rebelpush_dry(true) is the off switch at any time; (false) turns it back on.
+//
+//   At an AI faction's turn start:
+//     1. The ruler's temperament (ai_personalities) sets the chance that he looks for a rebel town this turn.
+//     2. Army: the strongest idle land army in the field (from ai_activity_log), never the faction leader or
+//        heir, never a crusade, never a stack that is a town's garrison.
+//     3. Target: the weakest rebel town in a region that borders one of the faction's own, within DATA.max_tiles,
+//        not besieged, not marked with DATA.skip_resource. The army needs DATA.ratio times the garrison's strength.
+//     4. One push at a time, then DATA.cooldown turns of rest. Large realms push less often.
+//     5. At most one order per faction per turn (help or push), and at most DATA.max_orders live orders in one round.
+//        Only armies outside every town and fort are used, so no garrison is ever drawn down.
+//   Help comes first: when rebels besiege one of its towns, or stand in its land, the nearest idle army strong
+//   enough answers. There is no roll for this, and an army that answers does not also push.
+//   Live, the orders are Army.attackArmy(rebels) for help and, for a push, Army.besiegeSettlement(town, false) after
+//   Army.canBesiege. Both are issue-and-return, and the engine's own AI may still redirect the army; a push is
+//   followed by name for DATA.follow turns.
+//   The player's faction and the rebels are skipped. Nothing is spawned, paid or saved.
+//   Idea credit: AI attacks on rebels were inspired by Divide and Conquer (EUR).
+//
+// CONSOLE
+//   sq ::dlva_rebelpush_dry(true|false)
+//   sq ::dlva_rebelpush_list()
+//   Log: "[REBELPUSH]". Needs ai_activity_log.nut for the army scan; without it this module does nothing.
 // ============================================================================
 require("dlva.game_core")
-let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+let { catcher, far, fname, get, listen, logger, mode, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[REBELPUSH] "
 local say = logger(PREFIX)
 local missed = catcher(PREFIX)
@@ -47,7 +55,6 @@ local ROME = ::dlvaGame.port == "romans"
 
 local DATA = {
     rebels = "slave"
-    start_dry = true      // true: log only until you switch it on
     max_orders = 20       // live orders per round, all factions together
     skip_resource = ""       // a hidden resource that marks land not worth taking, or "" for none
     ruler_state = "dlva_reigns_state"
@@ -67,7 +74,7 @@ local DATA = {
     }
 }
 
-local p = { dry = DATA.start_dry != false, warned = {}, push = {}, rest = {}, stats = {}, told = {}, round = null, orders = 0 }
+local p = { dry = mode("ai_rebel_push") == "log", warned = {}, push = {}, rest = {}, stats = {}, told = {}, round = null, orders = 0 }
 
 local warn_once = warner(PREFIX)
 local function count(k) { if (k in p.stats) p.stats[k]++; else p.stats[k] <- 1 }

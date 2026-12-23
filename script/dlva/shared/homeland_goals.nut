@@ -1,5 +1,5 @@
 // ============================================================================
-// homeland_goals.nut
+// dlva/shared/homeland_goals.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Gives small or out-of-the-way realms a reason to look after their home town. Each listed realm has a home
@@ -17,15 +17,20 @@
 //   Building chains are the names after "building" in export_descr_buildings.txt. The examples use stock
 //   1080 realms, regions and chains.
 //
+// SETTINGS
+//   On or off: "homeland_goals" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine, optional: season and year); ::persistent.dlvaHomelands
+//
+// CONSOLE
+//   sq ::dlva_homelands_probe()   every home region checked
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[HOMELANDS] ")
 local missed = catcher("[HOMELANDS] ")
-local MOD = null     // your mod folder name (::game.modName()), or null to run under any mod
 local PROFILES = {
     venice = {
         home = "Venice_Province",
@@ -133,16 +138,11 @@ local function updateFaction(faction) {
     }
 }
 ::events.on("unloadCampaign", function(...) { REG.byName = null })   // region handles do not survive a reload
-local function modOk() {
-    if (MOD == null) return true
-    try { return ::game.modName() == MOD } catch (e) { missed(e); return false }
-}
-if (modOk()) {
+{
     ::events.on("FactionTurnStart", function(event) {
         try { updateFaction(event.faction) } catch (e) { log("faction turn failed: " + e) }
     })
 }
-// Console: sq ::dlva_homelands_probe()   every home region checked
 ::dlva_homelands_probe <- function() {
     REG.byName = null
     local bad = 0

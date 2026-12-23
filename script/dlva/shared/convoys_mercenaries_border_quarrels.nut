@@ -1,30 +1,35 @@
 // ============================================================================
-// convoys_mercenaries_border_quarrels.nut
+// dlva/shared/convoys_mercenaries_border_quarrels.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Convoys for blockaded ports, mercenary arrears, frontier incidents between neighbours, port charters
 // that survive succession only if honoured.
 //
 // SETTINGS
-//   Costs, chance. Exposes ::dlvaGrantCharter for other modules. Needs 01_event_engine.
+//   On or off: "convoys_mercenaries_border_quarrels" in dlva/scripts.nut.
+//   Costs, chance. Exposes ::dlvaGrantCharter for other modules.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaAdopted, ::dlvaGrantCharter, ::dlvaInc
 //
-// Trade and War, on top of 01_event_engine.
-//   - Convoys: a player port under blockade (trade blocked) can hire escorts
-//      (half price where the stern-post rudder is adopted, inventions_charters_envoys)
-//      to reopen its trade for the season, or suspend traffic.
-//   - Mercenary contracts: when the player's treasury is in debt and
-//      mercenary companies are owed, pay the arrears (cost per company) or
-//      release the companies that cannot be paid.
-//   - Frontier incidents: two neighbours at peace but not allied sometimes
-//      quarrel over a ford or toll. The player can agree a patrol line
-//      (standing up on both sides) or assert the claim (standing down).
-//   - Port rights: charters granted by other modules (::dlvaGrantCharter)
-//      survive a change of ruler only if the new ruler honours them.
-// Console: sq ::dlva_trade_war_probe()   Log: "[TRADEWAR]".
+// NOTES
+//     - Convoys: a player port under blockade (trade blocked) can hire escorts
+//        (half price where the stern-post rudder is adopted, inventions_charters_envoys)
+//        to reopen its trade for the season, or suspend traffic.
+//     - Mercenary contracts: when the player's treasury is in debt and
+//        mercenary companies are owed, pay the arrears (cost per company) or
+//        release the companies that cannot be paid.
+//     - Frontier incidents: two neighbours at peace but not allied sometimes
+//        quarrel over a ford or toll. The player can agree a patrol line
+//        (standing up on both sides) or assert the claim (standing down).
+//     - Port rights: charters granted by other modules (::dlvaGrantCharter)
+//        survive a change of ruler only if the new ruler honours them.
+//
+// CONSOLE
+//   sq ::dlva_trade_war_probe()
+//   Log: "[TRADEWAR]".
 // ============================================================================
 require("dlva.game_core")
 

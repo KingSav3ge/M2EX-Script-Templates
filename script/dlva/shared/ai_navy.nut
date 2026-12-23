@@ -1,36 +1,44 @@
 // ============================================================================
-// ai_navy.nut
+// dlva/shared/ai_navy.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Gives idle AI fleets one order per faction per turn: blockade an enemy port it can hold, else attack a weaker
 // enemy fleet nearby, else sail back to its nearest own dock. At most DATA.max_orders a round; never the player's.
 //
 // SETTINGS
+//   On or off, or log only: "ai_navy" in dlva/scripts.nut.
 //   DATA: rebels (the rebel faction name), idle_turns, home_turns, blockade_tiles, blockade_ratio, guard_tiles,
-//   attack_tiles, attack_ratio, max_orders. start_dry true logs only.
+//   attack_tiles, attack_ratio, max_orders.
 //
-// AI navy - gives idle AI fleets something to do. Once per faction turn, the strongest fleet that has sat still
-// for DATA.idle_turns turns, carries no troops and is not already blockading, gets one order, in this order of choice:
-//   1. blockade an enemy port within DATA.blockade_tiles that no one blockades or was sent to this round, if the fleet is at least
-//      DATA.blockade_ratio times as strong as the enemy fleets lying within DATA.guard_tiles of that port;
-//   2. otherwise attack the weakest enemy fleet within DATA.attack_tiles that it outweighs DATA.attack_ratio times;
-//   3. otherwise, if it is not in a dock and has idled DATA.home_turns turns, sail to the nearest own port's dock.
-// "Enemy" is at war (Army.isEnemyToFaction / isEnemyTo). Distances are tiles in a straight line; the engine finds the
-// sea route and refuses orders it cannot carry out (logged as REFUSED). Calls: Army.blockadePort, Army.attackArmy,
-// Character.moveTo, Port.dockX - all issue-and-return.
-// Limits: one order per faction per turn, DATA.max_orders a round; the player's factions are never touched.
-// DATA.start_dry true: no order is given, it logs what it would do. Console: sq ::dlva_navy_dry(true|false), sq ::dlva_navy_list()
-// Log: "[NAVY]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// NOTES
+//   Gives idle AI fleets something to do. Once per faction turn, the strongest fleet that has sat still
+//   for DATA.idle_turns turns, carries no troops and is not already blockading, gets one order, in this order of
+//   choice:
+//     1. blockade an enemy port within DATA.blockade_tiles that no one blockades or was sent to this round, if the
+//        fleet is at least
+//        DATA.blockade_ratio times as strong as the enemy fleets lying within DATA.guard_tiles of that port;
+//     2. otherwise attack the weakest enemy fleet within DATA.attack_tiles that it outweighs DATA.attack_ratio times;
+//     3. otherwise, if it is not in a dock and has idled DATA.home_turns turns, sail to the nearest own port's dock.
+//   "Enemy" is at war (Army.isEnemyToFaction / isEnemyTo). Distances are tiles in a straight line; the engine
+//   finds the
+//   sea route and refuses orders it cannot carry out (logged as REFUSED). Calls: Army.blockadePort, Army.attackArmy,
+//   Character.moveTo, Port.dockX - all issue-and-return.
+//   Limits: one order per faction per turn, DATA.max_orders a round; the player's factions are never touched.
+//
+// CONSOLE
+//   sq ::dlva_navy_dry(true|false)
+//   sq ::dlva_navy_list()
+//   Log: "[NAVY]".
 // ============================================================================
-
-
-let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+let { catcher, far, fname, get, listen, logger, mode, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[NAVY] "
 local say = logger(PREFIX)
 local missed = catcher(PREFIX)
 local DATA = {
     rebels = "slave"
-    start_dry = true
     idle_turns = 1
     home_turns = 3
     blockade_tiles = 20
@@ -41,7 +49,7 @@ local DATA = {
     max_orders = 15
 }
 
-local p = { dry = DATA.start_dry != false, warned = {}, round = null, orders = 0, ports = null, fleets = null, last = {}, claimed = {} }
+local p = { dry = mode("ai_navy") == "log", warned = {}, round = null, orders = 0, ports = null, fleets = null, last = {}, claimed = {} }
 
 local warn_once = warner(PREFIX)
 local function enemy_of(a, f) {

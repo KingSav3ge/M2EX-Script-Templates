@@ -1,5 +1,5 @@
 // ============================================================================
-// military_orders_events.nut
+// m2ex/military_orders_events.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Dated, conditional events for military orders (or any institution): a founding, a merger, a dissolution,
@@ -38,10 +38,17 @@
 //   (dead_until_resurrected) in descr_strat. It gets the garrison and a leader, goes to war with the owner of
 //   warWithOwnerOf unless that owner is of unlessFaiths, and allies with the giver.
 //
+// SETTINGS
+//   On or off: "military_orders_events" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine.nut); receipts "order:<id>"
+//
+// CONSOLE
+//   sq ::dlva_orders_probe()   what has fired, and every region the events name
+//   sq ::dlva_orders_test_grant("id")   run one event's grant now (throwaway save!)
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { addUnits, asText, catcher, counter, cultureOf, fname, freeTile, garrisonOf, give, has, isPlayer, logger, raiseArmy, relate, setCounter } = require("dlva.lib")
 local P = "[ORDERS] "
@@ -248,8 +255,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_orders_probe()            what has fired, and every region the events name
-//          sq ::dlva_orders_test_grant("id")   run one event's grant now (throwaway save!)
 ::dlva_orders_probe <- function() {
     foreach (ev in EVENTS) {
         log((I().done("order:" + ev.id) ? "FIRED   " : "waiting ") + ev.id + " (" + ev.year + ")")

@@ -17,10 +17,17 @@
 //   Trait names starting "Your_Trait_" are placeholders: add the traits to export_descr_character_traits.txt
 //   (and their text to export_VnVs.txt), or remove the trait effects.
 //
+// SETTINGS
+//   On or off: "culture_mechanics" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaCustoms (03_customs_engine.nut), ::dlvaInc (cards go through its queue)
+//
+// CONSOLE
+//   sq ::dlva_customs_probe("cultures")
+//   sq ::dlva_cultures_toggle()
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")
 local P = "[CULTURE] "
@@ -141,6 +148,5 @@ local function boot() {
 }
 try { boot() } catch (e) { log("boot failed: " + e) }
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
-// Console: sq ::dlva_customs_probe("cultures")    sq ::dlva_cultures_toggle()
 ::dlva_cultures_toggle <- function() { try { return ::dlvaUI.kit.toggle("cultures") } catch (e) { missed(e); return false } }
 log("loaded")

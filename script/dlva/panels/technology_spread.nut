@@ -7,6 +7,7 @@
 // others; optional ocean attrition, contact, virgin-soil epidemics, colonial AI.
 //
 // SETTINGS
+//   On or off: "technology_spread" in dlva/scripts.nut.
 //   TECHS table, spheres, regions (COAST, AMERICAS, homelands), unit grants, CFG switches. Grants are
 //   not saved: re-applied on load from ::persistent.
 //   CODE: one short code per technique. The script sets the event counter dt_<code>_<faction> to 1 on
@@ -14,40 +15,41 @@
 //   "and event_counter dt_<code>_<faction> 1". Install the script before such lines.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaTechVolatile, ::dlvaUI, ::persistent.dlvaTech
 //
+// NOTES
+//   Faction-by-faction spread of military and civil techniques,
+//   from the campaign's first year on
 //
-// Technology - faction-by-faction spread of military and civil techniques,
-// from the campaign's first year on
-// The tables below were generated from a hand-edited table; here you edit them directly.
+//   Each round every faction rolls for each tech of its sphere that has reached
+//   its earliest year: a base chance, more when it holds land in the tech's
+//   homeland, borders a faction that has it, is at war with one, or holds ports,
+//   and only when it has the building the tech needs. A faction that learns a
+//   tech may field its units (unit ownership, granted per faction) and loses the
+//   units the tech retires. Event counters are world-wide, so they are not used
+//   for this; gunpowder_discovered is still set once, when the first faction
+//   learns gunpowder, so the gunsmith buildings open.
 //
-// Each round every faction rolls for each tech of its sphere that has reached
-// its earliest year: a base chance, more when it holds land in the tech's
-// homeland, borders a faction that has it, is at war with one, or holds ports,
-// and only when it has the building the tech needs. A faction that learns a
-// tech may field its units (unit ownership, granted per faction) and loses the
-// units the tech retires. Event counters are world-wide, so they are not used
-// for this; gunpowder_discovered is still set once, when the first faction
-// learns gunpowder, so the gunsmith buildings open.
+//   Also, each behind a switch in CFG:
+//     ocean     fleets without oceanic navigation lose crew on the open Atlantic
+//               (Norse route exempt above GEO.norseY);
+//     contact   Old World stacks west of GEO.contactX mark nearby American peoples
+//               as contacted; contact starts their adaptation clock;
+//     epidemic  contact brings a virgin-soil epidemic that spreads to
+//               neighbouring American regions and burns out after CFG.epiTurns;
+//     colonial  AI sea powers with oceanic navigation aim naval invasions at
+//               American landing regions.
 //
-// Also, each behind a switch in CFG:
-//   ocean     fleets without oceanic navigation lose crew on the open Atlantic
-//             (Norse route exempt above GEO.norseY);
-//   contact   Old World stacks west of GEO.contactX mark nearby American peoples
-//             as contacted; contact starts their adaptation clock;
-//   epidemic  contact brings a virgin-soil epidemic that spreads to
-//             neighbouring American regions and burns out after CFG.epiTurns;
-//   colonial  AI sea powers with oceanic navigation aim naval invasions at
-//             American landing regions.
+//   Screen: "Technology" button under "Victories", or sq ::dlva_tech_toggle().
 //
-// Screen: "Technology" button under "Victories", or sq ::dlva_tech_toggle().
-// Console: sq ::dlva_tech_probe()   API check, logged;
-//          sq ::dlva_tech_grant("spain", "tech_oceanic_navigation")
-//          sq ::dlva_tech_force_turn()
-// Log lines start with "[TECH]". Save state: ::persistent.dlvaTech.
+// CONSOLE
+//   sq ::dlva_tech_probe()   API check, logged
+//   sq ::dlva_tech_grant("spain", "tech_oceanic_navigation")
+//   sq ::dlva_tech_force_turn()
+//   Log: "[TECH]". Save state: ::persistent.dlvaTech.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 let { alive, asText, atWar, catcher, displayName, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, random, setCounter, turnNow, turnsPerYear, yearNow } = require("dlva.lib")

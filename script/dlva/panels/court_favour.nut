@@ -2,31 +2,38 @@
 // dlva/panels/court_favour.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Great lords stand high or low with the crown (a Senate stand-in): war service, loyalty, gifts and the court's requests move the score; it moves loyalty and other scripts can read it.
+// Great lords stand high or low with the crown (a Senate stand-in): war service, loyalty, gifts and the court's
+// requests move the score; it moves loyalty and other scripts can read it.
 //
 // SETTINGS
+//   On or off: "court_favour" in dlva/scripts.nut.
 //   CFG thresholds, prices and waits. The page joins a panel called "realm": change parent and icon, or drop parent.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Court Favour - the great lords of each realm stand high or low with the crown,
-// in place of Rome's Senate. Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   Who: every grown man of the ruling family and every general, in every realm.
-//   Score: 0 to 100, kept in the save. A new lord starts from his loyalty.
-//   Each season: war service (men slain since last season) and steady loyalty raise
-//     it, disloyalty lowers it, and every score drifts a little back towards the middle.
-//   Effects: once a year a lord high in favour (CFG.high) gains one loyalty, a lord
-//     low in favour (CFG.low) loses one.
-//   The crown's request (player only): now and then the court asks the realm to take
-//     a town on its border from rebels or an enemy within CFG.missionSeasons seasons.
-//     Accept and succeed: every lord gains favour and the treasury is paid. Fail, or
-//     refuse, and the lords think less of the crown.
-//   Gifts: on the Favour page under Realm, a lord can be given a gift of land or gold,
-//     once in CFG.giftWait seasons for each lord.
-//   For other scripts: ::dlvaFavour.of(record), .realm(faction), .top(faction, n),
-//     .add(record, n, why). The titles and offices scripts may read these.
-// Console: sq ::dlva_favour_status()   Log: "[FAVOUR]".
+// NOTES
+//   The great lords of each realm stand high or low with the crown,
+//   in place of Rome's Senate.
+//     Who: every grown man of the ruling family and every general, in every realm.
+//     Score: 0 to 100, kept in the save. A new lord starts from his loyalty.
+//     Each season: war service (men slain since last season) and steady loyalty raise
+//       it, disloyalty lowers it, and every score drifts a little back towards the middle.
+//     Effects: once a year a lord high in favour (CFG.high) gains one loyalty, a lord
+//       low in favour (CFG.low) loses one.
+//     The crown's request (player only): now and then the court asks the realm to take
+//       a town on its border from rebels or an enemy within CFG.missionSeasons seasons.
+//       Accept and succeed: every lord gains favour and the treasury is paid. Fail, or
+//       refuse, and the lords think less of the crown.
+//     Gifts: on the Favour page under Realm, a lord can be given a gift of land or gold,
+//       once in CFG.giftWait seasons for each lord.
+//     For other scripts: ::dlvaFavour.of(record), .realm(faction), .top(faction, n),
+//       .add(record, n, why). The titles and offices scripts may read these.
+//
+// CONSOLE
+//   sq ::dlva_favour_status()
+//   Log: "[FAVOUR]".
 // ============================================================================
 let { atWar, catcher, logger, switchedOn } = require("dlva.lib")
 local log = logger("[FAVOUR] ")

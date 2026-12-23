@@ -25,9 +25,9 @@
 //       battle report panels (see script/ui/dlva/scrolls.nut); there once the interface scene is up.
 //   ::dlvaUIReg.prefs: the keys above, plus nativeScrolls ("keep", "follow", "replace") and showBattleReport.
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 if (!("dlvaUIReg" in getroottable())) {
     local R = {
         _mapMenu = [], _tooltips = [], _settings = [], _windows = {},

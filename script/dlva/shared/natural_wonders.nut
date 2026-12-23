@@ -1,5 +1,5 @@
 // ============================================================================
-// natural_wonders.nut
+// dlva/shared/natural_wonders.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // The first time one of the player's family stands at a wonder of the world (a mountain, a ruin, a great
@@ -19,10 +19,17 @@
 //                export_descr_character_traits.txt with text in export_VnVs.txt.
 //   The examples are places on the stock Medieval II 1080 map (imperial_campaign). Replace them with yours.
 //
+// SETTINGS
+//   On or off: "natural_wonders" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine.nut)
+//
+// CONSOLE
+//   sq ::dlva_wonders_probe()   what has been seen, and whether every place resolves
+//   sq ::dlva_wonders_show("etna")   show one wonder's notice now
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")
 local P = "[WONDER] "
@@ -156,8 +163,6 @@ boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 ::events.on("campaignMapLoaded", function(...) { REG.ids = null })
 
-// Console: sq ::dlva_wonders_probe()        what has been seen, and whether every place resolves
-//          sq ::dlva_wonders_show("etna")   show one wonder's notice now
 ::dlva_wonders_probe <- function() {
     local seen = 0, ids = regionIds()
     foreach (key, w in WONDERS) {

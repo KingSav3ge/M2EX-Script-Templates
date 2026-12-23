@@ -1,53 +1,57 @@
 // ============================================================================
-// dated_disasters.nut
+// dlva/shared/dated_disasters.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Dated localized disasters (example: an earthquake) with a rising per-quarter chance over a window,
 // reload-safe saved rolls, damage by exposure tier, and a paid repair card.
 //
 // SETTINGS
-//   SHOCKS rows (date, window, tiers of settlements, damage), MOD gate.
+//   On or off, or log only: "dated_disasters" in dlva/scripts.nut.
+//   SHOCKS rows (date, window, tiers of settlements, damage).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaSettlementsDamage, ::dlvaShocksVolatile, ::persistent.dlvaShocks
 //
-// Dated disasters that strike one place. The examples are the Aleppo earthquake of 1138 and the
-// Levant earthquake of 1202, on the stock map. A shock before your start date never fires.
+// NOTES
+//   Dated disasters that strike one place. The examples are the Aleppo earthquake of 1138 and the
+//   Levant earthquake of 1202, on the stock map. A shock before your start date never fires.
 //
-// Clock: the event engine's quarters (season 0 winter, 1 spring, 2 summer, 3 autumn), counted from
-// the campaign's own start year. One check per quarter.
+//   Clock: the event engine's quarters (season 0 winter, 1 spring, 2 summer, 3 autumn), counted from
+//   the campaign's own start year. One check per quarter.
 //
-// Occurrence : the window opens 20 quarters before
-// the historical quarter. Per-quarter chance 4%, 7%, 10%, 13%, 16% for each
-// year-band (4 checks each), then 60% in the historical quarter = 95.24% over
-// the window. The roll is saved per quarter, so a reload cannot re-roll it.
-// If it never fires, the window expires and nothing happens.
+//   Occurrence : the window opens 20 quarters before
+//   the historical quarter. Per-quarter chance 4%, 7%, 10%, 13%, 16% for each
+//   year-band (4 checks each), then 60% in the historical quarter = 95.24% over
+//   the window. The roll is saved per quarter, so a reload cannot re-roll it.
+//   If it never fires, the window expires and nothing happens.
 //
-// Exposure: shaking follows geography, not ownership. Each exposed settlement
-// has a tier. Severe: walls (core_building or castle chain) drop to 50%
-// health, population -5%, 2 turns of unrest. Moderate: walls to 80%,
-// population -2%, 1 turn of unrest. Each settlement is hit once (receipt).
+//   Exposure: shaking follows geography, not ownership. Each exposed settlement
+//   has a tier. Severe: walls (core_building or castle chain) drop to 50%
+//   health, population -5%, 2 turns of unrest. Moderate: walls to 80%,
+//   population -2%, 1 turn of unrest. Each settlement is hit once (receipt).
 //
-// Response, per owning faction, once: the player gets one accept/decline card
-// to pay for immediate repairs (REPAIR_COST per severe, half per moderate
-// town); accept restores those walls to 100% at once, decline leaves them to
-// the ordinary repair queue. An AI owner pays when it holds 3x the cost.
-// No answer by next quarter = decline. Rebels never pay.
+//   Response, per owning faction, once: the player gets one accept/decline card
+//   to pay for immediate repairs (REPAIR_COST per severe, half per moderate
+//   town); accept restores those walls to 100% at once, decline leaves them to
+//   the ordinary repair queue. An AI owner pays when it holds 3x the cost.
+//   No answer by next quarter = decline. Rebels never pay.
 //
-// Console (sq ...): ::dlva_shocks_probe()          state to system.log
-//                   ::dlva_shocks_force("levant_1202")  fire on next check
-//                   ::dlva_shocks_tick()           run the quarterly check now
-// Log lines start with "[SHOCKS]". Save state: ::persistent.dlvaShocks.
+//   Console (sq ...): ::dlva_shocks_probe()          state to system.log
+//                     ::dlva_shocks_force("levant_1202")  fire on next check
+//                     ::dlva_shocks_tick()           run the quarterly check now
+//
+// CONSOLE
+//   Log: "[SHOCKS]". Save state: ::persistent.dlvaShocks.
 // ============================================================================
 require("dlva.game_core")
 
-let { asText, campaign, catcher, counter, factionById, isPlayer, logger, regionByName, rightMod, roll100, townName, townOf } = require("dlva.lib")
+let { asText, campaign, catcher, counter, factionById, isPlayer, logger, mode, regionByName, roll100, townName, townOf } = require("dlva.lib")
+local LIVE = mode("dated_disasters") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 local P = "[SHOCKS] "
 local log = logger(P)
 local missed = catcher(P)
-local LIVE = true
-local MOD = null                          // your mod folder name to run only under it; null runs under any mod
 local PIC = "disaster_earthquake"
 local CHOICE = "disaster_earthquake"      // choice counter key: disaster_earthquake_accepted / _declined
 local REPAIR_COST = 400
@@ -89,7 +93,6 @@ local function note(text) {
 }
 
 // ---------------------------------------------------------------- game access
-local function active() { return rightMod(MOD) }
 // the shared turn-counter clock of 01_event_engine
 local function quarterNow() { try { return ::dlvaInc.quarter() } catch (e) { missed(e); return -1 } }
 local function qLabel(q) { try { return ::dlvaInc.label(q) } catch (e) { missed(e) } return q < 0 ? "-" : asText(q / 4) + "-Q" + asText(q % 4 + 1) }
@@ -182,7 +185,7 @@ local function settleAsk(id, a, pay) {
 }
 
 local function readChoices() {
-    if (!LIVE || !active()) return
+    if (!LIVE) return
     local s = store(), q = quarterNow()
     foreach (id, a in s.asks) {
         if (a.stage == "ai") {
@@ -198,7 +201,7 @@ local function readChoices() {
 }
 
 local function quarterly() {
-    if (!LIVE || !active()) return
+    if (!LIVE) return
     local c = campaign()
     if (c == null) return
     try { if (!c.isOpen) return } catch (e) { missed(e) }

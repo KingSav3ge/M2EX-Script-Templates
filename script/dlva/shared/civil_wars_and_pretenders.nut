@@ -1,5 +1,5 @@
 // ============================================================================
-// civil_wars_and_pretenders.nut
+// dlva/shared/civil_wars_and_pretenders.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Civil Wars and Pretenders - a disloyal great lord with a large army may rise
@@ -24,16 +24,23 @@
 //             is split for good and the rising rules its towns as a realm of its own.
 //   Limits:   at most CFG.maxActive risings in the world and one new one a quarter.
 //             Switch: Options page, "Civil wars" (::dlvaOptionOn("civil_wars")).
-// Console: sq ::dlva_pretender_status()   sq ::dlva_pretender_force("byzantium")
-// Log lines start with "[PRETENDER]". State: ::persistent via ::dlvaInc.store("pretenders").
+//
+// SETTINGS
+//   On or off: "civil_wars_and_pretenders" in dlva/scripts.nut.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //
 // ON ROME
 //   Untested in game: a rising wakes a dormant slot through Faction.status. REX's API allows the write,
 //   but Rome campaigns may have no dead_until_resurrected slots to borrow. A refused write ends the rising.
 //   Faith checks use the realm's belief, else its culture.
+//
+// CONSOLE
+//   sq ::dlva_pretender_status()
+//   sq ::dlva_pretender_force("byzantium")
+//   Log: "[PRETENDER]". State: ::persistent via ::dlvaInc.store("pretenders").
 // ============================================================================
 require("dlva.game_core")
 

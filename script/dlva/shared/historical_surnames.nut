@@ -1,5 +1,5 @@
 // ============================================================================
-// historical_surnames.nut
+// dlva/shared/historical_surnames.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // When descr_strat links a child to a father, the engine renames the child to "first name + father's surname",
@@ -7,13 +7,17 @@
 // surname history remembers through CharacterRecord.lastName. The engine re-spells the whole name and saves it.
 //
 // SETTINGS
+//   On or off: "historical_surnames" in dlva/scripts.nut.
 //   NAMES: [faction, first name, age at the start, surname]. The surname must be in that faction's list in
 //   descr_names.txt, spelled as it is there with "_" for a space.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   Nothing. State: ::persistent.dlvaSurnames, so a loaded game is left alone.
 //
-// Console: sq ::dlva_family_names_run(true) runs it again.   Log: "[FAMNAMES]".
+// CONSOLE
+//   sq ::dlva_family_names_run(true) runs it again
+//   Log: "[FAMNAMES]".
 // ============================================================================
 let { logger } = require("dlva.lib")
 local log = logger("[FAMNAMES] ")

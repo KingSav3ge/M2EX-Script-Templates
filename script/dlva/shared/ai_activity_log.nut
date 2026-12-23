@@ -1,33 +1,43 @@
 // ============================================================================
-// ai_activity_log.nut
+// dlva/shared/ai_activity_log.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Logs what the campaign AI does each round: towns taken, sieges and their age, idle armies, treasuries, turn times. Changes nothing.
+// Logs what the campaign AI does each round: towns taken, sieges and their age, idle armies, treasuries, turn
+// times. Changes nothing.
 //
 // SETTINGS
+//   On or off: "ai_activity_log" in dlva/scripts.nut.
 //   DATA: rebels (your rebel faction), bands, town_stack, other_stats.
 //
-// AI watch - a read-only log of what the campaign AI is doing.
-// It changes nothing: no orders, no money, no counters, nothing saved.
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
 //
-// Once per round, one line:
-//   [AIWATCH] T5 1181 | rebel towns 338 (-3 +1) | took aragon 2, persians 1 | sieges 4 (age 0:3 2:1)
-//             | idle field armies 23 (england 3, ...) | money ... | AI turns 41.2s, slowest x 1.9s
-// Every 10 rounds, a longer summary: captures, the rebel trend, the longest sieges, idle armies,
-// richest and poorest realms, slow turns and what the rebel push found.
+// NOTES
+//   A read-only log of what the campaign AI is doing.
+//   It changes nothing: no orders, no money, no counters, nothing saved.
 //
-// How it is read:
-//   captures  the owner of every town is compared with the round before, so a town that changed hands
-//             twice in one round counts once. "fell to rebels" is a revolt or a dead faction.
-//   idle      a led land army outside any town or fort, not besieging, that has not moved for a turn
-//             (Character.sedentaryTurns).
-//   time      Campaign.millisecondCount, the strategy map's own clock: good for comparing factions, not
-//             an exact wall-clock time. It must never feed a game decision.
-// Idea credit: per-turn AI timing was inspired by A World in Total War, the AI activity log by Divide and Conquer (EUR).
-// Console: sq ::dlva_aiwatch_now()   sq ::dlva_aiwatch_summary()   sq ::dlva_aiwatch_on(true|false)
-// Script:  ::dlva_aiwatch_scan(faction) gives this turn's land-army scan (the rebel push and the war watch use it).
+//   Once per round, one line:
+//     [AIWATCH] T5 1181 | rebel towns 338 (-3 +1) | took aragon 2, persians 1 | sieges 4 (age 0:3 2:1)
+//               | idle field armies 23 (england 3, ...) | money ... | AI turns 41.2s, slowest x 1.9s
+//   Every 10 rounds, a longer summary: captures, the rebel trend, the longest sieges, idle armies,
+//   richest and poorest realms, slow turns and what the rebel push found.
+//
+//   How it is read:
+//     captures  the owner of every town is compared with the round before, so a town that changed hands
+//               twice in one round counts once. "fell to rebels" is a revolt or a dead faction.
+//     idle      a led land army outside any town or fort, not besieging, that has not moved for a turn
+//               (Character.sedentaryTurns).
+//     time      Campaign.millisecondCount, the strategy map's own clock: good for comparing factions, not
+//               an exact wall-clock time. It must never feed a game decision.
+//   Idea credit: per-turn AI timing was inspired by A World in Total War, the AI activity log by Divide and
+//   Conquer (EUR).
+//   Script:  ::dlva_aiwatch_scan(faction) gives this turn's land-army scan (the rebel push and the war watch use it).
+//
+// CONSOLE
+//   sq ::dlva_aiwatch_now()
+//   sq ::dlva_aiwatch_summary()
+//   sq ::dlva_aiwatch_on(true|false)
 // ============================================================================
-
 let { catcher, fname, get, isPlayer, listen, logger, num, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[AIWATCH] "
 local say = logger(PREFIX)

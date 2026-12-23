@@ -1,5 +1,5 @@
 // ============================================================================
-// ai_personalities.nut
+// dlva/shared/ai_personalities.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Living AI personalities: a behaviour vector summed from six layers (base type, world era, ambition,
@@ -8,33 +8,14 @@
 // mid-game.
 //
 // SETTINGS
+//   On or off: "ai_personalities" in dlva/scripts.nut.
 //   DATA tables (types, ambitions, temperaments, trait/ancillary weights, faction profiles). Labels must
 //   exist in descr_campaign_ai_db(_ex).xml. set_ai_personality only reaches faction ids 0-30, so ids 31+
 //   go through aiLabel and emulated betrayal. The opening notes go to ::dlvaAgeNote, which only
 //   opening_book.nut displays; without that file nothing is shown at the start.
 //
-// Living personalities. Every campaign a different world.
-//
-// It only acts inside one mod (it checks for one of its factions); change that check for your mod.
-//
-// A faction's behaviour is the sum of six layers, each a vector over the same knobs:
-//   base type    the decision tree in its asc_* label (fixed)
-//   era          world-wide winds, rolled at campaign start and every few decades
-//   ambition     a national aim rolled per campaign, sometimes aimed at a named realm;
-//                it can shift after crushing losses, great conquests or excommunication
-//   temperament  the ruler's character, picked at every succession
-//   quirks       the traits the ruler actually holds, including Hates*/Fears* a realm or faith
-//   mood         drift inside a reign: victories, defeats, conquests, losses, the ban, the treasury
-// The sum drives the production personas, the betrayal tag, agent and region biases (aiTurn)
-// and the stance towards every other faction (calculateLtgd). Ambitions, temperaments and
-// persona pairs that other factions already hold score lower, with hard caps.
-//
-// Saved in the campaign through event counters (dlva6_*).
-// Console:  sq ::dlva_reigns_list()   sq ::dlva_reigns_show("france")   sq ::dlva_reigns_reroll("france")
-//           sq ::dlva_reigns_probe(i) (troop persona index test)
-// Log lines start with "[REIGN]".
-//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //
 // ON ROME
@@ -43,6 +24,32 @@
 //   strongest belief where the mod has beliefs (descr_beliefs.txt), else its culture name.
 //   Rulers have no chivalry, dread, piety or authority on Rome: influence stands in for authority.
 //   Gains and losses are the change in towns held (Rome keeps no captured/lost counters).
+//
+// NOTES
+//   Living personalities. Every campaign a different world.
+//
+//   It only acts inside one mod (it checks for one of its factions); change that check for your mod.
+//
+//   A faction's behaviour is the sum of six layers, each a vector over the same knobs:
+//     base type    the decision tree in its asc_* label (fixed)
+//     era          world-wide winds, rolled at campaign start and every few decades
+//     ambition     a national aim rolled per campaign, sometimes aimed at a named realm;
+//                  it can shift after crushing losses, great conquests or excommunication
+//     temperament  the ruler's character, picked at every succession
+//     quirks       the traits the ruler actually holds, including Hates*/Fears* a realm or faith
+//     mood         drift inside a reign: victories, defeats, conquests, losses, the ban, the treasury
+//   The sum drives the production personas, the betrayal tag, agent and region biases (aiTurn)
+//   and the stance towards every other faction (calculateLtgd). Ambitions, temperaments and
+//   persona pairs that other factions already hold score lower, with hard caps.
+//
+//   Saved in the campaign through event counters (dlva6_*).
+//
+// CONSOLE
+//   sq ::dlva_reigns_list()
+//   sq ::dlva_reigns_show("france")
+//   sq ::dlva_reigns_reroll("france")
+//   sq ::dlva_reigns_probe(i) (troop persona index test)
+//   Log: "[REIGN]".
 // ============================================================================
 require("dlva.game_core")
 local ROME = ::dlvaGame.port == "romans"
@@ -1208,6 +1215,6 @@ getroottable().dlva_reigns_probe <- function(i) {
     }
 }
 
-// start now if a campaign is already up (main.nut requires modules inside campaignMapLoaded)
+// start now if a campaign is already up (the module can load after campaignMapLoaded)
 try { init() } catch (err) { rg_log("init at load failed: " + err) }
 rg_log("module loaded (v7.8): campaign " + (openCampaign() == null ? "not open yet" : "open"))

@@ -1,5 +1,5 @@
 // ============================================================================
-// scripted_risings.nut
+// dlva/shared/scripted_risings.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // A realm that starts with no land rises on a date, in a named town, as it did in history. Within its
@@ -26,13 +26,21 @@
 //   grand campaign, so add it to your descr_strat (dead_until_resurrected, no settlements) to see it rise.
 //   A name in "leader" must be in that faction's list in descr_names.txt.
 //
+// SETTINGS
+//   On or off: "scripted_risings" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine); ::dlvaOptionOn (02_options) when present
 //
 // ON ROME
 //   Untested in game: a rising by a dead faction writes Faction.status, which REX's API allows.
 //   No faith change (Rome has no faiths).
+//
+// CONSOLE
+//   sq ::dlva_risings_status()
+//   sq ::dlva_rising_force("north_1085")   (throwaway saves only)
 // ============================================================================
 require("dlva.game_core")
 let { catcher, factionByName, freeTile, logger, relate, switchedOn } = require("dlva.lib")
@@ -158,7 +166,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_risings_status()     sq ::dlva_rising_force("north_1085")   (throwaway saves only)
 ::dlva_risings_status <- function() {
     local out = ""
     foreach (r in RISINGS) {

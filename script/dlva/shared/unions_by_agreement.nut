@@ -1,33 +1,38 @@
 // ============================================================================
-// unions_by_agreement.nut
+// dlva/shared/unions_by_agreement.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Long-standing allies of one faith join their crowns by treaty. Towns, garrisons and lords pass over, and
 // the realm may take a new name.
 //
 // SETTINGS
+//   On or off: "unions_by_agreement" in dlva/scripts.nut.
 //   UNIONS and CFG.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
-//   ::dlvaInc (01_event_engine); ::dlva_form_force (formable_nations) and the faction_revival store are used when present
-//
-// Unions by agreement - close allies can join their crowns without a war.
-// Needs the event
-// engine (::dlvaInc); uses ::dlva_form_force(id, faction) from the formable
-// nations script for the new name and grant when it is present.
-//   UNIONS: each row has the realms that may lead, the realms that may join, the
-//   first year, and the name. A member may join when it shares the leader's faith,
-//   has been his ally or vassal for CFG.bond quarters without a break, and the
-//   leader is clearly larger and can pay.
-//   Player as leader: a card asks whether to open the talks; the other court may
-//   refuse. AI realms join on a small yearly chance. The player's own realm is
-//   never asked to dissolve into another.
-//   On union: towns, garrisons, lords and agents pass over, with some unrest.
-// Console: sq ::dlva_union_status()   sq ::dlva_union_force("id", "member")   Log: "[UNION]".
+//   ::dlvaInc (01_event_engine); ::dlva_form_force (formable_nations) and the faction_revival store are used when
+//   present
 //
 // ON ROME
 //   Partners must share a faith: a belief where the mod has beliefs, else a culture.
+//
+// NOTES
+//   Close allies can join their crowns without a war.
+//     UNIONS: each row has the realms that may lead, the realms that may join, the
+//     first year, and the name. A member may join when it shares the leader's faith,
+//     has been his ally or vassal for CFG.bond quarters without a break, and the
+//     leader is clearly larger and can pay.
+//     Player as leader: a card asks whether to open the talks; the other court may
+//     refuse. AI realms join on a small yearly chance. The player's own realm is
+//     never asked to dissolve into another.
+//     On union: towns, garrisons, lords and agents pass over, with some unrest.
+//
+// CONSOLE
+//   sq ::dlva_union_status()
+//   sq ::dlva_union_force("id", "member")
+//   Log: "[UNION]".
 // ============================================================================
 require("dlva.game_core")
 let { catcher, factionByName, logger, rename, switchedOn } = require("dlva.lib")

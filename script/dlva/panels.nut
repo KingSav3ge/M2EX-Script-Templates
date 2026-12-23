@@ -14,9 +14,10 @@
 //   and script/dlva/panels/art.nut. An engine without this file in its base scripts: require("dlva.panels") from
 //   your own module.
 //
-// Console: sq ::dlva_panels_status()      Log lines: "[PANELS]".
+// CONSOLE
+//   sq ::dlva_panels_status()
+//   Log: "[PANELS]".
 // ============================================================================
-
 local P = "[PANELS] "
 local function log(m) { try { println(P + m) } catch (e) {} }
 

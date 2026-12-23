@@ -14,9 +14,9 @@
 //   ::dlvaModel.character(c)      name, type, faction
 //   ::dlvaModel.faction(f)        id, name, display name, money, culture
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 if (!("dlvaModel" in getroottable())) {
     local M = {}
     local function g(o, k, fb = null) {

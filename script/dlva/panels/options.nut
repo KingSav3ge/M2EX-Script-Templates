@@ -8,14 +8,18 @@
 //   OPTIONS rows; each id must be one your scripts ask for.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
 //
-// Options - switches for the optional world scripts, saved with the campaign.
+// NOTES
+//   Switches for the optional world scripts, saved with the campaign.
 //
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   A script asks ::dlvaOptionOn("id") before it acts. Everything is on until the
-//   player turns it off. Add a switch by adding a row to OPTIONS.
-// Console: sq ::dlva_options_status()   Log: "[OPTIONS]".
+//     A script asks ::dlvaOptionOn("id") before it acts. Everything is on until the
+//     player turns it off. Add a switch by adding a row to OPTIONS.
+//
+// CONSOLE
+//   sq ::dlva_options_status()
+//   Log: "[OPTIONS]".
 // ============================================================================
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[OPTIONS] ")

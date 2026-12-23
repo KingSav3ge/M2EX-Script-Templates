@@ -1,5 +1,5 @@
 // ============================================================================
-// titles_menu.nut
+// m2ex/titles_menu.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // Select a general and press the key: a menu lists the towns whose title nobody holds, then the titles other
@@ -7,13 +7,18 @@
 // title: taking a second hands his old one to the other man, or leaves it vacant.
 //
 // SETTINGS
+//   On or off: "titles_menu" in dlva/scripts.nut.
 //   CONFIG below. TYPES are the ancillary types that count as titles. The example uses the base game's relics,
 //   as it has no titles. TOWN is the start of the ancillary names that belong to a town, followed by the town's
 //   internal name, as in settlement_lordships.nut. Those are the ones that can be vacant.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaUI.kit (00_panel_kit). The key needs 01_screen_marks.nut; without it, open the menu from the bar.
-// Console: sq ::dlva_titles_menu()   Log: "[TITLEMENU]".
+//
+// CONSOLE
+//   sq ::dlva_titles_menu()
+//   Log: "[TITLEMENU]".
 // ============================================================================
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")

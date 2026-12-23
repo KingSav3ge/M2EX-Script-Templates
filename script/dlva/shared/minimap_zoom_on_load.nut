@@ -1,19 +1,26 @@
 // ============================================================================
-// minimap_zoom_on_load.nut
+// dlva/shared/minimap_zoom_on_load.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Presses the campaign minimap's own zoom-in button once when the campaign map loads, so a large map does not
 // open fully zoomed out. The player can still zoom out. Changes nothing else.
 //
 // SETTINGS
+//   On or off: "minimap_zoom_on_load" in dlva/scripts.nut.
 //   STEPS (presses; 0 turns it off), SETTLE and GIVE_UP (map ticks).
 //   "radar_zoom_in_button" is the name of the stock button; change it if your interface renames it.
 //
-// Minimap - opens the campaign with the minimap already zoomed in.
-// Presses the game's own "+" button once, each time the campaign map loads.
-// The player can still zoom out with "-".
-// Console: sq ::dlva_minimap_zoom()   zoom in one step now
-// Log: "[MINIMAP]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// NOTES
+//   Opens the campaign with the minimap already zoomed in.
+//   Presses the game's own "+" button once, each time the campaign map loads.
+//   The player can still zoom out with "-".
+//
+// CONSOLE
+//   sq ::dlva_minimap_zoom()   zoom in one step now
+//   Log: "[MINIMAP]".
 // ============================================================================
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[MINIMAP] ")

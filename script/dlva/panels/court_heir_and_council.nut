@@ -7,23 +7,30 @@
 // Its traits are ready to paste: data/script_traits (README there).
 //
 // SETTINGS
-//   CFG prices and waiting time. The two pages join a panel called "realm": change parent and icon to one of yours, or drop parent.
+//   On or off: "court_heir_and_council" in dlva/scripts.nut.
+//   CFG prices and waiting time. The two pages join a panel called "realm": change parent and icon to one of
+//   yours, or drop parent.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// The Court - choose your heir, call the lords together, and hear of new rulers
-// abroad.
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   Heir: any grown man of the ruling family can be named heir. The man passed over
-//   loses loyalty. The choice can be changed again after CFG.wait quarters.
-//   Abdication : a ruler of CFG.stepAge or more can step down for a grown heir.
-//   The heir is crowned at once; the old ruler lives on with the Retired trait and
-//   the realm gains a little calm. Once in CFG.stepWait quarters.
-//   Council: two acts, each with its own price and waiting time.
-//   Rulers: a notice when a neighbour or an ally has a new ruler.
-// Console: sq ::dlva_court_status()   Log: "[COURT]".
+// NOTES
+//   Choose your heir, call the lords together, and hear of new rulers
+//   abroad.
+//
+//     Heir: any grown man of the ruling family can be named heir. The man passed over
+//     loses loyalty. The choice can be changed again after CFG.wait quarters.
+//     Abdication : a ruler of CFG.stepAge or more can step down for a grown heir.
+//     The heir is crowned at once; the old ruler lives on with the Retired trait and
+//     the realm gains a little calm. Once in CFG.stepWait quarters.
+//     Council: two acts, each with its own price and waiting time.
+//     Rulers: a notice when a neighbour or an ally has a new ruler.
+//
+// CONSOLE
+//   sq ::dlva_court_status()
+//   Log: "[COURT]".
 // ============================================================================
 let { allied, catcher, logger, switchedOn } = require("dlva.lib")
 local log = logger("[COURT] ")

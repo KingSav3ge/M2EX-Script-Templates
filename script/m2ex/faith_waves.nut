@@ -1,5 +1,5 @@
 // ============================================================================
-// faith_waves.nut
+// m2ex/faith_waves.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Two kinds of slow religious change.
@@ -22,10 +22,17 @@
 //   The examples use stock 1080 faiths and region names: the Cathar heresy in Languedoc and missions on
 //   the Baltic shore. Run the probe once to see any region name your map lacks.
 //
+// SETTINGS
+//   On or off: "faith_waves" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine)
+//
+// CONSOLE
+//   sq ::dlva_waves_probe()
+//   sq ::dlva_waves_adopt("cathars")   (the player's realm adopts that faith)
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[WAVES] ")
@@ -144,7 +151,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_waves_probe()     sq ::dlva_waves_adopt("cathars")   (the player's realm adopts that faith)
 ::dlva_waves_probe <- function() {
     local S = st(), bad = 0
     foreach (w in WAVES) {

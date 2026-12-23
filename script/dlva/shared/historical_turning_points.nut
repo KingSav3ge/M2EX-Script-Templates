@@ -1,5 +1,5 @@
 // ============================================================================
-// historical_turning_points.nut
+// dlva/shared/historical_turning_points.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Historical windows for crusades (or jihads). A window opens on a date, watches the live map, and the
@@ -17,21 +17,31 @@
 //                  the running crusade's target region decides the outcome; needs.holdsRegion must be held
 //     dissolved = { title, text, counters }          when the window closes with no outcome
 //     summon = { chance = 18, lastChance = 35, duration = 8,
-//                picks = [ { outcome = "id", weight = 55, notFaiths = ["catholic"] }, { none = true, weight = 10 } ] }
+//                picks = [ { outcome = "id", weight = 55, notFaiths = ["catholic"] }, { none = true, weight = 10 }
+//                ] }
 //                  each turn from `call`, a roll may call one; a pick's target is the first region of that
 //                  outcome whose holder is not of notFaiths
-//     followUps = [ { outcome = "id", regions = [...], heldByFaiths = ["catholic"], ally = "Region whose holder asks",
+//     followUps = [ { outcome = "id", regions = [...], heldByFaiths = ["catholic"], ally = "Region whose holder
+//     asks",
 //                     title, text, counters, allyMoney, holderMoney } ]
 //                  once per window: when the expedition of that outcome takes one of the regions, the ally asks the
 //                  holder (a card for a player, the AI says yes); yes sets the counters and pays the sums
 //   The example is the Fourth Crusade on the stock Medieval II map (stock region and faction names).
 //
+// SETTINGS
+//   On or off: "historical_turning_points" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine); card types "turn_followup:<window>"
 //
 // ON ROME
 //   No crusade or jihad turning points (Rome has neither).
+//
+// CONSOLE
+//   sq ::dlva_history_probe()   locks, the running target and expeditions
+//   sq ::dlva_history_force("fourth_crusade", "egypt")  the next call in that window picks this outcome
 // ============================================================================
 require("dlva.game_core")
 let { campaign, catcher, has, logger, setCounter } = require("dlva.lib")
@@ -216,8 +226,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_history_probe()                         locks, the running target and expeditions
-//          sq ::dlva_history_force("fourth_crusade", "egypt")  the next call in that window picks this outcome
 ::dlva_history_probe <- function() {
     foreach (k, v in st().locks) log("lock " + k + " = " + v.outcome + " at " + I().label(v.q) + " (" + v.detail + ")")
     foreach (w in WINDOWS) {

@@ -1,29 +1,37 @@
 // ============================================================================
-// military_offices.nut
+// dlva/shared/military_offices.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Three military offices per faction (commander, marshal, admiral) as ancillaries named by culture
 // group; vacancies go to the best general by command/career.
 //
 // SETTINGS
+//   On or off: "military_offices" in dlva/scripts.nut.
 //   FACTION_GROUP map, GROUPS, ancillary record names dlva_office_<office>_<group> in EDAN. Raises
 //   ancillary limit (setAncillaryLimit, max 127).
 //
-// military offices - three offices in every faction, one holder each:
-//   commander  supreme command of the host (Constable, Megas Domestikos,
-//              Amir al-Jaysh, Atabeg al-Asakir, Orlok, Tlacochcalcatl ...)
-//   marshal    second in the host (Marshal, Protostrator, Isfahsalar, Subashi,
-//              Noyan, Tlacatecatl ...)
-//   admiral    master of the fleet (Admiral, Megas Doux, Amir al-Bahr ...)
-// Records are dlva_office_<office>_<group> in export_descr_ancillaries; the name
-// comes from the faction's culture group (table below, built from descr_sm_factions).
-// A holder keeps his office while he lives; a vacancy goes on the faction's turn to
-// the best general by Command and career (commander, then marshal; generals on the
-// military path first, governors last; the ruler and heir are not appointed) and to the best admiral by Naval Command. Offices given in descr_strat
-// are respected. Uses the ancillary limit set by settlement_lordships.nut.
-// Console: sq ::dlva_offices_probe("england")   Log: "[OFFICES]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// NOTES
+//   Three offices in every faction, one holder each:
+//     commander  supreme command of the host (Constable, Megas Domestikos,
+//                Amir al-Jaysh, Atabeg al-Asakir, Orlok, Tlacochcalcatl ...)
+//     marshal    second in the host (Marshal, Protostrator, Isfahsalar, Subashi,
+//                Noyan, Tlacatecatl ...)
+//     admiral    master of the fleet (Admiral, Megas Doux, Amir al-Bahr ...)
+//   Records are dlva_office_<office>_<group> in export_descr_ancillaries; the name
+//   comes from the faction's culture group (table below, built from descr_sm_factions).
+//   A holder keeps his office while he lives; a vacancy goes on the faction's turn to
+//   the best general by Command and career (commander, then marshal; generals on the
+//   military path first, governors last; the ruler and heir are not appointed) and to the best admiral by Naval
+//   Command. Offices given in descr_strat
+//   are respected. Uses the ancillary limit set by settlement_lordships.nut.
+//
+// CONSOLE
+//   sq ::dlva_offices_probe("england")
+//   Log: "[OFFICES]".
 // ============================================================================
-
 let { ancillary, campaign, catcher, fname, living, logger, sameRecord, traitLevel } = require("dlva.lib")
 local P = "[OFFICES] "
 local log = logger(P)

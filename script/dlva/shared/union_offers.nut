@@ -1,5 +1,5 @@
 // ============================================================================
-// union_offers.nut
+// dlva/shared/union_offers.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Timed historical offers between two realms (after the Krewo compact, and the timed offers of the Kingdoms
@@ -25,13 +25,21 @@
 //   (the Golden Bull of 1082). A commented example shows a conversion union like Krewo, for a mod that has
 //   Lithuania.
 //
+// SETTINGS
+//   On or off: "union_offers" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine)
 //
 // ON ROME
 //   A change of faith needs beliefs (descr_beliefs.txt): the new faith is kept in script and town
 //   shares move toward it.
+//
+// CONSOLE
+//   sq ::dlva_offers_probe()
+//   sq ::dlva_offer_force("golden_bull")
 // ============================================================================
 require("dlva.game_core")
 
@@ -196,7 +204,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_offers_probe()     sq ::dlva_offer_force("golden_bull")
 ::dlva_offers_probe <- function() {
     local S = st()
     foreach (o in OFFERS) {

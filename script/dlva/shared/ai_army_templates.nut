@@ -1,5 +1,5 @@
 // ============================================================================
-// ai_army_templates.nut
+// dlva/shared/ai_army_templates.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Per-faction army templates. Each AI turn: pick an active template by personality, steer recruiting
@@ -10,38 +10,41 @@
 // (fleets_dry) and a cap of ships ordered per faction over a few turns, larger for sea powers.
 //
 // SETTINGS
+//   On or off: "ai_army_templates" in dlva/scripts.nut.
 //   DATA (templates per faction, unit lists, kinds), STICK_TURNS, money reserve, dry-run switches (dry_run for land
-//   units, fleets_dry for ships), ship caps (nav_cap_small, nav_cap_power, nav_cap_turns, nav_power_from, nav_money_floor).
+//   units, fleets_dry for ships), ship caps (nav_cap_small, nav_cap_power, nav_cap_turns, nav_power_from,
+//   nav_money_floor).
 //   Ship with dry_run on first and read the log.
 //
-// AI army templates
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
 //
-// Each AI faction has a few signature ("core") army templates and some quick
-// ones (levy, relief, raid). Once per AI faction turn this module:
-//   1. picks the faction's active template, weighted by its personality (the
-//      reigns behaviour type, world era, temperament when ai_personalities exports
-//      it, and the faction's playstyle tag) and kept for STICK_TURNS turns;
-//   2. steers the engine's own recruiting toward that template's mix of unit
-//      categories (setProductionControllers hook -> setRecruitBias);
-//   2b. a quick template (relief, defence, levy, raid) replaces it for one settlement when that settlement is
-//      besieged, the faction is short of land units, or a raid roll scaled by personality comes up; fleets are
-//      topped up separately, only for factions with sea access;
-//   3. tops the faction up toward the template: it queues at most a few units
-//      the settlement can recruit right now (Settlement.recruitmentOption /
-//      queueRecruitmentOption, which pay from the treasury), never below a
-//      money reserve, never from an empty pool. If the engine did not charge,
-//      the module charges the cost itself and logs it: no free units.
-// Nothing is created out of thin air and no army is reshaped by script.
+// NOTES
+//   Each AI faction has a few signature ("core") army templates and some quick
+//   ones (levy, relief, raid). Once per AI faction turn this module:
+//     1. picks the faction's active template, weighted by its personality (the
+//        reigns behaviour type, world era, temperament when ai_personalities exports
+//        it, and the faction's playstyle tag) and kept for STICK_TURNS turns;
+//     2. steers the engine's own recruiting toward that template's mix of unit
+//        categories (setProductionControllers hook -> setRecruitBias);
+//     2b. a quick template (relief, defence, levy, raid) replaces it for one settlement when that settlement is
+//        besieged, the faction is short of land units, or a raid roll scaled by personality comes up; fleets are
+//        topped up separately, only for factions with sea access;
+//     3. tops the faction up toward the template: it queues at most a few units
+//        the settlement can recruit right now (Settlement.recruitmentOption /
+//        queueRecruitmentOption, which pay from the treasury), never below a
+//        money reserve, never from an empty pool. If the engine did not charge,
+//        the module charges the cost itself and logs it: no free units.
+//   Nothing is created out of thin air and no army is reshaped by script.
 //
-// Console: sq ::dlva_armies_list()   active template per faction
-//          sq ::dlva_armies_show("england")
-//          sq ::dlva_armies_fleets()   naval score and ships / target
-//          sq ::dlva_armies_dry(true|false)   dry run: log what would be queued, queue nothing (land units)
-//          sq ::dlva_fleets_dry(true|false)   the same for ships, on its own (S.fleets_dry)
-// Log lines start with "[ARMIES]".
+// CONSOLE
+//   sq ::dlva_armies_list()   active template per faction
+//   sq ::dlva_armies_show("england")
+//   sq ::dlva_armies_fleets()   naval score and ships / target
+//   sq ::dlva_armies_dry(true|false)   dry run: log what would be queued, queue nothing (land units)
+//   sq ::dlva_fleets_dry(true|false)   the same for ships, on its own (S.fleets_dry)
+//   Log: "[ARMIES]".
 // ============================================================================
-
-
 let { catcher, fname, get, hash, isPlayer, listen, logger, num, openCampaign, truthy, turnNow, warner } = require("dlva.lib")
 local PREFIX = "[ARMIES] "
 local am_log = logger(PREFIX)
@@ -976,6 +979,6 @@ getroottable().dlva_armies_fleets <- function() { foreach (nm, x in am.fleet) am
 getroottable().dlva_armies_dry <- function(on) { am.dry = on == true; am_log("dry run " + (am.dry ? "on" : "off")) }
 getroottable().dlva_fleets_dry <- function(on) { am.fdry = on == true; am.vships = {}; am.vport = {}; am_log("fleet dry run " + (am.fdry ? "on" : "off")) }
 
-// start now if a campaign is already up (main.nut requires modules inside campaignMapLoaded)
+// start now if a campaign is already up (the module can load after campaignMapLoaded)
 try { init() } catch (err) { am_log("init at load failed: " + err) }
 am_log("module loaded (v6): " + DATA.factions.len() + " factions with templates, dry run " + (am.dry ? "on" : "off") + ", fleets dry run " + (am.fdry ? "on" : "off"))

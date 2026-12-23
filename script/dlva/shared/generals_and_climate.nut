@@ -1,28 +1,35 @@
 // ============================================================================
-// generals_and_climate.nut
+// dlva/shared/generals_and_climate.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Hidden clime labels on campaigning lords from the climate/ground of their tile; EDCT triggers turn
 // them into acclimatisation traits and Hard Country / Familiar Ground modifiers. Idea from EB II.
 //
 // SETTINGS
+//   On or off: "generals_and_climate" in dlva/scripts.nut.
 //   CLIME map (climate name -> clime), LABEL/ACCLIM trait names, NATIVE (culture -> climes), FACTION_NATIVE.
 //   The traits and triggers it needs are ready to paste: data/script_traits (README there).
 //
-// climes - campaigning lords feel the land they fight in (idea from Europa
-// Barbarorum II's region-label traits).
-// Each faction turn, every family lord on the map gets a hidden clime label from
-// the climate (and mountain ground) of the tile he stands on - DLVA_Clime_Arid,
-// _Steppe, _Cold, _Mountain, _Tropical - and loses the others. Lords inside a
-// settlement are sheltered and carry no label. EDCT triggers on the labels make a
-// lord who campaigns there acclimatised over time (Desert/Steppe/Winter/Mountain/
-// Jungle Campaigner, then Veteran). A general commanding a stack in a clime he is
-// not used to suffers Hard Country (-1 morale); a veteran of that clime fights on
-// Familiar Ground (+1 command, +1 morale). Lords whose culture belongs to a clime
-// are born to it and count as acclimatised there.
-// Console: sq ::dlva_climes_probe("england")   Log: "[CLIMES]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// NOTES
+//   Campaigning lords feel the land they fight in (idea from Europa
+//   Barbarorum II's region-label traits).
+//   Each faction turn, every family lord on the map gets a hidden clime label from
+//   the climate (and mountain ground) of the tile he stands on - DLVA_Clime_Arid,
+//   _Steppe, _Cold, _Mountain, _Tropical - and loses the others. Lords inside a
+//   settlement are sheltered and carry no label. EDCT triggers on the labels make a
+//   lord who campaigns there acclimatised over time (Desert/Steppe/Winter/Mountain/
+//   Jungle Campaigner, then Veteran). A general commanding a stack in a clime he is
+//   not used to suffers Hard Country (-1 morale); a veteran of that clime fights on
+//   Familiar Ground (+1 command, +1 morale). Lords whose culture belongs to a clime
+//   are born to it and count as acclimatised there.
+//
+// CONSOLE
+//   sq ::dlva_climes_probe("england")
+//   Log: "[CLIMES]".
 // ============================================================================
-
 let { catcher, logger, traitLevel } = require("dlva.lib")
 local P = "[CLIMES] "
 local log = logger(P)

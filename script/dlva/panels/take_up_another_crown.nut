@@ -2,34 +2,41 @@
 // dlva/panels/take_up_another_crown.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// The player may leave the present realm and rule one that has returned, formed a nation or newly risen, from a panel page or an offer card.
+// The player may leave the present realm and rule one that has returned, formed a nation or newly risen, from a
+// panel page or an offer card.
 //
 // SETTINGS
+//   On or off: "take_up_another_crown" in dlva/scripts.nut.
 //   CFG wait (seasons between two changes). The page joins a panel called "realm": change parent
 //   and icon to one of yours, or drop parent. Without the revival, formables or breakaway scripts
 //   only the "newly risen" rule applies.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit), ::dlvaOptionOn (02_options, when present);
 //   reads ::persistent.dlvaForm (formable_nations) and the revival store (faction_revival) when present
 //
-// Take Up Another Crown - the player may leave the present realm and rule a realm
-// that has returned, been formed or newly risen. Needs the event engine (::dlvaInc) and the panel kit
-// (::dlvaUI.kit). Reads, if present, the saved state of the revival, formables
-// and breakaway scripts; works without them.
-//   Who can be taken up: a living realm with land and a ruler, which
-//     - returned: restored or risen again (Faction Revival),
-//     - formed: has formed a nation (formables),
-//     - risen: has land now but had none when this script first ran (colonies,
-//       revolts, dormant realms that woke up).
-//   How: choose a realm on the Crowns page (under Realm), or accept the offer
-//     that comes when one first appears. The hand-over happens at the end of
-//     your turn: the dev-console verb "control" first, then the faction's
-//     isPlayerControlled flags if the verb did nothing. The old realm passes to
-//     the AI and keeps its family, lands and treaties.
-//   Limit: one change of crown in CFG.wait seasons.
-// Console: sq ::dlva_switch_status()   sq ::dlva_switch_to("leon")   (at turn end)
-//          sq ::dlva_switch_now("leon")  (at once, for testing)   Log: "[SWITCH]".
+// NOTES
+//   The player may leave the present realm and rule a realm
+//   that has returned, been formed or newly risen. Reads, if present, the saved state of the revival, formables
+//   and breakaway scripts; works without them.
+//     Who can be taken up: a living realm with land and a ruler, which
+//       - returned: restored or risen again (Faction Revival),
+//       - formed: has formed a nation (formables),
+//       - risen: has land now but had none when this script first ran (colonies,
+//         revolts, dormant realms that woke up).
+//     How: choose a realm on the Crowns page (under Realm), or accept the offer
+//       that comes when one first appears. The hand-over happens at the end of
+//       your turn: the dev-console verb "control" first, then the faction's
+//       isPlayerControlled flags if the verb did nothing. The old realm passes to
+//       the AI and keeps its family, lands and treaties.
+//     Limit: one change of crown in CFG.wait seasons.
+//
+// CONSOLE
+//   sq ::dlva_switch_status()
+//   sq ::dlva_switch_to("leon")   (at turn end)
+//   sq ::dlva_switch_now("leon")  (at once, for testing)
+//   Log: "[SWITCH]".
 // ============================================================================
 let { catcher, factionByName, logger, switchedOn } = require("dlva.lib")
 local log = logger("[SWITCH] ")
@@ -59,7 +66,7 @@ local function waitLeft() { local n = st().lastQ + CFG.wait - I().quarter(); ret
 local function returned() { try { return I().store("revival", { fell = {}, asked = {}, back = {} }).back } catch (e) { missed(e); return {} } }
 local function formed() {
     local out = {}
-    try { foreach (id, fn in ::persistent.dlvaForm.formed) out[fn] <- id } catch (e) { missed(e) }
+    if ("dlvaForm" in ::persistent && "formed" in ::persistent.dlvaForm) foreach (id, fn in ::persistent.dlvaForm.formed) out[fn] <- id
     return out
 }
 local function reason(f, back, made) {

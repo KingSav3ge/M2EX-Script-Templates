@@ -1,5 +1,5 @@
 // ============================================================================
-// formable_nations.nut
+// dlva/shared/formable_nations.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Formable nations as scripted unions (M2EX cannot create factions): when a faction holds every
@@ -7,33 +7,37 @@
 // towns, treasury grant, event counter formed_<id>.
 //
 // SETTINGS
+//   On or off: "formable_nations" in dlva/scripts.nut.
 //   FORMABLES rows (id, name, formers, after, groups of regions, absorb list, absorbMax, money).
 //   tools/build_from_table.py can build the table for you.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaFormVolatile, ::persistent.dlvaForm
 //
-// Formable nations - scripted unions, since Medieval II cannot create a
-// new faction mid-campaign
-// The tables below were generated from a hand-edited table; here you edit them directly.
+// NOTES
+//   Scripted unions, since Medieval II cannot create a
+//   new faction mid-campaign
 //
-// At the start of each faction's turn, every formable it may form is checked:
-// when it holds every region of every required group, it forms the nation:
-//   - it keeps its faction id (family, traits, victory goals, vassals all stay)
-//     and is renamed on the map; the rename is re-applied on every load;
-//   - the listed junior crowns hand over their last settlements (only when
-//     they are down to "absorbMax" or fewer; their royal family stays theirs);
-//   - the treasury gets the formation grant;
-//   - event counter formed_<id> is set to 1 (world-wide) for campaign scripts;
-//   - the player gets a popup; everyone gets a news line in the log.
-// Each formable forms once per campaign.
+//   At the start of each faction's turn, every formable it may form is checked:
+//   when it holds every region of every required group, it forms the nation:
+//     - it keeps its faction id (family, traits, victory goals, vassals all stay)
+//       and is renamed on the map; the rename is re-applied on every load;
+//     - the listed junior crowns hand over their last settlements (only when
+//       they are down to "absorbMax" or fewer; their royal family stays theirs);
+//     - the treasury gets the formation grant;
+//     - event counter formed_<id> is set to 1 (world-wide) for campaign scripts;
+//     - the player gets a popup; everyone gets a news line in the log.
+//   Each formable forms once per campaign.
 //
-// Console: sq ::dlva_form_status()            progress of the player's faction
-//          sq ::dlva_form_force("spain_united", "spain")
-//          sq ::dlva_form_probe()             API check, logged
-// Other modules show formed names through ::dlva_form_name(factionId).
-// Log lines start with "[FORM]". Save state: ::persistent.dlvaForm.
+//   Other modules show formed names through ::dlva_form_name(factionId).
+//
+// CONSOLE
+//   sq ::dlva_form_status()   progress of the player's faction
+//   sq ::dlva_form_force("spain_united", "spain")
+//   sq ::dlva_form_probe()   API check, logged
+//   Log: "[FORM]". Save state: ::persistent.dlvaForm.
 // ============================================================================
 require("dlva.game_core")
 

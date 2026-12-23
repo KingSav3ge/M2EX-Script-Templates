@@ -7,29 +7,30 @@
 // rulers. Has a panel page.
 //
 // SETTINGS
+//   On or off: "regional_cultures" in dlva/scripts.nut.
 //   REGION_RC (region -> regional culture), culture data, CFG.clashTurns. EDB side uses hidden resources
 //   per region (rcg_/rcs_ tags) because regional counters do not exist.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaUI
 //
-// Culture depth - the peoples of the realm  M2EX squi
-// module in <game>\script\modules\. The tables below were generated;
-// here you edit them directly.
+// NOTES
+//   Each regional culture carries an ethos and up to three traditions,
+//   applied as building effects in its own regions (EDB, core
+//   buildings, gated on the region's rcg/rcs tags), and a cultural regiment
+//   recruited there by realms that own the unit.
+//   Culture clash: once a year a town of a regional culture that sits outside the
+//   ruling realm's culture family gets a turn of unrest, until it has been held
+//   CFG.clashTurns turns (20 years).
+//   Screen: "Peoples of the Realm" page of the panel kit.
 //
-// Each regional culture carries an ethos and up to three traditions,
-// applied as building effects in its own regions (EDB, core
-// buildings, gated on the region's rcg/rcs tags), and a cultural regiment
-// recruited there by realms that own the unit.
-// Culture clash: once a year a town of a regional culture that sits outside the
-// ruling realm's culture family gets a turn of unrest, until it has been held
-// CFG.clashTurns turns (20 years).
-// Screen: "Peoples of the Realm" page of the panel kit.
-// Console: sq ::dlva_peoples_toggle()  sq ::dlva_peoples_probe()
-// Log lines start with "[PEOPLES]".
+// CONSOLE
+//   sq ::dlva_peoples_toggle()
+//   sq ::dlva_peoples_probe()
+//   Log: "[PEOPLES]".
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 let { asText, catcher, cultureOf, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, turnNow } = require("dlva.lib")

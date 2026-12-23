@@ -1,5 +1,5 @@
 // ============================================================================
-// siege_reserves.nut
+// dlva/shared/siege_reserves.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Building reserves. When a settlement is besieged, its recruitment buildings call out extra defenders:
@@ -13,17 +13,22 @@
 //     A SLOT is a unit name, or a list of alternatives: the first one the owner may field is raised.
 //     Each level raises its first slot, then the second, and so on, across all chains, until CONFIG.CAP.
 //   The examples are the stock Medieval II chains and levels (export_descr_buildings) and stock units.
-//   Starts in dry run (CONFIG.LIVE = false): it only writes to the log what it would raise.
+//   It starts on "log".
+//
+// SETTINGS
+//   On or off, or log only: "siege_reserves" in dlva/scripts.nut.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::persistent.dlvaSiegeReserves; exposes ::dlvaSiegeReservesOwns(settlement)
+//
+// CONSOLE
+//   sq ::dlva_reserves_plan("London")   what a town would raise now (any owner, siege or not)
 // ============================================================================
-
 // ======================================================================== MODDER DATA
-let { has, isPlayer, rightMod } = require("dlva.lib")
+let { has, isPlayer, mode } = require("dlva.lib")
+local LIVE = mode("siege_reserves") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 local CONFIG = {
-    LIVE = false,              // false: dry run, log only
-    MOD = null,   // your mod folder name; null runs under any mod
     CAP = 3,                   // reserves raised per siege at most
     MAX_UNITS = 20,            // a stack never goes over this
     PLAYER = true,             // the player's towns raise reserves
@@ -54,7 +59,6 @@ local RESERVES = [
 // ==================================================================== END MODDER DATA
 
 local function log(s) { try { println("[RESERVES] " + s) } catch (e) {} }
-local function active() { return rightMod(CONFIG.MOD) }
 local function settlementAt(x, y) {
     try { local t = ::stratMap.tile(x, y); return t == null ? null : t.settlement } catch (e) { return null }
 }
@@ -104,15 +108,14 @@ local function entries() {
     return ::dlvaSiegeReservesVolatile
 }
 local function raise(x, y) {
-    if (!active()) return
     local st = settlementAt(x, y)
     if (!eligible(st)) return
     local a = st.army
     local desired = plan(st, a != null ? a.unitCount : 0)
     local report = ""
     foreach (name in desired) report += (report == "" ? "" : ", ") + name
-    log(st.name + ": " + (report == "" ? "no reserves" : report) + (CONFIG.LIVE ? "" : " (dry run)"))
-    if (!CONFIG.LIVE || desired.len() == 0) return
+    log(st.name + ": " + (report == "" ? "no reserves" : report) + (LIVE ? "" : " (dry run)"))
+    if (!LIVE || desired.len() == 0) return
     local e = entries()
     if (st.name in e) return
     local record = { units = [], turn = ::Campaign.current().turnNumber, ownerId = st.owner.id, ended = false, x = x, y = y }
@@ -137,12 +140,12 @@ local function raise(x, y) {
     }
 }
 local function endSiege(x, y) {
-    if (!CONFIG.LIVE || !active()) return
+    if (!LIVE) return
     local st = settlementAt(x, y), e = entries()
     if (st != null && st.name in e) e[st.name].ended = true
 }
 local function maintenance() {
-    if (!CONFIG.LIVE || !active() || !::Campaign.current().isOpen) return
+    if (!LIVE || !::Campaign.current().isOpen) return
     local inBattle = false
     try { inBattle = ("Battle" in getroottable()) && ::Battle.current() != null } catch (e) {}
     if (inBattle) return
@@ -178,18 +181,17 @@ local function maintenance() {
     foreach (k in drop) e.$rawdelete(k)
 }
 ::dlvaSiegeReservesOwns <- function(st) {
-    if (!CONFIG.LIVE || !active() || st == null) return false
+    if (!LIVE || st == null) return false
     return st.name in entries()
 }
 local ticks = 0
 ::events.on("startSiege", function(x, y) { try { raise(x, y) } catch (e) { log("startSiege failed: " + e) } })
 ::events.on("endSiege", function(x, y) { try { endSiege(x, y) } catch (e) { log("endSiege failed: " + e) } })
 ::events.on("campaignTick", function(...) {
-    if (!CONFIG.LIVE) return
+    if (!LIVE) return
     if (++ticks % 30 != 0) return
     try { maintenance() } catch (e) { log("clean-up failed: " + e) }
 })
-// Console: sq ::dlva_reserves_plan("London")   what a town would raise now (any owner, siege or not)
 ::dlva_reserves_plan <- function(name) {
     local st = null
     try { st = ::stratMap.findSettlement(name) } catch (e) {}
@@ -198,4 +200,4 @@ local ticks = 0
     foreach (u in plan(st, 0)) out += (out == "" ? "" : ", ") + u
     return out == "" ? "nothing" : out
 }
-log("loaded" + (CONFIG.LIVE ? "" : " (dry run)"))
+log("loaded" + (LIVE ? "" : " (dry run)"))

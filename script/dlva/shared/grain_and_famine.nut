@@ -1,42 +1,48 @@
 // ============================================================================
-// grain_and_famine.nut
+// dlva/shared/grain_and_famine.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Grain stores, shortage and famine stages judged against each town's own learned seasonal normal,
 // paid relief, delivery contracts drawn at signing (reload-safe), displacement along protected routes.
 //
 // SETTINGS
+//   On or off: "grain_and_famine" in dlva/scripts.nut.
 //   Costs, caps, AI odds.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc
 //
-// Harvests are judged against each town's OWN normal for that season, learned
-// over its first year (a northern town's usual poor winter is not a shortage);
-// famine counts only when it is new (threat rises to 2+); AI towns take up a
-// shortage at 13% per season.
-// Runs for EVERY settlement; uses 01_event_engine for cards, receipts,
-// promises and the chronicle.
+// NOTES
+//   Harvests are judged against each town's OWN normal for that season, learned
+//   over its first year (a northern town's usual poor winter is not a shortage);
+//   famine counts only when it is new (threat rises to 2+); AI towns take up a
+//   shortage at 13% per season.
+//   Runs for EVERY settlement; uses 01_event_engine for cards, receipts,
+//   promises and the chronicle.
 //
-//   - Seasonal stores: each town keeps a grain reserve (cap 1 + farming
-//      level / 2, at most 3). A good autumn (for that town) adds one; a poor
-//      autumn takes one if any is left.
-//   - Crisis stages: two harvests well below the town's normal in the last
-//      four seasons, or a NEW famine warning (threat 2+), open a SHORTAGE. An unresolved shortage that
-//      meets famine threat 2+ becomes a FAMINE; it closes on recovery.
-//   - Relief paid by crown or governor: buying grain costs 300-1500 florins
-//      by town size; a town with a governor splits the cost with his household.
-//   - Famine, displacement, recovery: rationing or a failed delivery during
-//      famine sends 3% of the people along a protected route (a land frontier
-//      to a town of the same owner, not under siege) to the best-fed
-//      neighbour, or into the countryside if none qualifies.
-//   Contracts: the delivery result is drawn when the contract is signed and
-//   saved, so a reload cannot change it. Partial or failed deliveries open a
-//   hearing that refunds part of the price. No new shortage after 1699-Q4;
-//   running ones finish. Cooldown 10 seasons per town after it closes.
-// Console: sq ::dlva_grain_probe("London_Province")   sq ::dlva_grain_force("London_Province")
-// Log: "[GRAIN]".
+//     - Seasonal stores: each town keeps a grain reserve (cap 1 + farming
+//        level / 2, at most 3). A good autumn (for that town) adds one; a poor
+//        autumn takes one if any is left.
+//     - Crisis stages: two harvests well below the town's normal in the last
+//        four seasons, or a NEW famine warning (threat 2+), open a SHORTAGE. An unresolved shortage that
+//        meets famine threat 2+ becomes a FAMINE; it closes on recovery.
+//     - Relief paid by crown or governor: buying grain costs 300-1500 florins
+//        by town size; a town with a governor splits the cost with his household.
+//     - Famine, displacement, recovery: rationing or a failed delivery during
+//        famine sends 3% of the people along a protected route (a land frontier
+//        to a town of the same owner, not under siege) to the best-fed
+//        neighbour, or into the countryside if none qualifies.
+//     Contracts: the delivery result is drawn when the contract is signed and
+//     saved, so a reload cannot change it. Partial or failed deliveries open a
+//     hearing that refunds part of the price. No new shortage after 1699-Q4;
+//     running ones finish. Cooldown 10 seasons per town after it closes.
+//
+// CONSOLE
+//   sq ::dlva_grain_probe("London_Province")
+//   sq ::dlva_grain_force("London_Province")
+//   Log: "[GRAIN]".
 // ============================================================================
 require("dlva.game_core")
 

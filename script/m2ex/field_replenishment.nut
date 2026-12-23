@@ -1,5 +1,5 @@
 // ============================================================================
-// field_replenishment.nut
+// m2ex/field_replenishment.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // Worn units take in new men at the start of their owner's turn: more inside one of his settlements, less
@@ -8,22 +8,26 @@
 // while the mouse is on it.
 //
 // SETTINGS
-//   CONFIG below. LIVE = false (the default) only writes to the log what would be done.
+//   On or off, or log only: "field_replenishment" in dlva/scripts.nut.
+//   CONFIG below. It starts on "log".
 //   Use one refill only: leave unit_replenish_rate (descr_ex.txt) at 0 and switch off "refill" in
 //   armies_at_home_and_veteran_names.nut, or units are refilled twice.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   Materials beside gold: switch on 01_stores.nut. A unit gets no men when its materials run out.
 //   The "+" needs 01_screen_marks.nut and the UI framework; the refill works without them.
-// Console: sq ::dlva_refill_status()   Log: "[REFILL]".
+//
+// CONSOLE
+//   sq ::dlva_refill_status()
+//   Log: "[REFILL]".
 // ============================================================================
 // ======================================================================== MODDER DATA
-let { catcher, isPlayer, logger, rightMod } = require("dlva.lib")
+let { catcher, isPlayer, logger, mode } = require("dlva.lib")
+local LIVE = mode("field_replenishment") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 local log = logger("[REFILL] ")
 local missed = catcher("[REFILL] ")
 local CONFIG = {
-    LIVE = false,
-    MOD = null,                 // your mod folder name; null runs under any mod
     IN_TOWN = 0.10,             // part of a unit's full strength each turn, inside an own settlement
     OWN_LAND = 0.05,            // elsewhere in an own region, own forts included
     FAITH = 0.5,                // how much of that hangs on the faith: 0.5 = half of it where nobody shares it
@@ -39,7 +43,6 @@ local CONFIG = {
 // ==================================================================== END MODDER DATA
 
 local LAST = { men = 0, gold = 0 }
-local function active() { return rightMod(CONFIG.MOD) }
 local function part(x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x) }
 
 // Where the army stands: { rate, town, faith, order }, or null where nobody joins it.
@@ -68,14 +71,13 @@ local function men(u, rate) {
 }
 // Materials for n men: null when the stores are switched off or the unit needs none.
 local function goods(u, n) {
-    if (!("dlvaStores" in getroottable()) || !::dlvaStores.active()) return null
+    if (!("dlvaStores" in getroottable())) return null
     local g = ::dlvaStores.forMen(u.type, n.tofloat() / u.soldiersMax * CONFIG.GOODS)
     return g.len() == 0 ? null : g
 }
 local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST * n / u.soldiersMax + 0.5).tointeger() }
 
 ::events.on("FactionTurnStart", function(e) {
-    if (!active()) return
     local f = null
     try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
@@ -91,8 +93,8 @@ local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST 
                 local had = u.soldiers, c = price(u, n)
                 local g = goods(u, n)
                 if (g != null && !::dlvaStores.has(f, g)) continue
-                if (c > 0 && f.money - (CONFIG.LIVE ? 0 : gold) - c < CONFIG.KEEP) continue
-                if (CONFIG.LIVE) {
+                if (c > 0 && f.money - (LIVE ? 0 : gold) - c < CONFIG.KEEP) continue
+                if (LIVE) {
                     u.soldiers = had + n
                     n = u.soldiers - had
                     if (n <= 0) continue
@@ -106,7 +108,7 @@ local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST 
         } catch (x) { log("army: " + x) }
     }
     if (isPlayer(f)) { LAST.men = all; LAST.gold = gold }
-    if (all > 0) log((CONFIG.LIVE ? "" : "dry run: ") + f.name + ": " + all + " men join for " + gold)
+    if (all > 0) log((LIVE ? "" : "dry run: ") + f.name + ": " + all + " men join for " + gold)
 })
 
 // The mark on the card: what the unit would get if its army stays where it is.
@@ -128,10 +130,10 @@ local function mark(u) {
     if (p.order < 1.0) tip.append("Lowered by poor public order")
     return { text = "+", colour = 0xFF7CFC7C, tip = tip }
 }
-if (CONFIG.LIVE && CONFIG.PLAYER && "dlvaMarks" in getroottable()) ::dlvaMarks.card("refill", @(u) active() ? mark(u) : null)
+if (LIVE && CONFIG.PLAYER && "dlvaMarks" in getroottable()) ::dlvaMarks.card("refill", @(u) mark(u))
 ::dlva_refill_status <- function() {
-    local t = "last turn: " + LAST.men + (CONFIG.LIVE ? " men joined you for " : " men would have joined you (dry run) for ") + LAST.gold + " florins"
+    local t = "last turn: " + LAST.men + (LIVE ? " men joined you for " : " men would have joined you (dry run) for ") + LAST.gold + " florins"
     log(t)
     return t
 }
-log("loaded" + (CONFIG.LIVE ? "" : " (dry run)"))
+log("loaded" + (LIVE ? "" : " (dry run)"))

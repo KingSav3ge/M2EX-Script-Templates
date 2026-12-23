@@ -17,11 +17,11 @@
 //   L.onTile(x, y, 7)                               draw it on top of what stands on the tile
 //   L.clearTile(x, y)
 //   L.picture("camp", "data/ui/my_flag.tga", x, y, { w = 2, h = 2, z = 1, colour = [255, 255, 255, 255] })
-//                                                   a picture standing on the map, facing the camera; w and h in tiles
+//                                                   a picture standing on the map, facing the camera; w and h in
+//                                                   tiles
 //   L.unpicture("camp")
 //   L.banner("my_symbol", "data/ui/banners.tga", 0, 0, 0.25, 0.25)
 // ============================================================================
-
 if (!("dlvaMap" in getroottable())) {
     local M = { _pictures = {}, _images = {}, _texts = {}, _font = null, _said = {} }
     local function log(m) { try { println("[DLVAMAP] " + m) } catch (e) {} }

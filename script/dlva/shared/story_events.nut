@@ -1,5 +1,5 @@
 // ============================================================================
-// story_events.nut
+// dlva/shared/story_events.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Dated story events that also test the live map. Each story fires once, inside its window, for one
@@ -33,13 +33,21 @@
 //   The examples are original stories for the stock 1080 campaign (Cnut's fleet, Robert Guiscard, the
 //   Almoravids), with stock factions, regions and units. Run the probe once to see any name that is missing.
 //
+// SETTINGS
+//   On or off: "story_events" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine; cards are moved to the front of its queue)
 //
 // ON ROME
 //   No crusade calls. Faith shifts need beliefs (descr_beliefs.txt). CITIES and GROUPS key on the
 //   owner's belief, else its culture.
 //   The example rows are still the Medieval II ones: replace them with your Rome campaign's.
+//
+// CONSOLE
+//   sq ::dlva_stories_probe()   every name checked, and the state
+//   sq ::dlva_stories_force("cnut_fleet")   fire one story now (throwaway saves only)
 // ============================================================================
 require("dlva.game_core")
 let { campaign, capitalOf, catcher, factionByName, isRebel, logger, money, relate, setCounter } = require("dlva.lib")
@@ -341,8 +349,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_stories_probe()      every name checked, and the state
-//          sq ::dlva_stories_force("cnut_fleet")   fire one story now (throwaway saves only)
 ::dlva_stories_probe <- function() {
     local bad = 0, regs = [], facs = [], units = []
     local function eff(list) {

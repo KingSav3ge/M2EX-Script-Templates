@@ -1,5 +1,5 @@
 // ============================================================================
-// court_and_crown.nut
+// dlva/shared/court_and_crown.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Court mechanics on the incidents core: regency for under-age rulers, commander allegiance demands,
@@ -7,28 +7,13 @@
 // for a losing player.
 //
 // SETTINGS
-//   REGENT_AGE, costs, thresholds, which mechanics run. Needs 01_event_engine.
+//   On or off: "court_and_crown" in dlva/scripts.nut.
+//   REGENT_AGE, costs, thresholds, which mechanics run.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc
-//
-// Crown, on top of 01_event_engine.
-//   - Regency: a ruler under 16 rules through a guardian (the eldest adult
-//      male of the house with the best command). The regency ends at 16, or
-//      when the guardian dies. Recorded and announced; no forced transfer.
-//   - Commander allegiance: a general with command 5+ and loyalty 3 or less
-//      asks for his promised reward. Pay (loyalty +2) or refuse (loyalty -1).
-//   - Estates: a realm taxing hard (half its towns high or worse) while
-//      order falls meets a demand for a charter. Granting it caps taxes at
-//      normal for two years (a promise, checked when due).
-//   - Religious policy: a town where the ruler's faith is under half the
-//      people asks for local worship rights. Grant (calmer, slower
-//      conversion) or enforce (faster conversion, unrest).
-//   - Patron: a player at war who has lost more battles than won is offered
-//      a subsidy by a friendly neighbour of the same faith, on condition the
-//      war goes on for two years (a promise).
-// Console: sq ::dlva_crown_probe()   Log: "[CROWN]".
 //
 // ON ROME
 //   Local worship cards need beliefs (descr_beliefs.txt) and change only unrest, as Rome has no
@@ -36,6 +21,26 @@
 //   carry no labels. A patron must share the player's faith
 //   (belief, else culture); unrest
 //   and regard go through ::dlvaGame.
+//
+// NOTES
+//     - Regency: a ruler under 16 rules through a guardian (the eldest adult
+//        male of the house with the best command). The regency ends at 16, or
+//        when the guardian dies. Recorded and announced; no forced transfer.
+//     - Commander allegiance: a general with command 5+ and loyalty 3 or less
+//        asks for his promised reward. Pay (loyalty +2) or refuse (loyalty -1).
+//     - Estates: a realm taxing hard (half its towns high or worse) while
+//        order falls meets a demand for a charter. Granting it caps taxes at
+//        normal for two years (a promise, checked when due).
+//     - Religious policy: a town where the ruler's faith is under half the
+//        people asks for local worship rights. Grant (calmer, slower
+//        conversion) or enforce (faster conversion, unrest).
+//     - Patron: a player at war who has lost more battles than won is offered
+//        a subsidy by a friendly neighbour of the same faith, on condition the
+//        war goes on for two years (a promise).
+//
+// CONSOLE
+//   sq ::dlva_crown_probe()
+//   Log: "[CROWN]".
 // ============================================================================
 require("dlva.game_core")
 let { atWar, catcher, logger } = require("dlva.lib")

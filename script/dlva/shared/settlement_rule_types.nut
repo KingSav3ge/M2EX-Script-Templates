@@ -1,39 +1,45 @@
 // ============================================================================
-// settlement_rule_types.nut
+// dlva/shared/settlement_rule_types.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Form of rule per settlement (native / settlers / royal governor) kept as a building chain the script
 // places; capture asks the human ruler, AI chooses by rule. Idea from EB II, no EB code.
 //
 // SETTINGS
+//   On or off: "settlement_rule_types" in dlva/scripts.nut.
 //   Building chain/level names (dlva_admin, dlva_admin_castle), effects in EDB, the choice rule.
 //   The two chains are ready to paste: data/province_rule (README there).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc
 //
-// Province administration - every settlement is held under one form of
-// rule, kept in the buildings dlva_admin (cities) / dlva_admin_castle (castles):
-//   native   "Native Rule"     +1 law, +1 happiness, extra levies of the
-//                              region's own troops
-//   settlers "Settlers"        +1 growth, +1 farming; 2% of the people turn
-//                              to the ruler's faith each quarter
-//   governor "Royal Governor"  +2 law, +1 trade
-// The levels can't be built by hand; this module places them.
-//  - Campaign start: each settlement gets governor where most people share the
-//    ruler's faith and the town is large (level 3+), settlers where they share
-//    it in smaller places, native rule where they don't. Rebels: native rule.
-//  - A settlement that changes hands loses its old administration. AI rulers
-//    pick by the same rule. A human ruler gets native rule at once and a card:
-//    "Send settlers?" - if declined, "Appoint a royal governor?" - if declined,
-//    native rule stays.
-//  - A missing building (city/castle conversion) is put back each quarter.
-// Idea from Europa Barbarorum II's government buildings.
-// Console: sq ::dlva_province_probe()   Log: "[PROVINCE]".
-//
 // ON ROME
 //   No castle levels and no faith drift (Rome has neither).
+//
+// NOTES
+//   Every settlement is held under one form of
+//   rule, kept in the buildings dlva_admin (cities) / dlva_admin_castle (castles):
+//     native   "Native Rule"     +1 law, +1 happiness, extra levies of the
+//                                region's own troops
+//     settlers "Settlers"        +1 growth, +1 farming; 2% of the people turn
+//                                to the ruler's faith each quarter
+//     governor "Royal Governor"  +2 law, +1 trade
+//   The levels can't be built by hand; this module places them.
+//    - Campaign start: each settlement gets governor where most people share the
+//      ruler's faith and the town is large (level 3+), settlers where they share
+//      it in smaller places, native rule where they don't. Rebels: native rule.
+//    - A settlement that changes hands loses its old administration. AI rulers
+//      pick by the same rule. A human ruler gets native rule at once and a card:
+//      "Send settlers?" - if declined, "Appoint a royal governor?" - if declined,
+//      native rule stays.
+//    - A missing building (city/castle conversion) is put back each quarter.
+//   Idea from Europa Barbarorum II's government buildings.
+//
+// CONSOLE
+//   sq ::dlva_province_probe()
+//   Log: "[PROVINCE]".
 // ============================================================================
 require("dlva.game_core")
 let { catcher, fname, logger } = require("dlva.lib")

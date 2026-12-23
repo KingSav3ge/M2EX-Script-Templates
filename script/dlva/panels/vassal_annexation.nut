@@ -2,29 +2,37 @@
 // dlva/panels/vassal_annexation.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// A lord can take a long-loyal vassal into his own realm: years of homage, its trust and its size decide, its lords may refuse; AI lords take in small vassals now and then.
+// A lord can take a long-loyal vassal into his own realm: years of homage, its trust and its size decide, its
+// lords may refuse; AI lords take in small vassals now and then.
 //
 // SETTINGS
-//   CFG years, standing, prices and chances. The page joins a panel called "realm": change parent and icon, or drop parent.
+//   On or off: "vassal_annexation" in dlva/scripts.nut.
+//   CFG years, standing, prices and chances. The page joins a panel called "realm": change parent and icon, or
+//   drop parent.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present), ::dlvaUI.kit (00_panel_kit)
 //
-// Annexation of vassals - a lord can fold a long-loyal vassal into his own realm.
+// NOTES
+//   A lord can fold a long-loyal vassal into his own realm.
 //
-// Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   Vassal: a realm whose protector is the lord (FactionDiplomacy.isProtectorate).
-//   Ready: a vassal for CFG.years years, thinking well enough of its lord
-//     (standing CFG.standing or more), and with at most half the lord's towns.
-//   Player: the Vassals page under Realm lists every vassal, what is still missing,
-//     the price and the chance. Its lords may refuse; then the vassal thinks less of
-//     you and you can ask again after CFG.wait seasons.
-//   AI: a lord with a vassal of one or two towns held for CFG.aiYears years may take
-//     it in, at a small chance each year (option "ai_annex"). The player's own realm
-//     is never annexed.
-//   On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
-// Console: sq ::dlva_annex_status()   sq ::dlva_annex_force("vassal")   Log: "[ANNEX]".
+//     Vassal: a realm whose protector is the lord (FactionDiplomacy.isProtectorate).
+//     Ready: a vassal for CFG.years years, thinking well enough of its lord
+//       (standing CFG.standing or more), and with at most half the lord's towns.
+//     Player: the Vassals page under Realm lists every vassal, what is still missing,
+//       the price and the chance. Its lords may refuse; then the vassal thinks less of
+//       you and you can ask again after CFG.wait seasons.
+//     AI: a lord with a vassal of one or two towns held for CFG.aiYears years may take
+//       it in, at a small chance each year (option "ai_annex"). The player's own realm
+//       is never annexed.
+//     On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
+//
+// CONSOLE
+//   sq ::dlva_annex_status()
+//   sq ::dlva_annex_force("vassal")
+//   Log: "[ANNEX]".
 // ============================================================================
 let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
 local log = logger("[ANNEX] ")
@@ -76,6 +84,7 @@ local function waitLeft(v, lord) {
 // Why v cannot be annexed now ("" when it can).
 local function why(v, lord) {
     if (I().isPlayer(v)) return "Your own realm"
+    if (v.settlementCount == 0) return "It holds no town"
     local y = years(heldQ(v, lord))
     if (y < CFG.years) return "A vassal for " + y + " of " + CFG.years + " years"
     if (standing(v, lord) < CFG.standing) return "Its lords do not trust you enough"
@@ -212,6 +221,7 @@ try {
 ::dlva_annex_force <- function(name) {
     local v = factionByName(name), f = I().player()
     if (v == null || f == null || !isVassalOf(v, f)) return "not your vassal"
+    if (v.settlementCount == 0) return "it holds no town"
     return annex(v, f, false) ? "annexed" : "failed"
 }
 log("loaded")

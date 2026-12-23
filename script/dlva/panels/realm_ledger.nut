@@ -5,17 +5,22 @@
 // A sortable table of every town and a treasury page with this turn and last turn. Read-only.
 //
 // SETTINGS
+//   On or off: "realm_ledger" in dlva/scripts.nut.
 //   COLS, IN and OUT. Supply an icon named tab_ledger, or change the icon field.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI.kit (00_panel_kit)
 //
-// Realm Ledger - every town of the realm in one sortable table, and the treasury's
-// income and costs for this turn and the last. Read-only: it changes nothing.
+// NOTES
+//   Every town of the realm in one sortable table, and the treasury's
+//   income and costs for this turn and the last. Read-only: it changes nothing.
 //
-// Needs the panel kit (::dlvaUI.kit).
-//   Press a column heading to sort, press it again to reverse. Press a town to go there.
-// Console: sq ::dlva_ledger_status()   Log: "[LEDGER]".
+//     Press a column heading to sort, press it again to reverse. Press a town to go there.
+//
+// CONSOLE
+//   sq ::dlva_ledger_status()
+//   Log: "[LEDGER]".
 // ============================================================================
 let { catcher, logger } = require("dlva.lib")
 local log = logger("[LEDGER] ")

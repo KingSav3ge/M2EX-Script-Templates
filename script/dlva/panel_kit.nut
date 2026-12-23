@@ -33,9 +33,9 @@
 //   shelf    { screenId = { name, page, parent } } to place screens on the bar
 //   caps     what this game's UI has, for screens that differ: kit.has("finance")
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 local P = "[DLVAUI] "
 local function log(m) { try { println(P + m) } catch (e) {} }
 

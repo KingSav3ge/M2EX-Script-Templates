@@ -1,34 +1,40 @@
 // ============================================================================
-// armies_at_home_and_veteran_names.nut
+// dlva/shared/armies_at_home_and_veteran_names.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Field armies in their own land slowly refill their ranks for pay, for every realm, and veteran regiments earn a name.
+// Field armies in their own land slowly refill their ranks for pay, for every realm, and veteran regiments earn a
+// name.
 //
 // SETTINGS
-//   CFG share, floor and chevrons, and MOD (your mod folder name).
-//
-// NEEDS
-//   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present)
-//
-// The Host - armies in their own land slowly refill their ranks, and veteran
-// regiments earn a name. Needs the event engine (::dlvaInc); switches from 02_options.
-//   Refill: once a quarter, a field army standing in a region of its own realm, not
-//   besieging and not a fleet, gets back a small share of its full strength. Every
-//   man is paid for at his unit's recruitment price. Mercenaries and bodyguards get none.
-//   The same rule and price hold for the AI.
-//   Names: a player regiment that reaches CFG.chevrons without a name is named after
-//   the region it stands in. Names given in the Regiments panel are never touched.
+//   On or off: "armies_at_home_and_veteran_names" in dlva/scripts.nut.
+//   CFG share, floor and chevrons.
 //
 // ENGINE
 //   The engine now refills armies itself: unit_replenish_rate and unit_replenish_cost in descr_ex.txt (every
 //   turn, own or allied land, a per-unit replenish_rate line in export_descr_unit). Use that, and leave
 //   CFG.refill false, or armies are refilled twice. Set CFG.refill true only on an engine without those keys.
-// Console: sq ::dlva_host_status()   Log: "[HOST]".
+//
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present)
+//
+// NOTES
+//   Armies in their own land slowly refill their ranks, and veteran
+//   regiments earn a name.
+//     Refill: once a quarter, a field army standing in a region of its own realm, not
+//     besieging and not a fleet, gets back a small share of its full strength. Every
+//     man is paid for at his unit's recruitment price. Mercenaries and bodyguards get none.
+//     The same rule and price hold for the AI.
+//     Names: a player regiment that reaches CFG.chevrons without a name is named after
+//     the region it stands in. Names given in the Regiments panel are never touched.
+//
+// CONSOLE
+//   sq ::dlva_host_status()
+//   Log: "[HOST]".
 // ============================================================================
 let { catcher, logger, switchedOn } = require("dlva.lib")
 local log = logger("[HOST] ")
 local missed = catcher("[HOST] ")
-local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     refill = false,     // true: this script refills armies (only when unit_replenish_rate is 0 or missing)
     share = 0.08,       // part of a unit's full strength that can return each quarter
@@ -79,7 +85,6 @@ local function honour(a) {
     return out
 }
 local function step(q) {
-    if (MOD != null && ::game.modName() != MOD) return
     local S = st(), p = I().player(), all = 0, spent = 0
     foreach (f in I().factions()) {
         if (f.name == "slave" || !I().alive(f)) continue

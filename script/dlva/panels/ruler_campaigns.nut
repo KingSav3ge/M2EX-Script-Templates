@@ -18,10 +18,16 @@
 //     counters = [["name", value], ...] set on success (optional)
 //   The examples are three rulers of the stock Medieval II 1080 campaign, with stock region names.
 //
+// SETTINGS
+//   On or off: "ruler_campaigns" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaUI (a toast, when present)
+//
+// CONSOLE
+//   sq ::dlva_lives_status()
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, logger, setCounter } = require("dlva.lib")
 local log = logger("[LIVES] ")
@@ -111,7 +117,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_lives_status()
 ::dlva_lives_status <- function() {
     local out = ""
     foreach (id, run in st().runs) out += id + " " + run.state + (run.name == "" ? "" : " (" + run.name + ")") + "; "

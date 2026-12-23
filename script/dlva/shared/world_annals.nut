@@ -1,5 +1,5 @@
 // ============================================================================
-// world_annals.nut
+// dlva/shared/world_annals.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // A dated year-book: each year's entries go to the chronicle as the campaign reaches them. Headline rows,
@@ -19,11 +19,18 @@
 //   The examples are dated events of the stock Medieval II 1080 campaign's age, with stock faction and region
 //   names. Write your own rows in the same shape; there is no limit on how many.
 //
+// SETTINGS
+//   On or off: "world_annals" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present)
 //
 // ON ROME
 //   Faith entries use the realm's belief, else its culture.
+//
+// CONSOLE
+//   sq ::dlva_annals_status()
 // ============================================================================
 require("dlva.game_core")
 
@@ -109,7 +116,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_annals_status()
 ::dlva_annals_status <- function() {
     local s = st(), r = ROWS.len() + " rows, " + s.written + " written, " + s.lapsed + " lapsed, first year " + s.firstYear
     foreach (row in ROWS) foreach (k in ["own", "ownFaith"]) if (k in row && I().region(row[k][0]) == null) log("NOT FOUND region " + row[k][0] + " (" + row.y + ")")

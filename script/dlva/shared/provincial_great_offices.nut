@@ -1,26 +1,33 @@
 // ============================================================================
-// provincial_great_offices.nut
+// dlva/shared/provincial_great_offices.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Great provincial offices (Duke of X, Strategos of Y) held for the faction that holds the key city,
 // given to the lord governing it, named by culture group.
 //
 // SETTINGS
+//   On or off: "provincial_great_offices" in dlva/scripts.nut.
 //   PROV rows [key settlement, province name], title names per group, EDAN records
 //   dlva_province_<settlement>.
 //
-// provincial great offices - one great office per historic province, held
-// for the faction that holds the province's key city (idea from Europa Barbarorum
-// II's Strategeia and Rector Provinciae offices).
-// Records are dlva_province_<key settlement> (Type settlement_rule_types). Each faction
-// turn: an office whose key city the faction has lost is taken back; a vacant
-// office goes to the lord governing the key city (not the ruler or heir). Its
-// name follows the holder's culture group: Duke of Normandy, Strategos of
-// Macedonia, Wali of Lower Egypt, Atabeg of Jazira, Knyaz of Smolensk ...
-// EDCT: a Chancellor holding a great office may rise to Lord Palatine.
-// Console: sq ::dlva_provinces_probe("england")   Log: "[PROVINCES]".
+// NEEDS
+//   dlva/lib.nut (the shared helpers)
+//
+// NOTES
+//   One great office per historic province, held
+//   for the faction that holds the province's key city (idea from Europa Barbarorum
+//   II's Strategeia and Rector Provinciae offices).
+//   Records are dlva_province_<key settlement> (Type settlement_rule_types). Each faction
+//   turn: an office whose key city the faction has lost is taken back; a vacant
+//   office goes to the lord governing the key city (not the ruler or heir). Its
+//   name follows the holder's culture group: Duke of Normandy, Strategos of
+//   Macedonia, Wali of Lower Egypt, Atabeg of Jazira, Knyaz of Smolensk ...
+//   EDCT: a Chancellor holding a great office may rise to Lord Palatine.
+//
+// CONSOLE
+//   sq ::dlva_provinces_probe("england")
+//   Log: "[PROVINCES]".
 // ============================================================================
-
 let { ancillary, campaign, catcher, living, logger } = require("dlva.lib")
 local P = "[PROVINCES] "
 local log = logger(P)

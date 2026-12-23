@@ -1,5 +1,5 @@
 // ============================================================================
-// noble_houses.nut
+// dlva/shared/noble_houses.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Ruling families as houses. At the start of a campaign every living man of a faction's family tree gets
@@ -17,10 +17,16 @@
 //   paste in data/script_traits (README there); copy one for each house you add.
 //   The examples are the ruling houses of the stock Medieval II 1080 campaign (imperial_campaign).
 //
+// SETTINGS
+//   On or off: "noble_houses" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine.nut); state in ::persistent.dlvaInc.ns.houses
+//
+// CONSOLE
+//   sq ::dlva_houses_probe("england")   every living man of the faction and his house
 // ============================================================================
-
 // ======================================================================== MODDER DATA
 let { catcher, counter, fname, living, logger } = require("dlva.lib")
 local P = "[HOUSES] "
@@ -191,7 +197,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_houses_probe("england")   every living man of the faction and his house
 ::dlva_houses_probe <- function(name) {
     local f = null
     foreach (x in I().factions()) if (fname(x) == name) f = x

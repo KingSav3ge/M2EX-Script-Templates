@@ -1,31 +1,36 @@
 // ============================================================================
-// ai_siege_and_invasion_watch.nut
+// dlva/shared/ai_siege_and_invasion_watch.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Logs AI sieges that could be ended by assault, and which armies could gather against an invader. Gives no orders.
 //
 // SETTINGS
+//   On or off: "ai_siege_and_invasion_watch" in dlva/scripts.nut.
 //   DATA: rebels, assault_age, the two ratios, swarm_tiles.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ai_activity_log.nut (required)
 //
-// war watch - two judgements about AI wars, written to the log and nothing else.
-// There is no live mode and no order in this file; it exists so the ideas can be judged first.
+// NOTES
+//   Two judgements about AI wars, written to the log and nothing else.
+//   There is no live mode and no order in this file; it exists so the ideas can be judged first.
 //
-//   DRY assault   an AI army has besieged a town for MIN_AGE turns or more, the engine says it could assault
-//                 (Army.canAssault), and its strength is ASSAULT_RATIO times the garrison's. When the odds are
-//                 fine but canAssault says no, the line says so: that army is the one a siege-kit rule would help.
-//   DRY swarm     an enemy army stands in an AI realm's own land. Enemy armies close together are counted as
-//                 one. The line lists the realm's armies that could converge, nearest first, until together they
-//                 have SWARM_RATIO times the enemy's strength, or says that they never would.
-// Enemies are factions at war; rebels are left to the rebel push. The player's faction is never advised, but
-// the player's armies count as enemies. Straight-line distance, no pathfinding.
-// Idea credit: timed AI assaults and gathered defence were inspired by Divide and Conquer (EUR).
-// Console: sq ::dlva_warwatch_on(true|false)   sq ::dlva_warwatch_stats()
-// Log: "[WARWATCH]". Needs ai_activity_log.nut for the army scan.
+//     DRY assault   an AI army has besieged a town for MIN_AGE turns or more, the engine says it could assault
+//                   (Army.canAssault), and its strength is ASSAULT_RATIO times the garrison's. When the odds are
+//                   fine but canAssault says no, the line says so: that army is the one a siege-kit rule would help.
+//     DRY swarm     an enemy army stands in an AI realm's own land. Enemy armies close together are counted as
+//                   one. The line lists the realm's armies that could converge, nearest first, until together they
+//                   have SWARM_RATIO times the enemy's strength, or says that they never would.
+//   Enemies are factions at war; rebels are left to the rebel push. The player's faction is never advised, but
+//   the player's armies count as enemies. Straight-line distance, no pathfinding.
+//   Idea credit: timed AI assaults and gathered defence were inspired by Divide and Conquer (EUR).
+//
+// CONSOLE
+//   sq ::dlva_warwatch_on(true|false)
+//   sq ::dlva_warwatch_stats()
+//   Log: "[WARWATCH]". Needs ai_activity_log.nut for the army scan.
 // ============================================================================
-
 let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[WARWATCH] "
 local say = logger(PREFIX)

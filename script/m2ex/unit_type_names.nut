@@ -1,16 +1,20 @@
 // ============================================================================
-// unit_type_names.nut
+// m2ex/unit_type_names.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: Tato (M2EX Discord).
 //
 // For modders: hold Alt while a unit's scroll is open, or with the mouse on a unit card, to see the unit's
 // internal type name. Alt and C copies it, ready for create_unit in the console.
 //
 // SETTINGS
+//   On or off: "unit_type_names" in dlva/scripts.nut.
 //   CONFIG below: the copy key. The names always show with Alt.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   01_screen_marks.nut and the UI framework.
-// Log: "[TYPES]".
+//
+// CONSOLE
+//   Log: "[TYPES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
 let { catcher, logger } = require("dlva.lib")

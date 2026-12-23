@@ -1,9 +1,9 @@
 // ============================================================================
-// random_start.nut
+// m2ex/random_start.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Idea: emperorofthegreatunknown (M2EX Discord).
 //
 // Random starting positions: at the start of a new campaign it draws a new home for every realm and writes the
-// plan to the log. With LIVE = true it then carries the plan out: towns change hands, generals take their armies to
+// plan to the log. Set to "on", it then carries the plan out: towns change hands, generals take their armies to
 // their new towns, agents and fleets follow, and towns left without troops get a garrison.
 //
 // The plan: each realm gets a random capital, away from the others where it can be, and then spreads to
@@ -12,19 +12,23 @@
 // fleets to the first new town with a port.
 //
 // SETTINGS
-//   LIVE = false (the default) only writes the plan.
+//   On or off, or log only: "random_start" in dlva/scripts.nut.
 //   CONFIG below: how many towns and armies a realm gets, who stays at home, and regions nobody may start in.
 //
 // NEEDS
-//   nothing else.
-// Console: sq ::dlva_random_start(123)   another draw; the same number always gives the same plan on the same
-//          map, 0 picks one.
-//          sq ::dlva_random_start_go()   carries out the last plan drawn, on the first turn only.   The plan is kept in ::dlvaRandomStart.   Log: "[RSTART]".
+//   dlva/lib.nut (the shared helpers)
+//
+// CONSOLE
+//   sq ::dlva_random_start(123)   another draw; the same number always gives the same plan on the same map, 0
+//      picks one
+//   sq ::dlva_random_start_go()   carries out the last plan drawn, on the first turn only.   The plan is kept in
+//      ::dlvaRandomStart
+//   Log: "[RSTART]".
 // ============================================================================
+let { mode } = require("dlva.lib")
+local LIVE = mode("random_start") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 // ======================================================================== MODDER DATA
 local CONFIG = {
-    LIVE = false,
-    MOD = null,                     // your mod folder name; null runs under any mod
     SEED = 0,                       // a number for the same draw in every campaign; 0 for a new one each time
     TOWNS = null,                   // [least, most] towns for a realm, or null: as many as it has now
     ARMIES = null,                  // [least, most] armies with a general, or null: as many as it has now
@@ -149,7 +153,7 @@ local function plan(seed) {
 local function many(n, what) { return n + " " + what + (n == 1 ? "" : "s") }
 local function names(l) { return l.len() == 0 ? "none" : ", ".join(l) }
 local function show(p) {
-    log((CONFIG.LIVE ? "Plan " : "DRY RUN, nothing moves. Plan ") + p.seed + ": " + p.movers.len() + " realms on " + p.land.len() + " towns, " + p.free + " left to the rebels")
+    log((LIVE ? "Plan " : "DRY RUN, nothing moves. Plan ") + p.seed + ": " + p.movers.len() + " realms on " + p.land.len() + " towns, " + p.free + " left to the rebels")
     foreach (r in p.movers) {
         if (r.towns.len() == 0) { log(r.name + ": NO TOWN LEFT, stays where it is"); continue }
         log(r.name + ": " + r.was + " -> " + r.towns[0].town + ", " + many(r.towns.len(), "town") + ": " + names(r.towns.map(@(t) t.town)))
@@ -414,12 +418,11 @@ local function first() {
     try {
         local c = ::Campaign.current()
         if (c == null || c.turnNumber > 0 || "dlvaRandomSeed" in ::persistent) return
-        if (CONFIG.MOD != null && ::game.modName() != CONFIG.MOD) return
         draw(CONFIG.SEED)
         ::persistent.dlvaRandomSeed <- ::dlvaRandomStart.seed
-        if (CONFIG.LIVE) WAIT.ticks = 0
+        if (LIVE) WAIT.ticks = 0
     } catch (e) { log("plan failed: " + e) }
 }
 ::events.on("campaignMapLoaded", @(...) first())
-log("loaded" + (CONFIG.LIVE ? "" : ", dry run only"))
+log("loaded" + (LIVE ? "" : ", dry run only"))
 first()

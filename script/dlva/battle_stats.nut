@@ -16,13 +16,14 @@
 //   When the report opens by itself: ::dlvaUIReg.prefs.showBattleReport. true (default) = after a player's
 //   battles, "all" = after AI battles as well, false = never.
 //
-// A report: { turn, type, autoResolved, player (a player's faction fought in it), sides = [{ index, result, success, factions, started, ended,
+// A report: { turn, type, autoResolved, player (a player's faction fought in it), sides = [{ index, result,
+// success, factions, started, ended,
 //   killed, lost, routed, prisoners, armies = [{ general, generalKills, units = [{ name, start, end,
 //   killed, lost, routed, prisoners, xpGained, general }] }] }] }
 //
-// Log lines start with "[DLVAUI]".
+// CONSOLE
+//   Log: "[DLVAUI]".
 // ============================================================================
-
 if (!("dlvaBattle" in getroottable())) {
     local B = { last = null, lastPlayer = null, history = [], _hooks = [], _afterFinished = false }
     local function log(m) { try { println("[DLVAUI] " + m) } catch (e) {} }

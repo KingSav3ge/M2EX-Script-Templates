@@ -1,44 +1,49 @@
 // ============================================================================
-// inventions_charters_envoys.nut
+// dlva/shared/inventions_charters_envoys.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Adoption of known civil techniques town by town, ransom chronicle, overseas venture charters,
 // refugees, foreign delegations.
 //
 // SETTINGS
+//   On or off: "inventions_charters_envoys" in dlva/scripts.nut.
 //   Thresholds, costs. Reads technology_spread state, exposes ::dlvaAdopted. "Is this region overseas?" asks
 //   ::dlvaIsAmericas (technology_spread), never a map coordinate, so a redrawn map cannot break it.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaAdopted, ::dlvaInc, ::persistent.dlvaTech
-//
-// Ventures, on top of 01_event_engine.
-//   - Adoption: a faction that KNOWS a civil technique (technology_spread) still has
-//      to adopt it town by town, where a large enough town can support it.
-//        vertical windmills  farming level +1 in that region
-//        movable type press  faster conversion to the ruler's faith there
-//        stern-post rudder   that port's escort cost is halved (trade_war reads it)
-//      Player: one card per technique per year for the largest unadopted town
-//      (6,000+ people, 500 florins). AI: towns of 12,000+ adopt on their own.
-//   - Custody and ransom: ransoms and releases done on the engine's own
-//      screens are written to the chronicle, by whatever the event reports.
-//   - Overseas charters: the first town an Old World power holds in the
-//      Americas asks for a venture charter (low taxes for two years, or crown
-//      rule with unrest). When two Old World powers of one faith both hold
-//      towns there, they may agree a demarcation line (relations up).
-//   - Hosting: when a town falls, refugees ask the player's neighbouring town
-//      for refuge: accept (people +2%, a season of unrest, the refugees'
-//      lord is grateful) or turn them away.
-//   - Delegations: every three years a distant, friendly power may send an
-//      envoy. It arrives two seasons later unless war has closed the way; on
-//      arrival the player receives it (relations up, trade rights if none) or
-//      sends it home.
-// Console: sq ::dlva_ventures_probe()   Log: "[VENTURE]".
 //
 // ON ROME
 //   The printing press converts no one (Rome has no faiths); envoys compare faiths (belief,
 //   else culture).
+//
+// NOTES
+//     - Adoption: a faction that KNOWS a civil technique (technology_spread) still has
+//        to adopt it town by town, where a large enough town can support it.
+//          vertical windmills  farming level +1 in that region
+//          movable type press  faster conversion to the ruler's faith there
+//          stern-post rudder   that port's escort cost is halved (trade_war reads it)
+//        Player: one card per technique per year for the largest unadopted town
+//        (6,000+ people, 500 florins). AI: towns of 12,000+ adopt on their own.
+//     - Custody and ransom: ransoms and releases done on the engine's own
+//        screens are written to the chronicle, by whatever the event reports.
+//     - Overseas charters: the first town an Old World power holds in the
+//        Americas asks for a venture charter (low taxes for two years, or crown
+//        rule with unrest). When two Old World powers of one faith both hold
+//        towns there, they may agree a demarcation line (relations up).
+//     - Hosting: when a town falls, refugees ask the player's neighbouring town
+//        for refuge: accept (people +2%, a season of unrest, the refugees'
+//        lord is grateful) or turn them away.
+//     - Delegations: every three years a distant, friendly power may send an
+//        envoy. It arrives two seasons later unless war has closed the way; on
+//        arrival the player receives it (relations up, trade rights if none) or
+//        sends it home.
+//
+// CONSOLE
+//   sq ::dlva_ventures_probe()
+//   Log: "[VENTURE]".
 // ============================================================================
 require("dlva.game_core")
 let { atWar, campaign, catcher, logger } = require("dlva.lib")

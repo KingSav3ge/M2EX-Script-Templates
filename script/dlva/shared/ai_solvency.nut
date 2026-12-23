@@ -1,38 +1,42 @@
 // ============================================================================
-// ai_solvency.nut
+// dlva/shared/ai_solvency.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// An AI realm deep in debt stands down the troops it cannot pay, at home, mercenaries and green troops first; hopeless debt is written down once it earns again.
+// An AI realm deep in debt stands down the troops it cannot pay, at home, mercenaries and green troops first;
+// hopeless debt is written down once it earns again.
 //
 // SETTINGS
-//   CFG floor, margin, share, most, keep and writeOff; MOD (your mod folder name).
+//   On or off: "ai_solvency" in dlva/scripts.nut.
+//   CFG floor, margin, share, most, keep and writeOff.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaOptionOn (02_options, when present)
 //
-// Solvency - an AI realm deep in debt stands down troops it cannot pay.
-// Needs the event
-// engine (::dlvaInc); switch "ai_solvency" in 02_options (on by default).
-//   Once a quarter, for every AI realm (never the player's) whose treasury is below
-//   CFG.floor and whose last full turn lost money:
-//   - It works out how much the realm must save to earn CFG.margin a turn again,
-//     using last turn's books (Faction.economyAt(1)), and how many units that is
-//     at the realm's average upkeep per unit.
-//   - It stands down that many units, at most CFG.share of the realm's units and
-//     CFG.most in one quarter: hired mercenaries first, then the least
-//     experienced, then the dearest. Only units in the realm's own land are
-//     chosen; a garrison keeps CFG.keep units; generals and their guards stay;
-//     armies at a siege, besieged towns and fleets are left alone.
-//   - Debt deeper than CFG.writeOff is written off, once the realm earns again,
-//     so that a realm can recover within a reign rather than never.
-// ENGINE: where the engine has the ai_disband_when_broke switch in descr_caps_ex.txt and it is on, set
-//   CFG.standDown false so troops are not stood down twice. The debt write-off stays here either way.
-// Console: sq ::dlva_solvency_status()   Log: "[SOLVENCY]".
+// NOTES
+//   An AI realm deep in debt stands down troops it cannot pay.
+//     Once a quarter, for every AI realm (never the player's) whose treasury is below
+//     CFG.floor and whose last full turn lost money:
+//     - It works out how much the realm must save to earn CFG.margin a turn again,
+//       using last turn's books (Faction.economyAt(1)), and how many units that is
+//       at the realm's average upkeep per unit.
+//     - It stands down that many units, at most CFG.share of the realm's units and
+//       CFG.most in one quarter: hired mercenaries first, then the least
+//       experienced, then the dearest. Only units in the realm's own land are
+//       chosen; a garrison keeps CFG.keep units; generals and their guards stay;
+//       armies at a siege, besieged towns and fleets are left alone.
+//     - Debt deeper than CFG.writeOff is written off, once the realm earns again,
+//       so that a realm can recover within a reign rather than never.
+//   ENGINE: where the engine has the ai_disband_when_broke switch in descr_caps_ex.txt and it is on, set
+//     CFG.standDown false so troops are not stood down twice. The debt write-off stays here either way.
+//
+// CONSOLE
+//   sq ::dlva_solvency_status()
+//   Log: "[SOLVENCY]".
 // ============================================================================
 let { catcher, logger, switchedOn } = require("dlva.lib")
 local log = logger("[SOLVENCY] ")
 local missed = catcher("[SOLVENCY] ")
-local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     standDown = true,   // false: only write debt off; leave disbanding to the engine (ai_disband_when_broke)
     floor = -2000,      // act only below this treasury
@@ -125,7 +129,7 @@ local function settle(f) {
     return done
 }
 local function step(q) {
-    if ((MOD != null && ::game.modName() != MOD) || !switchedOn("ai_solvency")) return
+    if (!switchedOn("ai_solvency")) return
     local S = st(), all = 0, realms = 0, debts = []
     foreach (f in I().factions()) {
         if (f.name == "slave" || I().isPlayer(f) || !I().alive(f)) continue

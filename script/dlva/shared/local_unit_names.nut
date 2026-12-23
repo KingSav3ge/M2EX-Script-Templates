@@ -1,27 +1,32 @@
 // ============================================================================
-// local_unit_names.nut
+// dlva/shared/local_unit_names.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Shows units under the player faction's own name, e.g. 'Local Name (Common Name)', by writing
 // UnitType.displayName during the human turn and restoring on unload.
 //
 // SETTINGS
-//   LN table faction -> {unit dictionary name: local name}, SHOW_COMMON. Never write UnitType.name (that is the EDU key the
+//   On or off: "local_unit_names" in dlva/scripts.nut.
+//   LN table faction -> {unit dictionary name: local name}, SHOW_COMMON. Never write UnitType.name (that is the
+//   EDU key the
 //   save stores; renaming it broke save loading).
 //
-// local unit names - shows every unit under the PLAYER faction's own name,
-// with the common name in brackets, e.g. "Gueteurs de la Ville (Town Militia)".
+// NOTES
+//   Shows every unit under the PLAYER faction's own name,
+//   with the common name in brackets, e.g. "Gueteurs de la Ville (Town Militia)".
 //
-// M2EX keeps one displayed name per unit type, so during the human faction's
-// turn this module writes UnitType.displayName for every type the player owns, from
-// the table below. Never write UnitType.name: it is the EDU type key the save
-// stores, and changing it stops saves from loading.
-// Nothing is written to the mod's files or the save; remove
-// the file and the old names come back on the next load. Signature units have
-// their own records and text entries and are not touched here.
+//   M2EX keeps one displayed name per unit type, so during the human faction's
+//   turn this module writes UnitType.displayName for every type the player owns, from
+//   the table below. Never write UnitType.name: it is the EDU type key the save
+//   stores, and changing it stops saves from loading.
+//   Nothing is written to the mod's files or the save; remove
+//   the file and the old names come back on the next load. Signature units have
+//   their own records and text entries and are not touched here.
 //
-// Pattern copied from the engine's shipped modules/recruit_order.nut.
-// Log lines start with "[UNIT-NAMES]".
+//   Pattern copied from the engine's shipped modules/recruit_order.nut.
+//
+// CONSOLE
+//   Log: "[UNIT-NAMES]".
 // ============================================================================
 local PREFIX = "[UNIT-NAMES] "
 local function ln_log(m) { println(PREFIX + m) }

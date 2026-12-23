@@ -1,27 +1,34 @@
 // ============================================================================
-// small_realm_income.nut
+// dlva/shared/small_realm_income.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Income floor for tiny realms via Faction.kingsPurse (own purse + stipend), re-applied each quarter
 // and on load.
 //
 // SETTINGS
+//   On or off: "small_realm_income" in dlva/scripts.nut.
 //   STIPEND by settlement count. Rebel faction name (slave).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc
-//
-// small-realm purse - a royal income floor for realms of one to three
-// settlements, so a one-town kingdom can keep its lord's household in the field.
-//   1 settlement: +600 a turn   2: +400   3: +200   4 or more: nothing.
-// Applied as Faction.kingsPurse = the realm's own purse + the stipend, re-applied
-// every quarter and on load (the realm's own purse is remembered the first time).
-// Rebels are excluded. Console: sq ::dlva_purse_probe()   Log: "[PURSE]".
 //
 // ON ROME
 //   Rome has no king's purse: game_core.nut adds the stipend to the treasury at the faction's turn start,
 //   so it is not shown as income.
+//
+// NOTES
+//   A royal income floor for realms of one to three
+//   settlements, so a one-town kingdom can keep its lord's household in the field.
+//     1 settlement: +600 a turn   2: +400   3: +200   4 or more: nothing.
+//   Applied as Faction.kingsPurse = the realm's own purse + the stipend, re-applied
+//   every quarter and on load (the realm's own purse is remembered the first time).
+//   Rebels are excluded.
+//
+// CONSOLE
+//   sq ::dlva_purse_probe()
+//   Log: "[PURSE]".
 // ============================================================================
 require("dlva.game_core")
 

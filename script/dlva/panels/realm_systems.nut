@@ -26,7 +26,11 @@
 //   limit and the rest still run. Turn counts are in turns: BB was balanced for 2 turns a year, like the stock
 //   campaign; set CFG.billScale to 50 on a 4-turn year.
 //
+// SETTINGS
+//   On or off: "realm_systems" in dlva/scripts.nut.
+//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaUI (00_panel_kit, optional), ::dlvaSiegeReservesOwns (siege_reserves.nut, when
 //   present: towns it already reinforces raise no militia), ::persistent.dlvaRealm
@@ -35,7 +39,6 @@
 //   DLV: Battlefield Balanced by Taiji and the Deus Lo Vult team. The systems and their numbers are
 //   theirs; this file is a new M2EX implementation of them. Keep this credit with any copy.
 // ============================================================================
-
 let { addMoney, alive, asText, campaign, catcher, factionById, factions, fname, isPlayer, logger, money, playerFaction, random, setCounter, turnNow, yearNow } = require("dlva.lib")
 local P = "[REALM] "
 local log = logger(P)
@@ -44,7 +47,6 @@ local MED = ::dlvaGame.port == "medieval2"     // crusades, excommunication and 
 
 // ======================================================================== MODDER DATA
 local CFG = {
-    MOD = null,                       // your mod folder name (::game.modName()), or null to run under any mod
     START_YEAR = 1080,                // only used when Campaign.year cannot be read
     gateTiers = true,                 // levels switch the gate counters for the player (BB style); AI sees them open
     levels = [100, 300, 600, 1000],
@@ -98,10 +100,6 @@ local ORDER_SET = {}
 foreach (n in ORDER_UNITS) ORDER_SET[n] <- true
 local NEW_WORLD = {}
 foreach (n in PLAGUE.sparedCultures) NEW_WORLD[n] <- true
-local function modOk() {
-    if (CFG.MOD == null) return true
-    try { return ::game.modName() == CFG.MOD } catch (e) { missed(e); return false }
-}
 local function fillN(t, n) { local i = t.indexof("{n}"); return i == null ? t : t.slice(0, i) + n + t.slice(i + 3) }
 local ECON_NAMES = { [-5] = "Depression", [-4] = "Deep slump", [-3] = "Slump", [-2] = "Weak", [-1] = "Sluggish", [0] = "Steady",
     [1] = "Healthy", [2] = "Growing", [3] = "Thriving", [4] = "Boom", [5] = "Overheating boom" }
@@ -572,7 +570,7 @@ local function firstRun(me) {
     s.govL = level(s.gov); s.milL = level(s.mil)
     local use = realmUsage(me), size = realmSize(me)
     s.margin = use - size + CFG.capacityMargin > CFG.capacityMargin ? use - size + CFG.capacityMargin : CFG.capacityMargin
-    try { s.cap = me.capital.regionId } catch (e) { missed(e) }
+    s.cap = me.capital == null ? -1 : me.capital.regionId
     if (!("firstTurn" in s)) s.firstTurn <- turnNow()
     scoreTurn(me)
     s.init = true
@@ -585,7 +583,7 @@ local function playerTurn(me) {
     if (!s.init) firstRun(me)
     else scoreTurn(me)
     // capital moved while the old one is still ours
-    local cap = -1; try { cap = me.capital.regionId } catch (e) { missed(e) }
+    local cap = me.capital == null ? -1 : me.capital.regionId
     if (cap != s.cap) log("capital region " + s.cap + " -> " + cap)
     // the engine may settle the capital during the opening turns: no fee for the first two
     local settled = ("firstTurn" in s) && t > s.firstTurn + 1
@@ -607,13 +605,11 @@ local function aiTurn(f) {
     foreach (step in MED ? [excommunicationStep, crusadeStep, militiaStep, aiRelief] : [militiaStep, aiRelief]) try { step(f) } catch (e) { log("ai step failed for " + asText(fname(f)) + ": " + e) }
 }
 ::events.on("FactionTurnStart", function(e) {
-    if (!modOk()) return
     local f = null; try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
     try { if (isPlayer(f)) playerTurn(f); else aiTurn(f) } catch (x) { log("turn: " + x) }
 })
 ::events.on("campaignMapLoaded", function(...) {
-    if (!modOk()) return
     local me = playerFaction(), cur = null
     try { cur = ::Campaign.current().currentFaction } catch (e) { missed(e) }
     if (me != null && (cur == null || cur.id == me.id)) try { applyGates(me) } catch (e) { missed(e) }

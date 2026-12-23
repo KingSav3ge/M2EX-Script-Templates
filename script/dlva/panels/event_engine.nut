@@ -7,45 +7,48 @@
 // with due dates.
 //
 // SETTINGS
-//   MOD folder gate, START year/season mapping (turn 0 = your start quarter), card picture names.
+//   START year/season mapping (turn 0 = your start quarter), card picture names.
 //   Register handlers by type name (persistent state cannot hold functions).
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   accept and decline buttons on event cards: docs/accept_decline_cards.md (plain Medieval II has none)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc, ::dlvaIncVolatile, ::persistent.dlvaInc
 //
-// Incidents core - shared services for the event modules
-// Loads before the others (its name sorts first).
+// NOTES
+//   Shared services for the event modules
+//   Loads before the others (its name sorts first).
 //
-//   Clock      quarter years from the turn counter : turn 0 = summer of the first year, each
-//              turn adds 4 / turns-per-year (2 at 2 turns a year). Seasons 0 winter,
-//              1 spring, 2 summer, 3 autumn; ::dlvaInc.covers(s) says if this turn spans s.
-//   Receipts   ::dlvaInc.once(key) is true exactly once per save.
-//   Cards      ::dlvaInc.ask(...) queues an accept/decline card. Only ONE player
-//              card is outstanding at a time (choice counters are shared), at
-//              most one is raised per quarter, and an unanswered card takes its
-//              default at the next quarter. AI owners answer at once through
-//              the handler's ai() function. Handlers are registered by type
-//              name, because persistent state cannot hold functions.
-//   Chronicle  dated record of what occurred, what was promised and
-//              what was delivered; ::dlvaInc.chronicle(text, regionId).
-//   News       ::dlvaInc.news(...) reaches the player when the
-//              player is a party, or the place borders the player's land.
-//              Everything else goes to the chronicle only.
-//   Promises   debtor, creditor, term and fulfilment; keeping or
-//              breaking one moves the creditor's standing towards the debtor.
+//     Clock      quarter years from the turn counter : turn 0 = summer of the first year, each
+//                turn adds 4 / turns-per-year (2 at 2 turns a year). Seasons 0 winter,
+//                1 spring, 2 summer, 3 autumn; ::dlvaInc.covers(s) says if this turn spans s.
+//     Receipts   ::dlvaInc.once(key) is true exactly once per save.
+//     Cards      ::dlvaInc.ask(...) queues an accept/decline card. Only ONE player
+//                card is outstanding at a time (choice counters are shared), at
+//                most one is raised per quarter, and an unanswered card takes its
+//                default at the next quarter. AI owners answer at once through
+//                the handler's ai() function. Handlers are registered by type
+//                name, because persistent state cannot hold functions.
+//     Chronicle  dated record of what occurred, what was promised and
+//                what was delivered; ::dlvaInc.chronicle(text, regionId).
+//     News       ::dlvaInc.news(...) reaches the player when the
+//                player is a party, or the place borders the player's land.
+//                Everything else goes to the chronicle only.
+//     Promises   debtor, creditor, term and fulfilment; keeping or
+//                breaking one moves the creditor's standing towards the debtor.
 //
-// Every module runs its quarterly step from ::dlvaInc.onQuarter(fn), called
-// once per new quarter (re-ending a turn after a reload never repeats it).
-// Console: sq ::dlva_inc_probe()      Log lines: "[INC]".  State: ::persistent.dlvaInc
+//   Every module runs its quarterly step from ::dlvaInc.onQuarter(fn), called
+//   once per new quarter (re-ending a turn after a reload never repeats it).
+//
+// CONSOLE
+//   sq ::dlva_inc_probe()
+//   Log: "[INC]". State: ::persistent.dlvaInc.
 // ============================================================================
-
 let { alive, campaign, catcher, counter, displayName, factionById, factions, isPlayer, logger, playerFaction, roll100, townName, townOf, turnNow, turnsPerYear } = require("dlva.lib")
 local P = "[INC] "
 local log = logger(P)
 local missed = catcher(P)
-local MOD = null                         // your mod folder name (::game.modName()), or null to run under any mod
 local CARDS = ::dlvaGame.port == "medieval2"   // accept / decline event cards are Medieval II only
 local CARD_PIC = "POINTS"                  // choice picture; Medieval II counts POINTS_accepted / POINTS_declined
 local LAST_Q = 1699 * 4 + 3
@@ -285,7 +288,6 @@ local function quarterly() {
     local c = campaign()
     if (c == null) return
     try { if (!c.isOpen) return } catch (e) { missed(e) }
-    try { if (MOD != null && ::game.modName() != MOD) return } catch (e) { missed(e) }
     local r = root(), q = quarter()
     if (q < 0 || q == r.lastQ) return
     r.lastQ = q

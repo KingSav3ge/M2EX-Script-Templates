@@ -2,42 +2,43 @@
 // dlva/panels/prestige_victories.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
-// Prestige victories on top of descr_win_conditions (the engine has no scripted 'you win'): hegemony
+// Prestige victories on top of descr_win_conditions (they do not end the campaign): hegemony
 // share of a macro-region, holy cities, faith leadership, trade hubs, imperial crowns, endurance; paid
 // once, trait on the leader, panel.
 //
 // Its traits are ready to paste: data/script_traits (README there).
 //
 // SETTINGS
+//   On or off: "prestige_victories" in dlva/scripts.nut.
 //   HEG/HUBS/CROWNS tables, CFG turns, trait names.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaUI, ::dlvaVictoriesVolatile, ::persistent.dlvaFaiths, ::persistent.dlvaVictories
 //
-// Victories - prestige victories beyond descr_win_conditions.
-// M2EX squi module: lives in <game>\script\modules\ and is required by
-// script\main.nut once the campaign map is up. The
-// tables below were generated from data files; here you edit them directly.
+// NOTES
+//   Prestige victories beyond descr_win_conditions.
 //
-// The engine has no scripted "you win", so these are prestige victories: each is
-// won once per faction, announced (popup for the player, news for all), paid
-// once in florins, recorded in the save, and its title trait sits on whoever
-// leads the faction now.
+//   These do not end the campaign. Each is
+//   won once per faction, announced (popup for the player, news for all), paid
+//   once in florins, recorded in the save, and its title trait sits on whoever
+//   leads the faction now.
 //
-// Hegemony:   own HEG.share of the settlements of a macro-region (at least HEG.min).
-// Holy cities: hold every holy city of your faith for CFG.holyTurns turns.
-// Faith leadership: hold your faith's leader seat (faith_leaders_and_holy_wars module) for
-//             CFG.faithTurns turns.
-// Trade:      hold HUBS.min trade hubs and keep HUBS.money florins for HUBS.turns turns.
-// Crowns:     hold every region of an imperial crown.
-// Endurance:  still holding land in the year CFG.enduranceYear.
+//   Hegemony:   own HEG.share of the settlements of a macro-region (at least HEG.min).
+//   Holy cities: hold every holy city of your faith for CFG.holyTurns turns.
+//   Faith leadership: hold your faith's leader seat (faith_leaders_and_holy_wars module) for
+//               CFG.faithTurns turns.
+//   Trade:      hold HUBS.min trade hubs and keep HUBS.money florins for HUBS.turns turns.
+//   Crowns:     hold every region of an imperial crown.
+//   Endurance:  still holding land in the year CFG.enduranceYear.
 //
-// Screen: the crown medallion on the right edge of the campaign map, or console
-//         sq ::dlva_victories_toggle().  Probe: sq ::dlva_victories_probe()
-// Log lines start with "[VICTORY]". Save state: ::persistent.dlvaVictories.
+//   Screen: the crown medallion on the right edge of the campaign map, or console
+//           sq ::dlva_victories_toggle().  Probe: sq ::dlva_victories_probe()
+//
+// CONSOLE
+//   Log: "[VICTORY]". Save state: ::persistent.dlvaVictories.
 // ============================================================================
-
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
 let { addMoney, alive, asText, catcher, displayName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, setTrait, turnNow, yearNow } = require("dlva.lib")

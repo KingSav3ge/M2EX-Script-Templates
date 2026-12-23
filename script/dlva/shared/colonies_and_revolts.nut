@@ -1,5 +1,5 @@
 // ============================================================================
-// colonies_and_revolts.nut
+// dlva/shared/colonies_and_revolts.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Colony / breakaway chain using dormant faction slots (dead_until_resurrected): when a crown holds
@@ -7,32 +7,37 @@
 // it; later revolts turn the slot against its crown and defect local generals.
 //
 // SETTINGS
+//   On or off: "colonies_and_revolts" in dlva/scripts.nut.
 //   EVENTS table (zone regions, year, minHeld, chance, slot faction, display name). Slots must exist in
 //   descr_sm_factions and descr_strat as dormant factions.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaBreakVolatile, ::persistent.dlvaBreak
 //
-// Colonial chain - conquest, colony vassals, then post-colonial revolts
-//  The engine cannot create factions, so each new realm is a
-// dormant faction slot (descr_strat dead_until_resurrected) that this module
-// brings in by handing it the colony's settlements and raising it an army.
-// The tables below were generated from a hand-edited table; here you edit them directly.
+// NOTES
+//   Conquest, colony vassals, then post-colonial revolts
+//   The engine cannot create factions, so each new realm is a
+//   dormant faction slot (descr_strat dead_until_resurrected) that this module
+//   brings in by handing it the colony's settlements and raising it an army.
 //
-// Once per round (on the player's turn start), for each event not yet fired:
-//   when the year has come and one Old World crown (or one of its colonies) holds at
-//   least minHeld regions of the zone, roll chance% (100 = certain):
-//   colony:      the crown's zone settlements go to the slot, which becomes its
-//                client (vassal), named for the crown (British America, New
-//                France...); the crown's generals in the zone stay its own.
-//   revolt:      every zone settlement held by an Old World crown or colony
-//                goes to the slot, which is at war with each former holder; their
-//                generals standing in the zone (not leaders or heirs) defect.
-//   Either way the new realm gets a general with an army beside its first city,
-//   its display name, and a popup for the player if the player is involved.
-// Console: sq ::dlva_break_status()   sq ::dlva_break_force("new_spain")
-// Log lines start with "[BREAK]". Save state: ::persistent.dlvaBreak.
+//   Once per round (on the player's turn start), for each event not yet fired:
+//     when the year has come and one Old World crown (or one of its colonies) holds at
+//     least minHeld regions of the zone, roll chance% (100 = certain):
+//     colony:      the crown's zone settlements go to the slot, which becomes its
+//                  client (vassal), named for the crown (British America, New
+//                  France...); the crown's generals in the zone stay its own.
+//     revolt:      every zone settlement held by an Old World crown or colony
+//                  goes to the slot, which is at war with each former holder; their
+//                  generals standing in the zone (not leaders or heirs) defect.
+//     Either way the new realm gets a general with an army beside its first city,
+//     its display name, and a popup for the player if the player is involved.
+//
+// CONSOLE
+//   sq ::dlva_break_status()
+//   sq ::dlva_break_force("new_spain")
+//   Log: "[BREAK]". Save state: ::persistent.dlvaBreak.
 // ============================================================================
 require("dlva.game_core")
 

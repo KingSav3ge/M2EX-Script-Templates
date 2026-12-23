@@ -1,5 +1,5 @@
 // ============================================================================
-// great_people.nut
+// dlva/shared/great_people.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Historical scholars, builders, poets, jurists, physicians, captains and mystics look for a patron in
@@ -7,6 +7,7 @@
 // pension. They serve as an ancillary of the ruler, leave a court in debt, and leave a legacy at death.
 //
 // SETTINGS
+//   On or off: "great_people" in dlva/scripts.nut.
 //   PEOPLE (key, name, kind, years, faith of the courts, price, regions in order of choice, one line on who
 //   they are), FAITHS (your religion names), KINDS and LEGACY, and the settings at the top.
 //   For each person add a record dlva_gp_<key> to export_descr_ancillaries.txt, before the first Trigger and
@@ -21,32 +22,36 @@
 //   and the keys dlva_gp_jazari, dlva_gp_jazari_desc and dlva_gp_jazari_effects_desc to export_ancillaries.txt.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc (01_event_engine); more than 8 ancillaries need a raised limit (settlement_lordships)
-//
-// Great People - scholars, builders, poets, jurists, physicians, captains
-// and mystics look for a patron in their own lifetimes.
-//
-//   Offer    From the year a person is known, the ruler who holds their home
-//            region may be asked to take them in. The price is paid once, and a
-//            tenth of it again every winter as a pension.
-//   Refusal  They try the next court on their road, then rest three years and
-//            begin again. Two players of one map will not see the same courts.
-//   Service  The person is an ancillary of the ruler and passes to the next
-//            ruler. A court keeps three at most. A court in debt for a year, or
-//            without land, loses them, and they go back on the road.
-//   Legacy   At their death, if they served two years or more, they leave one
-//            lasting thing behind, by kind (LEGACY below).
-//
-// Needs 01_event_engine.nut (clock, cards, news) and one record for each person in
-// export_descr_ancillaries.txt, named dlva_gp_<key>, with no triggers.
-// Console: sq ::dlva_people_probe()          state, and every name checked
-//          sq ::dlva_people_force("jazari")  offer one person now (test saves only)
-// Log: "[PEOPLE]".  State: ::persistent.dlvaInc.ns.people
 //
 // ON ROME
 //   Faith is the realm's strongest belief where the mod has beliefs (descr_beliefs.txt), else its
 //   culture; faith keys in the data are those names. The mystic's faith boost needs beliefs.
+//
+// NOTES
+//   Scholars, builders, poets, jurists, physicians, captains
+//   and mystics look for a patron in their own lifetimes.
+//
+//     Offer    From the year a person is known, the ruler who holds their home
+//              region may be asked to take them in. The price is paid once, and a
+//              tenth of it again every winter as a pension.
+//     Refusal  They try the next court on their road, then rest three years and
+//              begin again. Two players of one map will not see the same courts.
+//     Service  The person is an ancillary of the ruler and passes to the next
+//              ruler. A court keeps three at most. A court in debt for a year, or
+//              without land, loses them, and they go back on the road.
+//     Legacy   At their death, if they served two years or more, they leave one
+//              lasting thing behind, by kind (LEGACY below).
+//
+//nut (clock, cards, news) and one record for each person in
+//   export_descr_ancillaries.txt, named dlva_gp_<key>, with no triggers.
+//
+// CONSOLE
+//   sq ::dlva_people_probe()   state, and every name checked
+//   sq ::dlva_people_force("jazari")  offer one person now (test saves only)
+//   Log: "[PEOPLE]". State: ::persistent.dlvaInc.ns.people.
 // ============================================================================
 require("dlva.game_core")
 

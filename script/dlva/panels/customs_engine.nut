@@ -40,7 +40,8 @@
 // askOther = true     with "ask": the question goes to the picked faction instead (a tribute demand)
 // town                one town of the faction it is about: { minPop = n, maxLevel = n, notCapital = true,
 //                       unmarked = "key", order = "worst"|"largest"|"smallest"|"random" }; skipped if none fits
-// partners            for money per = "partner": { faiths, cultures, notFaiths, notCultures, peace = true, range, max }
+// partners            for money per = "partner": { faiths, cultures, notFaiths, notCultures, peace = true, range,
+//                     max }
 // effects             [ EFFECT, ... ]   (the yes answer for "ask")
 // roll                [ { weight = n, effects = [...], news = "..." }, ... ]  one outcome at random, after effects
 // decline             { effects = [...], news = "..." }   the no answer for "ask", and what an unpaid custom does
@@ -73,11 +74,15 @@
 //     "subjects" (all but the capital), "marked:key", "unmarked:key"
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaInc, ::dlvaUI (optional), ::persistent.dlvaFaiths (optional, favour);
 //   exposes ::dlvaCustoms; state in ::persistent.dlvaInc.ns.customs_<book id>
+//
+// CONSOLE
+//   sq ::dlva_customs_probe("faithways")   the player's group, its customs and their state
+//   sq ::dlva_customs_run("faithways", "pilgrimage")   run one of the player's customs now (test)
 // ============================================================================
-
 let { addMoney, addUnits, asText, atWar, capitalOf, catcher, cultureOf, factionByName, fname, garrisonOf, has, isPlayer, logger, money, relate, setTrait, towns, traitLevel } = require("dlva.lib")
 local P = "[CUSTOMS] "
 local log = logger(P)
@@ -601,8 +606,6 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_customs_probe("faithways")   the player's group, its customs and their state
-//          sq ::dlva_customs_run("faithways", "pilgrimage")   run one of the player's customs now (test)
 ::dlva_customs_probe <- function(id) {
     if (!(id in ::dlvaCustoms.books)) return "no book " + id
     local book = ::dlvaCustoms.books[id], me = I().player(), counts = {}

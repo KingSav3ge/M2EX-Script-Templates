@@ -1,33 +1,37 @@
 // ============================================================================
-// holy_cities.nut
+// m2ex/holy_cities.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // When a city some faith holds holy changes hands: piety for a faithful taker,
 // unrest when the faithful lose it, and a call to the player to win it back.
 //
 // SETTINGS
+//   On or off: "holy_cities" in dlva/scripts.nut.
 //   CFG. It listens to a faiths script that exposes ::dlvaFaithsApi.onHolyCity(fn);
 //   swap in your own holy-city watcher if you have none.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaInc (01_event_engine), ::dlvaFaithsApi (faiths), ::dlvaFavour (court_favour, optional)
 //
-// Holy Cities - what happens when a city some faith holds holy changes hands.
-// Needs the event
-// engine (::dlvaInc) and the faiths script's shared view (::dlvaFaithsApi.onHolyCity).
-//   Taken by a realm of a faith that holds it holy: that realm's ruler gains piety.
-//   Lost by such a realm to one of another faith: the town falls into unrest, and if
-//   you share the faith that lost it (and did not take it yourself) the faith calls
-//   you to win it back: accept, and taking it within CFG.seasons seasons gives your
-//   ruler piety and, with the court favour script, every lord favour; failing costs
-//   your ruler piety. One call at a time, and a city calls again only after
-//   CFG.recall seasons.
-//   Every change goes to the chronicle. Notices go only to the realms involved,
-//   through the engine's capped news, and the call itself is one card.
-//   The faiths script fires each change once per faith; a city holy to several faiths
-//   is unsettled once per turn, not once per faith.
-// Option id: holy_cities (on unless switched off).
-// Console: sq ::dlva_holy_cities_status()   Log: "[HOLYCITY]".
+// NOTES
+//   What happens when a city some faith holds holy changes hands.
+//     Taken by a realm of a faith that holds it holy: that realm's ruler gains piety.
+//     Lost by such a realm to one of another faith: the town falls into unrest, and if
+//     you share the faith that lost it (and did not take it yourself) the faith calls
+//     you to win it back: accept, and taking it within CFG.seasons seasons gives your
+//     ruler piety and, with the court favour script, every lord favour; failing costs
+//     your ruler piety. One call at a time, and a city calls again only after
+//     CFG.recall seasons.
+//     Every change goes to the chronicle. Notices go only to the realms involved,
+//     through the engine's capped news, and the call itself is one card.
+//     The faiths script fires each change once per faith; a city holy to several faiths
+//     is unsettled once per turn, not once per faith.
+//   Option id: holy_cities (on unless switched off).
+//
+// CONSOLE
+//   sq ::dlva_holy_cities_status()
+//   Log: "[HOLYCITY]".
 // ============================================================================
 let { catcher, factionByName, logger } = require("dlva.lib")
 local log = logger("[HOLYCITY] ")

@@ -1,5 +1,5 @@
 // ============================================================================
-// succession_guard.nut
+// dlva/shared/succession_guard.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // Keeps a faction alive while it still has a grown lord in its family. At each faction's turn start it names
@@ -11,26 +11,32 @@
 // raised beside the capital, with the leader's surname and a first name the realm already uses.
 //
 // SETTINGS
+//   On or off: "succession_guard" in dlva/scripts.nut.
 //   the faction names skipped in check(), the ages and weights in best(), and the KINSMAN table
 //   (on = false turns the last resort off).
 //   There is no mod gate, so it runs under every mod you start with this engine. Add one if you do not want that.
 //
-// succession - a realm does not fall while it still has a grown lord.
-// The engine only falls back on the late leader's close family, so a realm can die while a
-// grown lord is still alive elsewhere in the family.
-//   - no living leader: the best living lord is crowned (Faction.setLeader).
-//   - no living heir: the best living lord is named heir (setAsHeir).
-//   - nobody to follow an ageing leader: when he is 50 or older and has no grown lord
-//     under 60 left, a young kinsman (20) joins the court beside the capital. This has to
-//     happen while the leader lives, because the engine ends the realm the moment he dies.
-//     A son who will soon come of age is waited for. At most once every 20 turns.
-// A heir the player or the engine has already chosen is never replaced.
-// Best = blood of the leader first, then the one nearest 35 years old.
-// Rebels and the Papacy (which elects its popes) are left alone.
-// Console: sq ::dlva_succession_probe()   Log: "[HEIR]".
-//
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
+//
+// NOTES
+//   A realm does not fall while it still has a grown lord.
+//   The engine only falls back on the late leader's close family, so a realm can die while a
+//   grown lord is still alive elsewhere in the family.
+//     - no living leader: the best living lord is crowned (Faction.setLeader).
+//     - no living heir: the best living lord is named heir (setAsHeir).
+//     - nobody to follow an ageing leader: when he is 50 or older and has no grown lord
+//       under 60 left, a young kinsman (20) joins the court beside the capital. This has to
+//       happen while the leader lives, because the engine ends the realm the moment he dies.
+//       A son who will soon come of age is waited for. At most once every 20 turns.
+//   A heir the player or the engine has already chosen is never replaced.
+//   Best = blood of the leader first, then the one nearest 35 years old.
+//   Rebels and the Papacy (which elects its popes) are left alone.
+//
+// CONSOLE
+//   sq ::dlva_succession_probe()
+//   Log: "[HEIR]".
 // ============================================================================
 require("dlva.game_core")
 

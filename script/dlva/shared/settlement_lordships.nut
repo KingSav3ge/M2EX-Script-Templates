@@ -1,39 +1,45 @@
 // ============================================================================
-// settlement_lordships.nut
+// dlva/shared/settlement_lordships.nut
 // By KingSav3ge (T!DEMARCH Studios). MIT licence.
 //
 // A lordship ancillary per settlement given to its governor, renamed by culture/faith/size (Count of
 // Paris, Emir of Aleppo); ruler and heir titles follow succession; raises ancillary limit.
 //
 // SETTINGS
+//   On or off: "settlement_lordships" in dlva/scripts.nut.
 //   Title words per culture/faith/size, EDAN records dlva_title_<settlement>, dlva_ruler_<faction>,
 //   dlva_heir_<faction>. PICTURES (by group) and ARMS (by place) are optional; no pictures
 //   come with this pack.
 //
 // NEEDS
+//   dlva/lib.nut (the shared helpers)
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaTitlesVolatile, ::persistent.dlvaTitles
 //
-// settlement titles - every settlement has a lordship, dlva_title_<settlement>
-// in export_descr_ancillaries (Type dlva_title, +1 Loyalty, +1 Law).
-//  - Granted to the settlement's governor when no living lord of the owning
-//    faction holds it. A lord keeps his title while his faction holds the
-//    settlement, even when he rides out; he loses it when the settlement falls.
-//  - The title's name follows the culture and faith of the faction in charge and
-//    the size of the settlement: Lord / Count / Duke of Paris, Castellan of a
-//    castle, Emir of Cairo, Doux of Nicaea, Knyaz of Novgorod, Tlatoani of
-//    Tenochtitlan ... The record is shared, but a
-//    settlement's title has one holder at a time, so renaming it is safe. Names
-//    are in-memory only and re-applied every load (nothing is written to files).
-//  - Ruler and heir titles (dlva_ruler_<faction>, dlva_heir_<faction>, fixed
-//    names such as King of England / Infante of Castile) follow the faction
-//    leader and heir through every succession.
-//  - Raises the ancillaries-per-character limit from 8 to 20 so titles do not
-//    crowd out a lord's retinue.
-// Console: sq ::dlva_titles_probe()   Log: "[TITLES]".   Save state: ::persistent.dlvaTitles
-//
 // ON ROME
 //   No castles and no faiths: every settlement is a town.
+//
+// NOTES
+//   Every settlement has a lordship, dlva_title_<settlement>
+//   in export_descr_ancillaries (Type dlva_title, +1 Loyalty, +1 Law).
+//    - Granted to the settlement's governor when no living lord of the owning
+//      faction holds it. A lord keeps his title while his faction holds the
+//      settlement, even when he rides out; he loses it when the settlement falls.
+//    - The title's name follows the culture and faith of the faction in charge and
+//      the size of the settlement: Lord / Count / Duke of Paris, Castellan of a
+//      castle, Emir of Cairo, Doux of Nicaea, Knyaz of Novgorod, Tlatoani of
+//      Tenochtitlan ... The record is shared, but a
+//      settlement's title has one holder at a time, so renaming it is safe. Names
+//      are in-memory only and re-applied every load (nothing is written to files).
+//    - Ruler and heir titles (dlva_ruler_<faction>, dlva_heir_<faction>, fixed
+//      names such as King of England / Infante of Castile) follow the faction
+//      leader and heir through every succession.
+//    - Raises the ancillaries-per-character limit from 8 to 20 so titles do not
+//      crowd out a lord's retinue.
+//
+// CONSOLE
+//   sq ::dlva_titles_probe()
+//   Log: "[TITLES]". Save state: ::persistent.dlvaTitles.
 // ============================================================================
 require("dlva.game_core")
 let { ancillary, campaign, catcher, cultureOf, fname, logger, sameRecord } = require("dlva.lib")
