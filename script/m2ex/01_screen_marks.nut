@@ -29,8 +29,9 @@
 // Log: "[MARKS]".
 // ============================================================================
 
+let { logger } = require("dlva.lib")
+local log = logger("[MARKS] ")
 local said = {}
-local function log(m) { try { println("[MARKS] " + m) } catch (e) {} }
 local function once(k, m) { if (!(k in said)) { said[k] <- true; log(m) } }
 local M = { _cards = {}, _tiles = {}, _keys = {}, _hints = {}, _buttons = {}, _ticks = {}, _aim = null }
 

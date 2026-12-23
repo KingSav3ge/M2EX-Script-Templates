@@ -36,6 +36,9 @@
 require("dlva.game_core")
 
 // ======================================================================== MODDER DATA
+let { atWar, campaign, catcher, factionByName, logger } = require("dlva.lib")
+local log = logger("[OFFERS] ")
+local missed = catcher("[OFFERS] ")
 local OFFERS = [
     { id = "golden_bull", proposer = "byzantium", receiver = "venice",
       open = [1081, 1], last = [1082, 1], close = [1082, 3], final = [1085, 3],
@@ -60,15 +63,11 @@ local OFFERS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[OFFERS] " + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("offers", { locks = {}, offers = {}, nextQ = {}, forced = {} }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function Q(p) { return p[0] * 4 + p[1] }
 local WAITING = 999999
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
-local function atWar(a, b) { try { return campaign().diplomacyWith(a.id, b.id).state == 600 } catch (e) { return false } }
+local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { missed(e); return "" } }
 local function rowOf(id) { foreach (o in OFFERS) if (o.id == id) return o; return null }
 local function need(o, k) { return ("needs" in o) && (k in o.needs) ? o.needs[k] : null }
 local function term(o, k) { return ("terms" in o) && (k in o.terms) ? o.terms[k] : null }
@@ -83,7 +82,7 @@ local function lock(o, outcome, detail) {
 }
 local function standUp(a, b, by) {
     foreach (pair in [[a, b], [b, a]]) {
-        try { local s = ::dlvaGame.regard(pair[0], pair[1]); if (s != null) ::dlvaGame.setRegard(pair[0], pair[1], s + by > 1.0 ? 1.0 : s + by) } catch (e) {}
+        try { local s = ::dlvaGame.regard(pair[0], pair[1]); if (s != null) ::dlvaGame.setRegard(pair[0], pair[1], s + by > 1.0 ? 1.0 : s + by) } catch (e) { missed(e) }
     }
 }
 local function ally(a, b) {
@@ -91,8 +90,8 @@ local function ally(a, b) {
     return false
 }
 local function counter(name, v) {
-    try { if (::game.setEventCounter(name, v) != false) return true } catch (e) {}
-    try { return ::game.runScriptCommand("set_event_counter", name + " " + v) } catch (e) {}
+    try { if (::game.setEventCounter(name, v) != false) return true } catch (e) { missed(e) }
+    try { return ::game.runScriptCommand("set_event_counter", name + " " + v) } catch (e) { missed(e) }
     return false
 }
 local function pay(f, n) { if (f != null && n != null && n != 0) { try { f.money = f.money + n } catch (e) { log("money: " + e) } } }
@@ -100,8 +99,8 @@ local function pay(f, n) { if (f != null && n != null && n != 0) { try { f.money
 // Needs beliefs (descr_beliefs.txt); without them nothing converts.
 local function convert(f, to, from, pct) {
     local done = false
-    try { done = ::dlvaGame.setFaith(f, to) } catch (e) {}
-    if (done && pct != null && pct > 0) try { ::dlvaGame.shiftFaith(f, from, to, pct) } catch (e) {}
+    try { done = ::dlvaGame.setFaith(f, to) } catch (e) { missed(e) }
+    if (done && pct != null && pct > 0) try { ::dlvaGame.shiftFaith(f, from, to, pct) } catch (e) { missed(e) }
     log(f.name + " faith " + (done ? "changed" : "NOT changed") + " to " + to)
     return done
 }
@@ -168,7 +167,7 @@ local function propose(o, rec, pro) {
 local function stepOne(o, q) {
     local S = st()
     if (o.id in S.locks || q < Q(o.open)) return
-    local rec = byName(o.receiver), pro = byName(o.proposer)
+    local rec = factionByName(o.receiver), pro = factionByName(o.proposer)
     local ready = rec != null && pro != null && I().alive(rec) && I().alive(pro)
     local n = o.id in S.offers ? S.offers[o.id] : 0, next = o.id in S.nextQ ? S.nextQ[o.id] : -1
     if (term(o, "faith") != null && rec != null && I().alive(rec) && faith(rec) == term(o, "faith")) { lock(o, "moot", "the receiver already has that faith"); return }
@@ -206,7 +205,7 @@ boot()
 ::dlva_offers_probe <- function() {
     local S = st()
     foreach (o in OFFERS) {
-        foreach (n in [o.proposer, o.receiver]) if (byName(n) == null) log("NOT FOUND faction " + n)
+        foreach (n in [o.proposer, o.receiver]) if (factionByName(n) == null) log("NOT FOUND faction " + n)
         local l = o.id in S.locks ? S.locks[o.id].outcome + " at " + I().label(S.locks[o.id].q) : "open"
         log(o.id + ": " + l + ", offers " + (o.id in S.offers ? S.offers[o.id] : 0))
     }

@@ -25,6 +25,9 @@
 //   Rulers: a notice when a neighbour or an ally has a new ruler.
 // Console: sq ::dlva_court_status()   Log: "[COURT]".
 // ============================================================================
+let { allied, catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[COURT] ")
+local missed = catcher("[COURT] ")
 local CFG = {
     frames = 60,
     wait = 8,           // quarters between two uses of the same act
@@ -38,8 +41,6 @@ local CFG = {
 local MED = ::dlvaGame.port == "medieval2"
 local function I() { return ::dlvaInc }
 local function K() { return ::dlvaUI.kit }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[COURT] " + m) } catch (e) {} }
 local function st() { return I().store("court", { used = {}, rulers = {} }) }
 local told = false
 local function tell(m) { if (!told) { told = true; log(m) } }
@@ -51,18 +52,17 @@ local function kept(key, f, fn) {
     return cache[key].list
 }
 
-local function allied(a, b) { try { return ::Campaign.current().checkStance(::Enum.DiplomaticRelation.alliance, a, b) } catch (e) { return false } }
 // Internal names: a key that stays the same in saves. fullName() is the name to show.
-local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { return "?" } }
+local function keyName(r) { try { return r.shortName + (r.lastName == null || r.lastName == "" ? "" : " " + r.lastName) } catch (e) { missed(e); return "?" } }
 local function fullName(r) {
     try {
         local a = r.displayFirstName, b = r.displayLastName
         if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return keyName(r).replace("_", " ")
 }
-local function same(a, b) { try { return a != null && b != null && a.index == b.index } catch (e) { return false } }
-local function heirOf(f) { try { return f.heir } catch (e) { return null } }
+local function same(a, b) { try { return a != null && b != null && a.index == b.index } catch (e) { missed(e); return false } }
+local function heirOf(f) { try { return f.heir } catch (e) { missed(e); return null } }
 local function waitLeft(f, act) {
     local s = st().used, key = f.name + ":" + act
     if (!(key in s)) return 0
@@ -75,7 +75,7 @@ local function spendTurn(f, act) { st().used[f.name + ":" + act] <- I().quarter(
 local function abdicateWhy(f) {
     local r = f.leader, h = heirOf(f)
     if (r == null || h == null) return "There is no heir to take the crown"
-    try { if (h.age < CFG.grown || !h.isAlive || ::dlvaGame.offMap(h)) return "The heir is not ready to rule" } catch (e) { return "The heir is not ready to rule" }
+    try { if (h.age < CFG.grown || !h.isAlive || ::dlvaGame.offMap(h)) return "The heir is not ready to rule" } catch (e) { missed(e); return "The heir is not ready to rule" }
     if (r.age < CFG.stepAge) return "Only a ruler of " + CFG.stepAge + " or more may step down"
     local s = st().used, key = f.name + ":abdicate"
     if (key in s && s[key] + CFG.stepWait > I().quarter()) return "A crown changed hands by abdication lately"
@@ -88,8 +88,8 @@ local function abdicate(f) {
     try { ok = f.setLeader(h, true) } catch (e) { log("setLeader: " + e) }
     if (!ok || !same(f.leader, h)) { view.note = "The crown could not be passed on."; view.good = false; log("setLeader had no effect"); return }
     try { old.addTrait("Retired", 1) } catch (e) { log("retire: " + e) }
-    try { local n = h.loyalty + 1; h.loyalty = n > 10 ? 10 : n } catch (e) {}
-    try { local c = f.capital; if (c != null) { local u = ::dlvaGame.unrestOf(c); ::dlvaGame.setUnrest(c, u > 2 ? u - 2 : 0) } } catch (e) {}
+    try { local n = h.loyalty + 1; h.loyalty = n > 10 ? 10 : n } catch (e) { missed(e) }
+    try { local c = f.capital; if (c != null) { local u = ::dlvaGame.unrestOf(c); ::dlvaGame.setUnrest(c, u > 2 ? u - 2 : 0) } } catch (e) { missed(e) }
     st().used[f.name + ":abdicate"] <- I().quarter()
     cache = {}
     view.note = fullName(old) + " has laid down the crown. " + fullName(h) + " now rules " + I().fname(f) + ", and the old ruler retires to his estates."; view.good = true
@@ -227,7 +227,7 @@ local function rulers(q) {
         local key = keyName(r) + "|" + r.birthYear, was = f.name in S ? S[f.name] : ""
         if (was == key) continue
         S[f.name] <- key
-        if (was == "" || f.id == p.id || !wanted("rulers")) continue
+        if (was == "" || f.id == p.id || !switchedOn("rulers")) continue
         if (told2 < 2 && (allied(p, f) || p.isNeighbourFaction(f))) {
             told2++
             local seat = f.capital

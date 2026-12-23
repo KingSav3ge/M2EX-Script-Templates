@@ -28,9 +28,11 @@
 // Script:  ::dlva_aiwatch_scan(faction) gives this turn's land-army scan (the rebel push and the war watch use it).
 // ============================================================================
 
-local format = require("string").format     // not a root name in M2EX
+let { catcher, fname, get, isPlayer, listen, logger, num, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[AIWATCH] "
-local function say(m) { println(PREFIX + m) }
+local say = logger(PREFIX)
+local missed = catcher(PREFIX)
+local format = require("string").format     // not a root name in M2EX
 
 local DATA = {
     rebels = "slave"
@@ -49,21 +51,7 @@ local function fresh_span() { return { from = null, rounds = 0, rebels0 = null, 
 w.span = fresh_span()
 
 // ---------------------------------------------------------------- helpers
-local function warn_once(k, m) { if (k in w.warned) return; w.warned[k] <- true; say(m) }
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function whole(v) { return num(v, 0.0).tointeger() }
-local function truthy(v) { return v == true || v == 1 }
-local function fname(f) { local v = get(f, "name"); return typeof v == "string" && v.len() > 0 ? v : null }
-local function is_player(f) { return truthy(get(f, "isPlayerControlled")) }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
+local warn_once = warner(PREFIX)
 local function add(t, k, n) { if (k in t) t[k] += n; else t[k] <- n }
 // [[key, value], ...] biggest first; equal values in name order, so the log reads the same each time
 local function ranked(t) {
@@ -116,7 +104,7 @@ local function scan_faction(f) {
     return out
 }
 local function scan_of(f) {
-    local nm = fname(f), turn = whole(get(camp(), "turnNumber"))
+    local nm = fname(f), turn = whole(get(openCampaign(), "turnNumber"))
     if (nm == null) return null
     if (w.scan_turn != turn) { w.scan = {}; w.scan_turn = turn }
     if (!(nm in w.scan)) w.scan[nm] <- scan_faction(f)
@@ -130,7 +118,7 @@ local function read_map(c) {
     try { n = ::stratMap.regionCount() } catch (e) { warn_once("map", "regions not readable: " + e); return null }
     for (local i = 0; i < n; i++) {
         local r = null
-        try { r = ::stratMap.region(i) } catch (e) { continue }
+        try { r = ::stratMap.region(i) } catch (e) { missed(e); continue }
         local s = get(r, "settlement")
         if (s == null) continue
         local o = get(s, "owner"), on = fname(o)
@@ -141,7 +129,7 @@ local function read_map(c) {
         local k = whole(get(s, "siegeCount")), age = -1, by = null
         for (local j = 0; j < k; j++) {
             local a = null
-            try { a = s.siege(j) } catch (e) { continue }
+            try { a = s.siege(j) } catch (e) { missed(e); continue }
             local t = whole(get(a, "siegeTurns"))
             if (a != null && t > age) { age = t; by = fname(get(a, "faction")) }
         }
@@ -263,12 +251,12 @@ local function stop_clock(c) {
     return t
 }
 local function on_turn(f) {
-    local c = camp(), nm = fname(f)
+    local c = openCampaign(), nm = fname(f)
     if (c == null || nm == null) return
     local t = stop_clock(c)
     local turn = whole(get(c, "turnNumber"))
     if (w.turn == null || turn != w.turn) close_round(c, turn)
-    if (is_player(f) || nm == DATA.rebels) return
+    if (isPlayer(f) || nm == DATA.rebels) return
     local sc = scan_of(f), idle = 0
     foreach (a in sc.field) if (a.idle) idle++
     if (idle > 0) w.idle[nm] <- idle
@@ -276,7 +264,6 @@ local function on_turn(f) {
     w.money[nm] <- whole(get(f, "money"))
     if (t != null) w.last = { name = nm, at = whole(t) }
 }
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { say("events.on(" + name + ") failed: " + e) } }
 listen("unloadCampaign", function(...) { reset() })
 listen("FactionTurnStart", function(e) {
     if (!w.on) return
@@ -286,7 +273,7 @@ listen("FactionTurnStart", function(e) {
 listen("FactionTurnEnd", function(e) {
     w.scan = {}
     if (!w.on) return
-    try { local c = camp(); if (c != null) stop_clock(c) } catch (err) { warn_once("end", "turn end: " + err) }
+    try { local c = openCampaign(); if (c != null) stop_clock(c) } catch (err) { warn_once("end", "turn end: " + err) }
 })
 
 getroottable().dlva_aiwatch_scan <- function(f) {
@@ -294,13 +281,13 @@ getroottable().dlva_aiwatch_scan <- function(f) {
     return null
 }
 getroottable().dlva_aiwatch_now <- function() {
-    local c = camp(), now = c == null ? null : read_map(c)
+    local c = openCampaign(), now = c == null ? null : read_map(c)
     if (now == null) { say("no campaign open"); return }
     if (w.turn == null) w.turn = whole(get(c, "turnNumber"))
     round_line(c, now, w.owner == null ? null : compare(w.owner, now.owner))
 }
 getroottable().dlva_aiwatch_summary <- function() {
-    local c = camp(), now = c == null ? null : read_map(c)
+    local c = openCampaign(), now = c == null ? null : read_map(c)
     if (now == null) { say("no campaign open"); return }
     long_summary(now)
 }

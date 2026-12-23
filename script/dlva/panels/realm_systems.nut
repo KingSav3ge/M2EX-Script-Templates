@@ -36,6 +36,10 @@
 //   theirs; this file is a new M2EX implementation of them. Keep this credit with any copy.
 // ============================================================================
 
+let { addMoney, alive, asText, campaign, catcher, factionById, factions, fname, isPlayer, logger, money, playerFaction, setCounter, turnNow, yearNow } = require("dlva.lib")
+local P = "[REALM] "
+local log = logger(P)
+local missed = catcher(P)
 local MED = ::dlvaGame.port == "medieval2"     // crusades, excommunication and recruitment pools are Medieval II only
 
 // ======================================================================== MODDER DATA
@@ -87,7 +91,7 @@ local PLAGUE = { enabled = true, fromYear = 1346, spread = 4, portChance = 30, s
 // ==================================================================== END MODDER DATA
 
 local function tpyNow() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
+    try { return ::dlvaGame.turnsPerYear() } catch (e) { missed(e) }
     return 2
 }
 local ORDER_SET = {}
@@ -96,20 +100,17 @@ local NEW_WORLD = {}
 foreach (n in PLAGUE.sparedCultures) NEW_WORLD[n] <- true
 local function modOk() {
     if (CFG.MOD == null) return true
-    try { return ::game.modName() == CFG.MOD } catch (e) { return false }
+    try { return ::game.modName() == CFG.MOD } catch (e) { missed(e); return false }
 }
 local function fillN(t, n) { local i = t.indexof("{n}"); return i == null ? t : t.slice(0, i) + n + t.slice(i + 3) }
 // random numbers: Quirrel keeps rand in the "math" module; fall back to a small LCG
 local RNG = { f = null, seed = 12345 }
-try { RNG.f = require("math").rand } catch (e) {}
+try { RNG.f = require("math").rand } catch (e) { missed(e) }
 local function RAND() {
-    if (RNG.f != null) try { return RNG.f() } catch (e) {}
+    if (RNG.f != null) try { return RNG.f() } catch (e) { missed(e) }
     RNG.seed = (RNG.seed * 1103515245 + 12345) & 0x7FFFFFFF
     return RNG.seed >> 8
 }
-local P = "[REALM] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "null" : v.tostring() } catch (e) { return "?" } }
 local ECON_NAMES = { [-5] = "Depression", [-4] = "Deep slump", [-3] = "Slump", [-2] = "Weak", [-1] = "Sluggish", [0] = "Steady",
     [1] = "Healthy", [2] = "Growing", [3] = "Thriving", [4] = "Boom", [5] = "Overheating boom" }
 
@@ -119,10 +120,8 @@ local function store() {
     try {
         if (!("dlvaRealm" in ::persistent)) ::persistent.dlvaRealm <- {}
         s = ::persistent.dlvaRealm
-    } catch (e) {
-        if (!("dlvaRealmVolatile" in getroottable())) ::dlvaRealmVolatile <- {}
-        s = ::dlvaRealmVolatile
-    }
+    } catch (e) { missed(e); if (!("dlvaRealmVolatile" in getroottable())) ::dlvaRealmVolatile <- {}
+        s = ::dlvaRealmVolatile }
     local def = { init = false, lastTurn = -1, gov = 0, mil = 0, govL = 0, milL = 0, econ = 0, sectors = {}, shares = 0, loans = 0,
         defence = 2, inflation = 1, margin = CFG.capacityMargin, lv = {}, bw = 0, bl = 0, bc = 0, cap = -1, owned = {},
         startOwner = {}, siegeCd = {}, rebelCd = {}, merc = {}, crusOn = false, crusEnd = -1, bdYear = 0, bdTurn = -1,
@@ -140,88 +139,49 @@ local function news(text, popup = false, title = "The Realm") {
 }
 
 // ---------------------------------------------------------------- game access
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function turnNow() {
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    try { return ::game.turnNumber() } catch (e) {}
-    return 0
-}
-local function yearNow() {
-    try { return ::Campaign.current().year.tointeger() } catch (e) {}
-    return CFG.START_YEAR + turnNow() / tpyNow()
-}
-local function factions() {
-    local out = []
-    try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local function alive(f) { try { return f.valid && ::dlvaGame.isAlive(f) && f.settlementCount > 0 } catch (e) { return false } }
-local function money(f) { try { return f.money } catch (e) { return 0 } }
-local function addMoney(f, n) {
-    if (n == 0 || f == null) return
-    try { f.money = f.money + n; return } catch (e) {}
-    try { local m = ::game.runConsoleCommand("add_money", fname(f) + " " + n); log("add_money " + n + ": " + (m == null ? "" : m)) } catch (e) { log("add_money failed: " + e) }
-}
 // Reads the live counter first, so a campaign_script write in between is never missed.
-local function setCounter(name, v) {
-    try { if (::game.eventCounter(name) == v) return } catch (e) {}
-    local ok = false
-    try { ok = ::game.setEventCounter(name, v) } catch (e) {}
-    if (!ok) try { ok = ::game.runScriptCommand("set_event_counter", name + " " + v) } catch (e) {}
-}
-local function factionById(id) {
-    foreach (f in factions()) try { if (f.id == id) return f } catch (e) {}
-    return null
-}
 local function religionName(f) {
-    try { return ::dlvaGame.creedOf(f) } catch (e) {}
+    try { return ::dlvaGame.creedOf(f) } catch (e) { missed(e) }
     return ""
 }
-local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { return "" } }
+local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { missed(e); return "" } }
 local function settlements(f) {
     local out = []
-    try { for (local i = 0; i < f.settlementCount; i++) { local st = f.settlement(i); if (st != null) out.append(st) } } catch (e) {}
+    try { for (local i = 0; i < f.settlementCount; i++) { local st = f.settlement(i); if (st != null) out.append(st) } } catch (e) { missed(e) }
     return out
 }
 local function armies(f) {
     local out = []
-    try { for (local i = 0; i < f.armyCount; i++) { local a = f.army(i); if (a != null) out.append(a) } } catch (e) {}
+    try { for (local i = 0; i < f.armyCount; i++) { local a = f.army(i); if (a != null) out.append(a) } } catch (e) { missed(e) }
     return out
 }
 local function units(a) {
     local out = []
-    try { for (local i = 0; i < a.unitCount; i++) { local u = a.unit(i); if (u != null) out.append(u) } } catch (e) {}
+    try { for (local i = 0; i < a.unitCount; i++) { local u = a.unit(i); if (u != null) out.append(u) } } catch (e) { missed(e) }
     return out
 }
 local function chainAny(st, chains) {
-    foreach (c in chains) try { if (st.buildingOfChain(c) != null) return true } catch (e) {}
+    foreach (c in chains) try { if (st.buildingOfChain(c) != null) return true } catch (e) { missed(e) }
     return false
 }
 local function realmHas(f, chains) { foreach (st in settlements(f)) if (chainAny(st, chains)) return true; return false }
 local function rnd(pct) { return (RAND() % 100) < pct }
 local function stName(st) {
-    try { local t = ::game.stratText(st.name); if (t != null && t != "") return t } catch (e) {}
-    try { return st.displayName } catch (e) {}
-    try { return st.name } catch (e) {}
+    try { local t = ::game.stratText(st.name); if (t != null && t != "") return t } catch (e) { missed(e) }
+    try { return st.displayName } catch (e) { missed(e) }
+    try { return st.name } catch (e) { missed(e) }
     return "?"
 }
-local function enumv(group, name, fallback) { try { return ::Enum[group][name] } catch (e) { return fallback } }
+local function enumv(group, name, fallback) { try { return ::Enum[group][name] } catch (e) { missed(e); return fallback } }
 
 // ---------------------------------------------------------------- unit points (BB UnitTrained table)
 local function unitPoints(u) {
-    try { if (u.general != null) return 0 } catch (e) {}
-    local t = null; try { t = u.type } catch (e) {}
+    try { if (u.general != null) return 0 } catch (e) { missed(e) }
+    local t = null; try { t = u.type } catch (e) { missed(e) }
     if (t == null) return 1
     local cat = -1, cls = -1
-    try { cat = t.category } catch (e) {}
-    try { cls = t.unitClass } catch (e) {}
+    try { cat = t.category } catch (e) { missed(e) }
+    try { cls = t.unitClass } catch (e) { missed(e) }
     local C = function(n, d) { return enumv("UnitClass", n, d) }
     if (cat == enumv("UnitCategory", "infantry", 0)) {
         if (cls == C("spearmen", 4) || cls == C("missile", 2)) return 1
@@ -241,7 +201,7 @@ local function realmUsage(f) {
 }
 local function realmSize(f) {
     local n = 0
-    foreach (st in settlements(f)) { local l = 0; try { l = st.level } catch (e) {} n += 5 * (l + 1) }
+    foreach (st in settlements(f)) { local l = 0; try { l = st.level } catch (e) { missed(e) } n += 5 * (l + 1) }
     return n
 }
 local function capacity(f) {
@@ -282,8 +242,8 @@ local function scoreTurn(f) {
     local s = store(), lv = {}, owned = {}, bc = 0, captured = 0
     foreach (st in settlements(f)) {
         local rid = "r" + st.regionId, l = 0
-        try { l = st.level } catch (e) {}
-        try { bc += st.buildingCount } catch (e) {}
+        try { l = st.level } catch (e) { missed(e) }
+        try { bc += st.buildingCount } catch (e) { missed(e) }
         lv[rid] <- l
         owned[rid] <- true
         if (rid in s.lv) { if (l > s.lv[rid]) addPoints("gov", 8 * (l - s.lv[rid]), "upgrade " + stName(st)) }
@@ -293,19 +253,19 @@ local function scoreTurn(f) {
             addPoints("gov", 2, null)
             try {
                 local prev = factionById(st.previousOwnerId)
-                if (prev != null && !alive(prev) && fname(prev) != "slave") { addPoints("mil", 15, "destroyed " + fname(prev)); news("The last stronghold of " + S(prev.displayName) + " has fallen to us.") }
-            } catch (e) {}
-            try { if (st.takenByCrusade != null) addPoints("mil", 10, "crusade target") } catch (e) {}
+                if (prev != null && !alive(prev) && fname(prev) != "slave") { addPoints("mil", 15, "destroyed " + fname(prev)); news("The last stronghold of " + asText(prev.displayName) + " has fallen to us.") }
+            } catch (e) { missed(e) }
+            try { if (st.takenByCrusade != null) addPoints("mil", 10, "crusade target") } catch (e) { missed(e) }
         }
     }
     foreach (rid, v in s.owned) if (!(rid in owned)) addPoints("gov", -5, "lost " + rid)
     if (s.init && bc > s.bc) addPoints("gov", bc - s.bc < 5 ? bc - s.bc : 5, null)
     local bw = 0, bl = 0
-    try { bw = f.battlesWon; bl = f.battlesLost } catch (e) {}
+    try { bw = f.battlesWon; bl = f.battlesLost } catch (e) { missed(e) }
     if (s.init) { if (bw > s.bw) addPoints("mil", 3 * (bw - s.bw), "battles won"); if (bl > s.bl) addPoints("mil", bl - s.bl, null) }
     // governance: governors at work, low defence spending, a heavy treasury
     local gov = 0
-    foreach (st in settlements(f)) try { if (st.governor != null) gov++ } catch (e) {}
+    foreach (st in settlements(f)) try { if (st.governor != null) gov++ } catch (e) { missed(e) }
     addPoints("gov", gov < 5 ? gov : 5, null)
     if (s.defence == 1) addPoints("gov", 3, null)
     local m = money(f)
@@ -322,12 +282,12 @@ local function fieldCost(f) {
             local c = f.character(i)
             if (c == null) continue
             local ty = -1, enemy = false, besieging = false
-            try { ty = c.typeId } catch (e) {}
-            try { enemy = c.inEnemyTerritory } catch (e) {}
+            try { ty = c.typeId } catch (e) { missed(e) }
+            try { enemy = c.inEnemyTerritory } catch (e) { missed(e) }
             if (ty == T("namedCharacter", 7) || ty == T("general", 6)) {
-                local a = null; try { a = c.army } catch (e) {}
+                local a = null; try { a = c.army } catch (e) { missed(e) }
                 if (a == null) continue
-                try { besieging = a.besiegedSettlement != null || a.besiegedFort != null } catch (e) {}
+                try { besieging = a.besiegedSettlement != null || a.besiegedFort != null } catch (e) { missed(e) }
                 if (besieging) { total += enemy ? CFG.armyBesiegingEnemy : CFG.armyBesieging; armiesOut++ }
                 else if (enemy) { total += CFG.armyEnemyLands; armiesOut++ }
             } else if (enemy) {
@@ -395,7 +355,7 @@ local function treasuryStep(f) {
         s.inflation = inf
     }
     local sc = 0
-    foreach (st in settlements(f)) { local l = 0; try { l = st.level } catch (e) {} sc += CFG.settlementCost[l < 6 ? l : 5] }
+    foreach (st in settlements(f)) { local l = 0; try { l = st.level } catch (e) { missed(e) } sc += CFG.settlementCost[l < 6 ? l : 5] }
     local fc = fieldCost(f)
     s.usage = realmUsage(f)
     local dc = defenceCost(s.usage, s.defence)
@@ -429,32 +389,32 @@ local function limitStep(f) {
     if (over != s.frozen) news(over ? (MED ? "The realm cannot support more troops: recruitment pools stop refilling until the army shrinks or the realm grows."
         : "The realm cannot support more troops: raise no more until the army shrinks or the realm grows.") : "The realm can support new troops again.", over, "Unit limit")
     s.frozen = over
-    if (MED) foreach (st in settlements(f)) try { st.recruitPoolFrozen = over } catch (e) {}   // Rome has no pools: there the limit only warns
+    if (MED) foreach (st in settlements(f)) try { st.recruitPoolFrozen = over } catch (e) { missed(e) }   // Rome has no pools: there the limit only warns
 }
 
 // ---------------------------------------------------------------- war
 local function excommunicationStep(f) {
     local ex = false
-    try { ex = f.isExcommunicated } catch (e) {}
+    try { ex = f.isExcommunicated } catch (e) { missed(e) }
     if (!ex || ORDER_FACTIONS.indexof(fname(f)) != null) return
     local gone = 0
     foreach (a in armies(f)) foreach (u in units(a)) {
-        local n = null; try { n = u.type.name } catch (e) {}
-        if (n != null && (n in ORDER_SET)) { try { u.soldiers = 0; gone++ } catch (e) {} }
+        local n = null; try { n = u.type.name } catch (e) { missed(e) }
+        if (n != null && (n in ORDER_SET)) { try { u.soldiers = 0; gone++ } catch (e) { missed(e) } }
     }
     if (gone > 0 && isPlayer(f)) news("Excommunicated: " + gone + " units of the military orders have left your service.", true, "The orders leave you")
 }
 local function crusadeStep(f) {
     local s = store(), c = null
-    try { c = ::Campaign.current().crusade } catch (e) {}
+    try { c = ::Campaign.current().crusade } catch (e) { missed(e) }
     if (c == null) return
-    local on = false; try { on = c.target != null } catch (e) {}
+    local on = false; try { on = c.target != null } catch (e) { missed(e) }
     local fn = fname(f)
     if (on) {
         if (!(fn in s.merc)) s.merc[fn] <- []
         foreach (a in armies(f)) foreach (u in units(a)) {
             local m = false, cr = false, id = 0
-            try { m = u.isMercenary; cr = u.isCrusading; id = u.id } catch (e) {}
+            try { m = u.isMercenary; cr = u.isCrusading; id = u.id } catch (e) { missed(e) }
             if (m && cr && id != 0 && s.merc[fn].indexof(id) == null) s.merc[fn].append(id)
         }
         return
@@ -464,24 +424,24 @@ local function crusadeStep(f) {
     local ids = {}; foreach (i in s.merc[fn]) ids[i] <- true
     local gone = 0
     foreach (a in armies(f)) foreach (u in units(a)) {
-        local id = 0; try { id = u.id } catch (e) {}
-        if (id in ids) { try { u.soldiers = 0; gone++ } catch (e) {} }
+        local id = 0; try { id = u.id } catch (e) { missed(e) }
+        if (id in ids) { try { u.soldiers = 0; gone++ } catch (e) { missed(e) } }
     }
     s.merc[fn] = []
     if (gone > 0 && isPlayer(f)) news(gone + " crusade mercenaries have gone home now the crusade is over.", true, "Crusaders go home")
 }
 local function crusadeWatch() {
     local s = store(), c = null
-    try { c = ::Campaign.current().crusade } catch (e) {}
-    local on = false; try { on = c != null && c.target != null } catch (e) {}
+    try { c = ::Campaign.current().crusade } catch (e) { missed(e) }
+    local on = false; try { on = c != null && c.target != null } catch (e) { missed(e) }
     if (s.crusOn && !on) s.crusEnd = turnNow()
     s.crusOn = on
 }
 local function slave() { foreach (f in factions()) if (fname(f) == "slave") return f; return null }
 local function garrisonTypes(st) {
     local out = []
-    local a = null; try { a = st.army } catch (e) {}
-    if (a != null) foreach (u in units(a)) { local n = null; try { if (u.general == null) n = u.type.name } catch (e) {} if (n != null && out.indexof(n) == null) out.append(n) }
+    local a = null; try { a = st.army } catch (e) { missed(e) }
+    if (a != null) foreach (u in units(a)) { local n = null; try { if (u.general == null) n = u.type.name } catch (e) { missed(e) } if (n != null && out.indexof(n) == null) out.append(n) }
     return out
 }
 local function rebelStep(f) {
@@ -489,7 +449,7 @@ local function rebelStep(f) {
     if (sl == null) return
     foreach (st in settlements(f)) {
         local lvl = 0, order = 100, sieged = 0
-        try { lvl = st.level; order = st.publicOrderLastTurn; sieged = st.siegeCount } catch (e) { continue }
+        try { lvl = st.level; order = st.publicOrderLastTurn; sieged = st.siegeCount } catch (e) { missed(e); continue }
         if (lvl < 2 || order >= CFG.rebelOrder || sieged > 0) continue
         local key = "r" + st.regionId
         if ((key in s.rebelCd) && t - s.rebelCd[key] < CFG.rebelCooldown) continue
@@ -497,16 +457,16 @@ local function rebelStep(f) {
         local types = garrisonTypes(st)
         if (types.len() == 0) continue
         local x = st.tileX, y = st.tileY, army = null, sub = 0
-        try { if (st.subFactionId >= 0) sub = st.subFactionId } catch (e) {}
-        local idx = -1; try { idx = ::units.indexOf(types[0]) } catch (e) {}
+        try { if (st.subFactionId >= 0) sub = st.subFactionId } catch (e) { missed(e) }
+        local idx = -1; try { idx = ::units.indexOf(types[0]) } catch (e) { missed(e) }
         foreach (d in [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2], [1, 0], [0, 1]]) {
             if (army != null) break
-            try { if (!::game.isTileFree(x + d[0], y + d[1])) continue } catch (e) {}
+            try { if (!::game.isTileFree(x + d[0], y + d[1])) continue } catch (e) { missed(e) }
             try { army = sl.spawnArmy(REBEL_NAMES[RAND() % REBEL_NAMES.len()], "", enumv("CharacterType", "namedCharacter", 7), "", "", x + d[0], y + d[1], 30 + RAND() % 15, false, sub, idx, 3, 0, 0, -1) } catch (e) { log("rebel spawn: " + e) }
         }
         if (army == null) continue
         local n = 3 + lvl
-        for (local i = 0; i < n; i++) try { army.createUnit(types[i % types.len()], 2 + RAND() % 2, 0, 0, -1) } catch (e) {}
+        for (local i = 0; i < n; i++) try { army.createUnit(types[i % types.len()], 2 + RAND() % 2, 0, 0, -1) } catch (e) { missed(e) }
         try { army.besiegeSettlement(st, false) } catch (e) { log("rebel siege: " + e) }
         s.rebelCd[key] <- t
         news("Discontent boils over: rebels rise and besiege " + stName(st) + ".", true, "Rebellion")
@@ -514,23 +474,23 @@ local function rebelStep(f) {
 }
 local function militiaStep(f) {
     local s = store(), t = turnNow(), fn = fname(f)
-    local cap = null; try { cap = f.capital } catch (e) {}
+    local cap = null; try { cap = f.capital } catch (e) { missed(e) }
     foreach (st in settlements(f)) {
         if ("dlvaSiegeReservesOwns" in getroottable() && ::dlvaSiegeReservesOwns(st)) continue
-        local sieged = 0; try { sieged = st.siegeCount } catch (e) {}
+        local sieged = 0; try { sieged = st.siegeCount } catch (e) { missed(e) }
         if (sieged <= 0) continue
         local key = "r" + st.regionId
         if ((key in s.siegeCd) && t - s.siegeCd[key] < CFG.militiaCooldown) continue
-        local isCap = false; try { isCap = cap != null && cap.regionId == st.regionId } catch (e) {}
+        local isCap = false; try { isCap = cap != null && cap.regionId == st.regionId } catch (e) { missed(e) }
         local home = (key in s.startOwner) && s.startOwner[key] == fn
         if (!isCap && !home) continue
         local types = garrisonTypes(st)
         if (types.len() == 0) continue
-        local a = null; try { a = st.army } catch (e) {}
-        if (a == null) try { a = st.createGarrisonArmy() } catch (e) {}
+        local a = null; try { a = st.army } catch (e) { missed(e) }
+        if (a == null) try { a = st.createGarrisonArmy() } catch (e) { missed(e) }
         if (a == null) continue
         local n = isCap ? 6 : 4, made = 0
-        for (local i = 0; i < n; i++) try { if (a.createUnit(types[i % types.len()], 2, 0, 0, -1) != null) made++ } catch (e) {}
+        for (local i = 0; i < n; i++) try { if (a.createUnit(types[i % types.len()], 2, 0, 0, -1) != null) made++ } catch (e) { missed(e) }
         s.siegeCd[key] <- t
         if (made > 0 && isPlayer(f)) news("The people of " + stName(st) + " take up arms against the besiegers: " + made + " units of militia.", true, "The town rises")
     }
@@ -538,7 +498,7 @@ local function militiaStep(f) {
 
 // ---------------------------------------------------------------- world
 local function neighboursAtWar(a, b) {
-    try { return ::Campaign.current().checkStance(enumv("DiplomaticRelation", "war", 4), a, b) } catch (e) {}
+    try { return ::Campaign.current().checkStance(enumv("DiplomaticRelation", "war", 4), a, b) } catch (e) { missed(e) }
     return false
 }
 local function blackDeath() {
@@ -552,8 +512,8 @@ local function blackDeath() {
     foreach (f in all) {
         if (!alive(f) || (cultureName(f) in NEW_WORLD)) continue
         foreach (st in settlements(f)) {
-            local port = false; try { port = st.hasPort } catch (e) {}
-            if (port && rnd(PLAGUE.portChance)) try { st.plagued = true; hit++ } catch (e) {}
+            local port = false; try { port = st.hasPort } catch (e) { missed(e) }
+            if (port && rnd(PLAGUE.portChance)) try { st.plagued = true; hit++ } catch (e) { missed(e) }
         }
     }
     // the end of days: neighbours turn on each other
@@ -561,9 +521,9 @@ local function blackDeath() {
         if (!alive(a) || isPlayer(a) || (cultureName(a) in NEW_WORLD)) continue
         foreach (b in all) {
             if (a == b || !alive(b) || fname(b) == "slave") continue
-            local nb = false; try { nb = a.isNeighbourFaction(b) } catch (e) {}
+            local nb = false; try { nb = a.isNeighbourFaction(b) } catch (e) { missed(e) }
             if (!nb) continue
-            try { local v = ::dlvaGame.regard(a, b); if (v != null && v > -PLAGUE.standingDrop) ::dlvaGame.setRegard(a, b, v - PLAGUE.standingDrop) } catch (e) {}
+            try { local v = ::dlvaGame.regard(a, b); if (v != null && v > -PLAGUE.standingDrop) ::dlvaGame.setRegard(a, b, v - PLAGUE.standingDrop) } catch (e) { missed(e) }
         }
     }
     news(fillN(PLAGUE.text, hit), true, PLAGUE.title)
@@ -577,9 +537,9 @@ local function turmoilEnd() {
         if (!alive(a) || isPlayer(a) || fname(a) == "slave") continue
         foreach (b in all) {
             if (a.id >= b.id || !alive(b) || isPlayer(b) || fname(b) == "slave") continue
-            local nb = false; try { nb = a.isNeighbourFaction(b) } catch (e) {}
+            local nb = false; try { nb = a.isNeighbourFaction(b) } catch (e) { missed(e) }
             if (!nb || !neighboursAtWar(a, b) || !rnd(PLAGUE.peaceChance)) continue
-            try { if (::Campaign.current().setStance(enumv("DiplomaticRelation", "peace", 1), a, b)) made++ } catch (e) {}
+            try { if (::Campaign.current().setStance(enumv("DiplomaticRelation", "peace", 1), a, b)) made++ } catch (e) { missed(e) }
         }
     }
     news(fillN(PLAGUE.endText, made), true, PLAGUE.endTitle)
@@ -590,13 +550,13 @@ local function trustedAllies(me) {
     foreach (f in factions()) {
         if (f == me || !alive(f)) continue
         local allied = false, standing = 0.0
-        try { allied = c.checkStance(enumv("DiplomaticRelation", "alliance", 0), f, me) } catch (e) {}
+        try { allied = c.checkStance(enumv("DiplomaticRelation", "alliance", 0), f, me) } catch (e) { missed(e) }
         if (!allied) continue
-        try { standing = ::dlvaGame.regard(f, me) } catch (e) {}
+        try { standing = ::dlvaGame.regard(f, me) } catch (e) { missed(e) }
         if (standing <= 0.4) continue
         foreach (st in settlements(f)) {
             local x = st.tileX, y = st.tileY
-            for (local dx = -3; dx <= 3; dx++) for (local dy = -3; dy <= 3; dy++) try { me.revealTile(x + dx, y + dy) } catch (e) {}
+            for (local dx = -3; dx <= 3; dx++) for (local dy = -3; dy <= 3; dy++) try { me.revealTile(x + dx, y + dy) } catch (e) { missed(e) }
             seen++
         }
     }
@@ -613,14 +573,14 @@ local function aiRelief(f) {
 // ---------------------------------------------------------------- turn
 local function firstRun(me) {
     local s = store()
-    foreach (f in factions()) foreach (st in settlements(f)) try { s.startOwner["r" + st.regionId] <- fname(f) } catch (e) {}
-    local n = 0; try { n = me.settlementCount } catch (e) {}
+    foreach (f in factions()) foreach (st in settlements(f)) try { s.startOwner["r" + st.regionId] <- fname(f) } catch (e) { missed(e) }
+    local n = 0; try { n = me.settlementCount } catch (e) { missed(e) }
     s.gov = n * CFG.seedPerSettlement < CFG.seedCap ? n * CFG.seedPerSettlement : CFG.seedCap
     s.mil = s.gov
     s.govL = level(s.gov); s.milL = level(s.mil)
     local use = realmUsage(me), size = realmSize(me)
     s.margin = use - size + CFG.capacityMargin > CFG.capacityMargin ? use - size + CFG.capacityMargin : CFG.capacityMargin
-    try { s.cap = me.capital.regionId } catch (e) {}
+    try { s.cap = me.capital.regionId } catch (e) { missed(e) }
     if (!("firstTurn" in s)) s.firstTurn <- turnNow()
     scoreTurn(me)
     s.init = true
@@ -633,7 +593,7 @@ local function playerTurn(me) {
     if (!s.init) firstRun(me)
     else scoreTurn(me)
     // capital moved while the old one is still ours
-    local cap = -1; try { cap = me.capital.regionId } catch (e) {}
+    local cap = -1; try { cap = me.capital.regionId } catch (e) { missed(e) }
     if (cap != s.cap) log("capital region " + s.cap + " -> " + cap)
     // the engine may settle the capital during the opening turns: no fee for the first two
     local settled = ("firstTurn" in s) && t > s.firstTurn + 1
@@ -652,19 +612,19 @@ local function playerTurn(me) {
 }
 local function aiTurn(f) {
     applyGates(f)
-    foreach (step in MED ? [excommunicationStep, crusadeStep, militiaStep, aiRelief] : [militiaStep, aiRelief]) try { step(f) } catch (e) { log("ai step failed for " + S(fname(f)) + ": " + e) }
+    foreach (step in MED ? [excommunicationStep, crusadeStep, militiaStep, aiRelief] : [militiaStep, aiRelief]) try { step(f) } catch (e) { log("ai step failed for " + asText(fname(f)) + ": " + e) }
 }
 ::events.on("FactionTurnStart", function(e) {
     if (!modOk()) return
-    local f = null; try { f = e.faction } catch (x) {}
+    local f = null; try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
     try { if (isPlayer(f)) playerTurn(f); else aiTurn(f) } catch (x) { log("turn: " + x) }
 })
 ::events.on("campaignMapLoaded", function(...) {
     if (!modOk()) return
     local me = playerFaction(), cur = null
-    try { cur = ::Campaign.current().currentFaction } catch (e) {}
-    if (me != null && (cur == null || cur.id == me.id)) try { applyGates(me) } catch (e) {}
+    try { cur = ::Campaign.current().currentFaction } catch (e) { missed(e) }
+    if (me != null && (cur == null || cur.id == me.id)) try { applyGates(me) } catch (e) { missed(e) }
 })
 
 // ---------------------------------------------------------------- actions (screen and console)
@@ -701,10 +661,10 @@ local function act(what) {
 ::dlva_realm_force_turn <- function() { store().lastTurn = -1; local me = playerFaction(); if (me != null) playerTurn(me); return "ok" }
 ::dlva_realm_probe <- function() {
     local s = store(), me = playerFaction()
-    log("turn " + turnNow() + " year " + yearNow() + " player " + S(fname(me)) + " init " + S(s.init))
+    log("turn " + turnNow() + " year " + yearNow() + " player " + asText(fname(me)) + " init " + asText(s.init))
     log("gov " + s.gov + " L" + s.govL + "  mil " + s.mil + " L" + s.milL + "  econ " + s.econ + "  shares " + s.shares + "  loans " + s.loans + "  defence " + s.defence)
-    if (me != null) log("usage " + realmUsage(me) + " size " + realmSize(me) + " capacity " + capacity(me) + " margin " + s.margin + " frozen " + S(s.frozen))
-    foreach (k, v in s.bill) log("  bill " + k + " " + S(v))
+    if (me != null) log("usage " + realmUsage(me) + " size " + realmSize(me) + " capacity " + capacity(me) + " margin " + s.margin + " frozen " + asText(s.frozen))
+    foreach (k, v in s.bill) log("  bill " + k + " " + asText(v))
     foreach (sc in SECTORS) log("  sector " + sc.id + " state " + s.sectors[sc.id].st + " t " + s.sectors[sc.id].t)
     log("black death year " + s.bdYear + " struck turn " + s.bdTurn + " turmoil to " + s.turmoilEnd)
     return "see [REALM] lines in the log"
@@ -717,7 +677,7 @@ local function later(fn) { try { K().pending.append(fn) } catch (e) { try { fn()
 local function doAct(what) {
     later(function() {
         local r = act(what)
-        if (r != "ok") try { K().toast("The Realm: " + r + ".", 240) } catch (e) {}
+        if (r != "ok") try { K().toast("The Realm: " + r + ".", 240) } catch (e) { missed(e) }
     })
 }
 local function levelFrac(points) {
@@ -843,5 +803,5 @@ try {
     ::dlvaUI.kit.register({ id = "realm", name = "Realm", title = "The Realm", subtitle = "Treasury, government, and military capacity", order = 4, icon = "tab_realm",
         tip = "Realm: treasury, government and military, defence spending, troop limit", draw = drawScreen })
 } catch (e) { log("panel kit unavailable: " + e) }
-::dlva_realm_toggle <- function() { try { return ::dlvaUI.kit.toggle("realm") } catch (e) { return false } }
+::dlva_realm_toggle <- function() { try { return ::dlvaUI.kit.toggle("realm") } catch (e) { missed(e); return false } }
 log("loaded")

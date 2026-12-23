@@ -16,9 +16,10 @@
 // Log: "[SAIL]"
 // ============================================================================
 
-local PREFIX = "[SAIL] "
-local function say(m) { println(PREFIX + m) }
 
+let { logger } = require("dlva.lib")
+local PREFIX = "[SAIL] "
+local say = logger(PREFIX)
 local DATA = {
     deep = 2.25
     shallow = null

@@ -36,10 +36,12 @@
 //   No castles and no faiths: every settlement is a town.
 // ============================================================================
 require("dlva.game_core")
+let { ancillary, campaign, catcher, cultureOf, fname, logger, sameRecord } = require("dlva.lib")
+local P = "[TITLES] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
-local P = "[TITLES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local LIMIT = 20
 local RELIGIONS = ["catholic", "orthodox", "islam", "pagan", "heretic"]     // in descr_religions order; used when a build gives no names
 
@@ -72,15 +74,6 @@ local BY_FACTION = {
     // Add your own rows in the same shape.
 }
 
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function fname(f) { try { return f.name } catch (e) { return "" } }
-local function cultureOf(f) {
-    local id = null
-    try { id = f.cultureId } catch (e) {}
-    if (id == null) try { id = f.record.cultureId } catch (e) {}
-    if (id == null) return ""
-    try { return ::game.cultureName(id).tolower() } catch (e) { return "" }
-}
 local function faithOf(f) {
     if (ROME) return ""        // Rome has no faiths
     local n = ::dlvaGame.faithOf(f), id = f.religionId
@@ -97,12 +90,12 @@ local function groupOf(f) {
     if (c == "mesoamerican") return "mexica"
     return "latin"
 }
-local function tier(s) { local l = 0; try { l = s.level } catch (e) {} return l >= 4 ? 2 : (l >= 2 ? 1 : 0) }
-local function sname(s) { try { local d = s.displayName; if (d != null && d != "") return d } catch (e) {} try { return s.name } catch (e) { return "?" } }
+local function tier(s) { local l = 0; try { l = s.level } catch (e) { missed(e) } return l >= 4 ? 2 : (l >= 2 ? 1 : 0) }
+local function sname(s) { try { local d = s.displayName; if (d != null && d != "") return d } catch (e) { missed(e) } try { return s.name } catch (e) { missed(e); return "?" } }
 local function titleWord(f, s) {
     local g = groupOf(f), t = tier(s), w = T[g][t]
     local castle = false
-    try { castle = s.isCastle } catch (e) {}
+    try { castle = s.isCastle } catch (e) { missed(e) }
     if (!ROME && castle && g == "latin" && t < 2) w = "Castellan"
     local img = g in PICTURES ? PICTURES[g][t] : null, d = sname(s)
     if (d in ARMS && ARMS_GROUPS.indexof(g) != null) img = ARMS[d]
@@ -112,7 +105,7 @@ local function titleWord(f, s) {
 local function st() {
     local s = null
     try { if (!("dlvaTitles" in ::persistent)) ::persistent.dlvaTitles <- {}; s = ::persistent.dlvaTitles }
-    catch (e) { if (!("dlvaTitlesVolatile" in getroottable())) ::dlvaTitlesVolatile <- {}; s = ::dlvaTitlesVolatile }
+    catch (e) { missed(e); if (!("dlvaTitlesVolatile" in getroottable())) ::dlvaTitlesVolatile <- {}; s = ::dlvaTitlesVolatile }
     if (!("holders" in s)) s.holders <- {}
     return s
 }
@@ -121,23 +114,22 @@ local NAMES = null
 local function known(name) {
     if (NAMES == null) {
         NAMES = {}
-        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { missed(e); NAMES = {} }
     }
     return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
 }
-local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
 
 // Rename one settlement's title for its present owner.
 local function rename(s) {
     local f = null
-    try { f = s.owner } catch (e) {}
+    try { f = s.owner } catch (e) { missed(e) }
     if (f == null) return
-    local key = "dlva_title_" + s.name, a = rec(key)
+    local key = "dlva_title_" + s.name, a = ancillary(key)
     if (a == null) return
     local w = titleWord(f, s), n = sname(s)
-    try { a.displayName = w[0] + " of " + n } catch (e) {}
+    try { a.displayName = w[0] + " of " + n } catch (e) { missed(e) }
     if (w[1] != null) try { a.imagePath = "data/ui/ancillaries/" + w[1] } catch (e) { log("picture " + w[1] + ": " + e) }
-    try { a.description = "The " + w[0] + " of " + n + " holds the settlement and its lands in his liege's name, answering for its rents, its justice and its walls." } catch (e) {}
+    try { a.description = "The " + w[0] + " of " + n + " holds the settlement and its lands in his liege's name, answering for its rents, its justice and its walls." } catch (e) { missed(e) }
 }
 local function renameAll() {
     local c = campaign(); if (c == null) return
@@ -146,82 +138,81 @@ local function renameAll() {
     log("named " + n + " titles")
 }
 
-local function isAliveRec(r) { try { return r != null && r.isAlive } catch (e) { return false } }
+local function isAliveRec(r) { try { return r != null && r.isAlive } catch (e) { missed(e); return false } }
 
 // One faction's turn: strip titles to lost settlements, grant vacant titles to governors.
 local function factionTurn(f) {
     local fid = -1
-    try { fid = f.id } catch (e) { try { fid = f.index } catch (x) {} }
-    try { local c = campaign(); if (c != null && fid == c.slaveFactionId) return } catch (e) {}
+    try { fid = f.id } catch (e) { try { fid = f.index } catch (x) { missed(x) } }
+    try { local c = campaign(); if (c != null && fid == c.slaveFactionId) return } catch (e) { missed(e) }
     local H = st().holders, c = campaign()
     foreach (key, hf in clone H) {
         if (hf != fid) continue
         local sn = key.slice(11), s = null
-        try { s = c.settlementByName(sn) } catch (e) {}
+        try { s = c.settlementByName(sn) } catch (e) { missed(e) }
         local lost = true
-        try { lost = s == null || s.owner.id != fid } catch (e) {}
+        try { lost = s == null || s.owner.id != fid } catch (e) { missed(e) }
         local holder = null
-        try { holder = f.findAncillaryHolder(key) } catch (e) {}
+        try { holder = f.findAncillaryHolder(key) } catch (e) { missed(e) }
         if (lost) {
-            if (holder != null) try { holder.removeAncillary(rec(key)) } catch (e) {}
+            if (holder != null) try { holder.removeAncillary(ancillary(key)) } catch (e) { missed(e) }
             H.$rawdelete(key)
         } else if (!isAliveRec(holder)) H.$rawdelete(key)
     }
     local n = 0
-    try { n = f.settlementCount } catch (e) {}
+    try { n = f.settlementCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local s = null
-        try { s = f.settlement(i) } catch (e) {}
+        try { s = f.settlement(i) } catch (e) { missed(e) }
         if (s == null) continue
         rename(s)
         local key = "dlva_title_" + s.name
-        if (rec(key) == null || key in H) continue
+        if (ancillary(key) == null || key in H) continue
         local pre = null
-        try { pre = f.findAncillaryHolder(key) } catch (e) {}
+        try { pre = f.findAncillaryHolder(key) } catch (e) { missed(e) }
         if (isAliveRec(pre)) { H[key] <- fid; continue }   // a lord who started with it (descr_strat)
         local g = null
-        try { g = s.governor } catch (e) {}
+        try { g = s.governor } catch (e) { missed(e) }
         if (g == null) continue
         local ok = false
-        try { ok = g.isGeneral() } catch (e) {}
+        try { ok = g.isGeneral() } catch (e) { missed(e) }
         if (!ok) continue
         local r = null
-        try { r = g.record } catch (e) {}
+        try { r = g.record } catch (e) { missed(e) }
         if (r == null) continue
         local cnt = 0
-        try { cnt = r.ancillaryCount } catch (e) {}
+        try { cnt = r.ancillaryCount } catch (e) { missed(e) }
         if (cnt >= LIMIT) continue
         local got = false
-        try { got = r.addAncillary(key) } catch (e) {}
+        try { got = r.addAncillary(key) } catch (e) { missed(e) }
         if (got) H[key] <- fid
     }
 }
 
 // Ruler and heir titles: dlva_ruler_<faction> on the leader, dlva_heir_<faction> on the heir.
-local function sameRec(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
 local function keepOn(f, key, who) {
-    if (rec(key) == null) return
+    if (ancillary(key) == null) return
     local holder = null
-    try { holder = f.findAncillaryHolder(key) } catch (e) {}
-    if (holder != null && !sameRec(holder, who)) try { holder.removeAncillary(rec(key)) } catch (e) {}
-    if (who == null || sameRec(holder, who)) return
+    try { holder = f.findAncillaryHolder(key) } catch (e) { missed(e) }
+    if (holder != null && !sameRecord(holder, who)) try { holder.removeAncillary(ancillary(key)) } catch (e) { missed(e) }
+    if (who == null || sameRecord(holder, who)) return
     local cnt = 0
-    try { cnt = who.ancillaryCount } catch (e) {}
-    if (cnt < LIMIT) try { who.addAncillary(key) } catch (e) {}
+    try { cnt = who.ancillaryCount } catch (e) { missed(e) }
+    if (cnt < LIMIT) try { who.addAncillary(key) } catch (e) { missed(e) }
 }
 local function courtTitles(f) {
     local n = fname(f), L = null, Hr = null
     if (n == "" || n == "slave") return   // rebels hold no court titles (no dlva_ruler_slave record)
-    try { L = f.leader } catch (e) {}
-    try { Hr = f.heir } catch (e) {}
+    try { L = f.leader } catch (e) { missed(e) }
+    try { Hr = f.heir } catch (e) { missed(e) }
     keepOn(f, "dlva_ruler_" + n, L)
-    keepOn(f, "dlva_heir_" + n, sameRec(Hr, L) ? null : Hr)
+    keepOn(f, "dlva_heir_" + n, sameRecord(Hr, L) ? null : Hr)
 }
 
 local BOOT = { done = false }
 local function boot() {
     if (BOOT.done || campaign() == null) return
-    try { if (!campaign().isOpen) return } catch (e) {}
+    try { if (!campaign().isOpen) return } catch (e) { missed(e) }
     BOOT.done = true
     try { ::game.setAncillaryLimit(LIMIT) } catch (e) { log("setAncillaryLimit: " + e) }
     renameAll()
@@ -231,7 +222,7 @@ local function boot() {
 ::events.on("campaignMapLoaded", function(...) { BOOT.done = false; try { boot() } catch (e) { log("boot failed: " + e) } })
 ::events.on("FactionTurnStart", function(e) {
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f != null) try { factionTurn(f) } catch (x) { log("turn: " + x) }
     if (f != null) try { courtTitles(f) } catch (x) { log("court: " + x) }
 })
@@ -241,9 +232,9 @@ local function boot() {
     log(n + " titles held")
     local c = campaign()
     if (c != null) for (local i = 0; i < c.settlementCount && i < 12; i++) {
-        local s = c.settlement(i), a = rec("dlva_title_" + s.name)
-        try { log(s.name + " -> " + (a == null ? "no record" : a.displayName) + (("dlva_title_" + s.name) in H ? " (held)" : "")) } catch (e) {}
+        local s = c.settlement(i), a = ancillary("dlva_title_" + s.name)
+        try { log(s.name + " -> " + (a == null ? "no record" : a.displayName) + (("dlva_title_" + s.name) in H ? " (held)" : "")) } catch (e) { missed(e) }
     }
 }
-try { boot() } catch (e) {}
+try { boot() } catch (e) { missed(e) }
 log("loaded")

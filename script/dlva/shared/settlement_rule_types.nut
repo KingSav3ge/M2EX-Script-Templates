@@ -36,10 +36,12 @@
 //   No castle levels and no faith drift (Rome has neither).
 // ============================================================================
 require("dlva.game_core")
+let { catcher, fname, logger } = require("dlva.lib")
+local P = "[PROVINCE] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
-local P = "[PROVINCE] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("province", { init = false, owner = {}, branch = {} }) }
 local LEVEL = { native = "admin_native", settlers = "admin_settlers", governor = "admin_governor" }
@@ -47,13 +49,12 @@ local NAME = { native = "native rule", settlers = "settlers", governor = "a roya
 local CHAINS = ["dlva_admin", "dlva_admin_castle"]
 local DRIFT = 0.02
 
-local function key(s) { try { return "r" + s.regionId } catch (e) { return null } }
+local function key(s) { try { return "r" + s.regionId } catch (e) { missed(e); return null } }
 local function levelFor(s, b) { return LEVEL[b] + (!ROME && s.isCastle ? "_c" : "") }      // Rome has no castles
-local function has(s, b) { try { return s.hasBuildingLevel(levelFor(s, b), true) } catch (e) { return false } }
-local function fname(f) { try { return f.name } catch (e) { return "" } }
+local function has(s, b) { try { return s.hasBuildingLevel(levelFor(s, b), true) } catch (e) { missed(e); return false } }
 
 local function place(s, b) {
-    foreach (c in CHAINS) try { s.destroyBuilding(c, false) } catch (e) {}
+    foreach (c in CHAINS) try { s.destroyBuilding(c, false) } catch (e) { missed(e) }
     local made = null
     try { made = s.createBuilding(levelFor(s, b)) } catch (e) { log("createBuilding " + levelFor(s, b) + ": " + e) }
     if (made == null) { log("could not place " + levelFor(s, b) + " in " + I().townName(s)); return false }
@@ -68,8 +69,8 @@ local function aiPick(f, s) {
     try {
         if (ROME) { local b = ::Campaign.current().factionById(s.planFactionId); same = b != null && b.cultureId == f.cultureId }
         else { local v = s.religion(f.religionId); same = v != null && v >= 0.5 }
-    } catch (e) {}
-    try { lvl = s.level } catch (e) {}
+    } catch (e) { missed(e) }
+    try { lvl = s.level } catch (e) { missed(e) }
     if (!same) return "native"
     return lvl >= 3 ? "governor" : "settlers"
 }
@@ -77,7 +78,7 @@ local function aiPick(f, s) {
 local function find(fid, rid) {
     local f = I().factionById(fid)
     if (f == null) return null
-    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null && s.regionId == rid) return s } } catch (e) {}
+    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null && s.regionId == rid) return s } } catch (e) { missed(e) }
     return null
 }
 
@@ -121,16 +122,16 @@ local function drift(f, s) {
     if (ROME) return            // Rome has no faiths to drift
     local r = f.religionId
     if (r < 0) return
-    try { local v = s.religion(r); if (v != null && v < 0.98) s.setReligion(r, v + DRIFT > 1.0 ? 1.0 : v + DRIFT) } catch (e) {}
+    try { local v = s.religion(r); if (v != null && v < 0.98) s.setReligion(r, v + DRIFT > 1.0 ? 1.0 : v + DRIFT) } catch (e) { missed(e) }
 }
 
 local function step(q) {
     local S = st(), first = !S.init, placed = 0, changed = 0
     foreach (f in I().factions()) {
-        local fid = -1; try { fid = f.id } catch (e) { continue }
-        local n = 0; try { n = f.settlementCount } catch (e) {}
+        local fid = -1; try { fid = f.id } catch (e) { missed(e); continue }
+        local n = 0; try { n = f.settlementCount } catch (e) { missed(e) }
         for (local i = 0; i < n; i++) {
-            local s = null; try { s = f.settlement(i) } catch (e) {}
+            local s = null; try { s = f.settlement(i) } catch (e) { missed(e) }
             if (s == null) continue
             local k = key(s)
             if (k == null) continue
@@ -171,7 +172,7 @@ boot()
 }
 ::dlva_province_set <- function(regionId, branch) {
     foreach (f in I().factions()) {
-        local s = null; try { s = find(f.id, regionId) } catch (e) {}
+        local s = null; try { s = find(f.id, regionId) } catch (e) { missed(e) }
         if (s != null && (branch in LEVEL)) { log("set " + regionId + " -> " + branch + ": " + place(s, branch)); return }
     }
     log("no settlement in region " + regionId + " or bad branch (native/settlers/governor)")

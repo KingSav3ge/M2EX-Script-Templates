@@ -28,6 +28,9 @@
 //   Kinship is by the realm's belief, else its culture.
 // ============================================================================
 require("dlva.game_core")
+let { catcher, factionByName, freeTile, isRebel, logger, relate, switchedOn } = require("dlva.lib")
+local log = logger("[REVIVE] ")
+local missed = catcher("[REVIVE] ")
 local ROME = ::dlvaGame.port == "romans"
 local CFG = { price = 8000, purse = 5000, waitQuarters = 8, askEvery = 8, exilePct = 2, turmoil = 4, order = 80, lordAge = 28 }
 local HOMES = {
@@ -51,32 +54,15 @@ local HOMES = {
     // Add your own rows in the same shape.
 }
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }      // 02_options, when present
-local function log(m) { try { println("[REVIVE] " + m) } catch (e) {} }
 local function st() { return I().store("revival", { fell = {}, asked = {}, back = {} }) }
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function dead(f) { try { return f != null && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { return false } }
+local function dead(f) { try { return f != null && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { missed(e); return false } }
 // Faiths that count as kindred. Add your own religions; a faith in neither group is kin only to itself.
 local MUSLIM = { islam = true }
 local CHRISTIAN = { catholic = true, orthodox = true }
 local function kin(f) {
     local n = ""
-    try { n = ::dlvaGame.faithOf(f) } catch (e) {}
+    try { n = ::dlvaGame.faithOf(f) } catch (e) { missed(e) }
     return n in MUSLIM ? "muslim" : (n in CHRISTIAN ? "christian" : n)
-}
-local function isSlave(f) { try { return f.name == "slave" } catch (e) { return false } }
-local function relate(a, b, word) {
-    try { return ::Campaign.current().setStance(::Enum.DiplomaticRelation[word], a, b) } catch (e) { log(word + " failed: " + e) }
-    return false
-}
-local RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [3, 0], [-3, 0], [0, 3], [0, -3]]
-// A free tile of the town's own region, or null.
-local function freeTile(s) {
-    foreach (d in RING) {
-        local x = s.tileX + d[0], y = s.tileY + d[1]
-        try { if (::game.isTileFree(x, y) && ::game.tileRegionId(x, y) == s.regionId) return [x, y] } catch (e) {}
-    }
-    return null
 }
 local function lordName(f) {          // a name from the realm's own dead, so it is always in its name list
     local out = null
@@ -90,15 +76,15 @@ local function lordName(f) {          // a name from the realm's own dead, so it
 }
 local function revive(f, s, patron) {
     local home = HOMES[f.name], tile = freeTile(s), who = lordName(f), guard = -1, ctype = 7, old = null, was = 2
-    try { guard = ::units.generalUnit(f.id, false).index } catch (e) {}
+    try { guard = ::units.generalUnit(f.id, false).index } catch (e) { missed(e) }
     if (tile == null || who == null || guard < 0) { log(f.name + " cannot return now: no free tile, name or bodyguard"); return false }
-    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
-    try { old = s.owner } catch (e) {}
+    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
+    try { old = s.owner } catch (e) { missed(e) }
     was = ::dlvaGame.statusOf(f)
     // On Medieval II, spawning the army is what brings a dead realm back. A faction that can horde would come back as a
     // horde that way, so its status is written first, as on Rome.
     local first = ROME
-    try { if (!ROME) first = f.record.canHorde == true } catch (e) {}
+    try { if (!ROME) first = f.record.canHorde == true } catch (e) { missed(e) }
     if (first && !::dlvaGame.setStatus(f, 0)) { log(f.name + ": status write refused, nothing changed"); return false }
     local army = null
     try { army = f.spawnArmy(who[0], who[1], ctype, "", "", tile[0], tile[1], CFG.lordAge, true, 0, guard, 2, 0, 0, -1) } catch (e) { log("army: " + e) }
@@ -109,26 +95,26 @@ local function revive(f, s, patron) {
     try {
         if (!ROME && f.status != 0) {
             local up = false
-            try { up = f.resurrect(army.leader) == true } catch (e) {}
+            try { up = f.resurrect(army.leader) == true } catch (e) { missed(e) }
             if (!up) f.status = 0
         }
     } catch (e) { log("status: " + e) }
     local given = false
     try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
     if (!given) {                     // undo: leave no landless ghost behind
-        try { army.leader.kill() } catch (e) {}
+        try { army.leader.kill() } catch (e) { missed(e) }
         ::dlvaGame.setStatus(f, was)
         log(f.name + ": town not handed over, undone")
         return false
     }
     for (local i = 1; i < home.len(); i++) { try { army.createUnit(home[i], 1, 0, 0, -1) } catch (e) { log(home[i] + ": " + e) } }
     try { if (army.leader != null) f.setLeader(army.leader.record, true) } catch (e) { log("leader: " + e) }
-    try { f.money = CFG.purse } catch (e) {}
+    try { f.money = CFG.purse } catch (e) { missed(e) }
     st().back[f.name] <- I().quarter()
     if (patron != null) {
         relate(f, patron, "peace"); relate(f, patron, "alliance")
-        try { ::dlvaGame.setRegard(f, patron, 0.8); ::dlvaGame.setRegard(patron, f, 0.6) } catch (e) {}
-    } else if (old != null && !isSlave(old)) relate(f, old, "war")
+        try { ::dlvaGame.setRegard(f, patron, 0.8); ::dlvaGame.setRegard(patron, f, 0.6) } catch (e) { missed(e) }
+    } else if (old != null && !isRebel(old)) relate(f, old, "war")
     local text = I().fname(f) + " lives again. " + who[0] + " has been acclaimed lord at " + I().townName(s) +
         (patron != null ? (", restored by " + I().fname(patron) + ".") : ", and the exiles have come home under arms.")
     local ids = [f.id]
@@ -144,12 +130,12 @@ local function ready(name, q) {
     if (name in S.back || !(name in S.fell) || q - S.fell[name] < CFG.waitQuarters) return null
     local s = I().settlementOf(I().region(HOMES[name][0]))
     if (s == null) return null
-    try { if (s.siegeCount > 0 || s.isCapital) return null } catch (e) { return null }
+    try { if (s.siegeCount > 0 || s.isCapital) return null } catch (e) { missed(e); return null }
     return s
 }
 I().handle("revival", {
     function accept(d) {
-        local f = byName(d.name), p = I().factionById(d.fid), s = ready(d.name, I().quarter())
+        local f = factionByName(d.name), p = I().factionById(d.fid), s = ready(d.name, I().quarter())
         if (f == null || p == null || s == null || I().ownerId(s) != p.id || !dead(f)) return
         if (p.money < CFG.price) { I().news("The treasury is short", "There is not enough gold to restore " + I().fname(f) + ".", [p.id]); return }
         if (revive(f, s, p)) p.money = p.money - CFG.price
@@ -162,7 +148,7 @@ local function step(q) {
     local S = st(), p = I().player(), asked = false, risen = false
     foreach (name, home in HOMES) {
         if (name in S.back) continue
-        local f = byName(name)
+        local f = factionByName(name)
         if (f == null || !dead(f)) { if (name in S.fell) S.fell.$rawdelete(name); continue }
         if (!(name in S.fell)) { S.fell[name] <- q; continue }
         local s = ready(name, q)
@@ -177,8 +163,8 @@ local function step(q) {
             continue
         }
         local angry = false
-        try { angry = isSlave(o) || ::dlvaGame.unrestOf(s) >= CFG.turmoil || (kin(o) != kin(f) && s.publicOrderLastTurn < CFG.order) } catch (e) {}
-        if (angry && !risen && wanted("exiles") && I().roll100() < CFG.exilePct) risen = revive(f, s, null)
+        try { angry = isRebel(o) || ::dlvaGame.unrestOf(s) >= CFG.turmoil || (kin(o) != kin(f) && s.publicOrderLastTurn < CFG.order) } catch (e) { missed(e) }
+        if (angry && !risen && switchedOn("exiles") && I().roll100() < CFG.exilePct) risen = revive(f, s, null)
     }
 }
 I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
@@ -188,7 +174,7 @@ I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
     log(out); return out
 }
 ::dlva_revival_force <- function(name) {
-    local f = byName(name)
+    local f = factionByName(name)
     if (!(name in HOMES) || !dead(f)) return "not a fallen realm"
     local s = I().settlementOf(I().region(HOMES[name][0]))
     return s != null && revive(f, s, null) ? "returned" : "failed, see the log"

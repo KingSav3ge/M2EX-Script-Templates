@@ -42,17 +42,13 @@ require("dlva.game_core")
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { catcher, logger, quartersInTurns } = require("dlva.lib")
 local P = "[GRAIN] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local COOLDOWN = 10
 local CHANCE_FULL = 60, CHANCE_PARTIAL = 25
-local LEARN = T4(4)                        // turns of observation (a year) before a town can have a shortage
+local LEARN = quartersInTurns(4)                        // turns of observation (a year) before a town can have a shortage
 local PLAYER_RATE = 35                     // percent per eligible turn for the player's towns (was every time)
 local AI_RATE = 13                         // percent per eligible season for AI-owned towns
 local function I() { return ::dlvaInc }
@@ -64,37 +60,37 @@ local function town(k) {
     if (!("norm" in t)) { t.norm <- [-1, -1, -1, -1]; t.seen <- 0; t.lastFam <- 0; t.obs = [] }
     return t
 }
-local function capOf(r) { local f = 0; try { f = r.farmingLevel } catch (e) {} local c = 1 + f / 2; return c > 3 ? 3 : c }
-local function costOf(s) { local p = 0; try { p = s.population } catch (e) {} local c = p / 20; return c < 300 ? 300 : (c > 1500 ? 1500 : c) }
-local function governed(s) { try { return s.governor != null } catch (e) { return false } }
+local function capOf(r) { local f = 0; try { f = r.farmingLevel } catch (e) { missed(e) } local c = 1 + f / 2; return c > 3 ? 3 : c }
+local function costOf(s) { local p = 0; try { p = s.population } catch (e) { missed(e) } local c = p / 20; return c < 300 ? 300 : (c > 1500 ? 1500 : c) }
+local function governed(s) { try { return s.governor != null } catch (e) { missed(e); return false } }
 local function unrest(s, turns, pct) {
-    try { ::dlvaGame.addUnrest(s, turns) } catch (e) {}
-    if (pct > 0) try { s.population = s.population - s.population * pct / 100 } catch (e) {}
+    try { ::dlvaGame.addUnrest(s, turns) } catch (e) { missed(e) }
+    if (pct > 0) try { s.population = s.population - s.population * pct / 100 } catch (e) { missed(e) }
 }
-local function famineLevel(r) { try { return r.famineThreat } catch (e) { return 0 } }
+local function famineLevel(r) { try { return r.famineThreat } catch (e) { missed(e); return 0 } }
 
 // 16: move people along a protected route
 local function displace(r, s, pct) {
     local moved = 0
-    try { moved = s.population * pct / 100 } catch (e) { return }
+    try { moved = s.population * pct / 100 } catch (e) { missed(e); return }
     if (moved <= 0) return
     local own = I().ownerId(s), best = null, bestH = -1
     try {
         for (local i = 0; i < r.neighbourCount; i++) {
             local n = r.neighbour(i), nr = null
-            try { nr = n.region } catch (e) {}
+            try { nr = n.region } catch (e) { missed(e) }
             if (nr == null) continue
             local ns = I().settlementOf(nr), ok = false
-            try { ok = ns != null && I().ownerId(ns) == own && ns.siegeCount == 0 && n.crossingCount > 0 && !n.isBlocked } catch (e) {}
+            try { ok = ns != null && I().ownerId(ns) == own && ns.siegeCount == 0 && n.crossingCount > 0 && !n.isBlocked } catch (e) { missed(e) }
             if (!ok) continue
             local h = 1
-            try { h = nr.harvestSuccess - nr.famineThreat } catch (e) {}
+            try { h = nr.harvestSuccess - nr.famineThreat } catch (e) { missed(e) }
             if (h > bestH) { best = ns; bestH = h }
         }
     } catch (e) { log("route scan failed: " + e) }
-    try { s.population = s.population - moved } catch (e) {}
+    try { s.population = s.population - moved } catch (e) { missed(e) }
     if (best != null) {
-        try { best.population = best.population + moved } catch (e) {}
+        try { best.population = best.population + moved } catch (e) { missed(e) }
         I().news("Hungry families take the road", "" + moved + " people leave " + I().townName(s) + " for " + I().townName(best) + ".", [own], r.id)
     } else I().news("Hungry families take the road", "" + moved + " people leave " + I().townName(s) + " for the countryside.", [own], r.id)
 }
@@ -130,7 +126,7 @@ local function outcome(k, what) {
     } else if (what == "hearing") {
         local back = t.result == "partial" ? t.cost / 4 : t.cost / 2
         local f = I().factionById(own)
-        if (f != null) try { f.money = f.money + back } catch (e) {}
+        if (f != null) try { f.money = f.money + back } catch (e) { missed(e) }
         I().news("The town hears the grain contract", "The merchants repay " + back + " florins to " + name + ".", [own], r.id)
         close(k, t, "hearing: " + back + " florins refunded")
     }
@@ -149,7 +145,7 @@ local function handlers() {
             t.due = I().quarter() + 1 + I().roll100() % 2
             t.stage = "shipment"
             local paid = d.gov ? d.cost / 2 : d.cost
-            try { f.money = f.money - paid } catch (e) {}
+            try { f.money = f.money - paid } catch (e) { missed(e) }
             local pid = I().promise("grain_contract", -1, t.fid, t.due, "Merchants deliver grain to " + I().townName(s) + " for " + d.cost + " florins" + (d.gov ? " (half paid by the governor's household)" : "") + ".")
             t.inc = t.inc + "|" + pid
             log(I().townName(s) + " contract signed, due " + I().label(t.due) + ", saved result " + t.result)
@@ -159,7 +155,7 @@ local function handlers() {
             if (t.stage != "asked") return
             outcome(d.key, t.reserve > 0 ? "reserve" : "ration")
         },
-        ai = function(d) { local f = I().factionById(town(d.key).fid); try { return town(d.key).reserve == 0 && f.money > d.cost * 3 } catch (e) { return false } }
+        ai = function(d) { local f = I().factionById(town(d.key).fid); try { return town(d.key).reserve == 0 && f.money > d.cost * 3 } catch (e) { missed(e); return false } }
     })
 }
 
@@ -171,7 +167,7 @@ local function step(q) {
         local k = r.id.tostring(), own = I().ownerId(s)
         if (own < 0) continue
         local t = town(k), h = 1, fam = famineLevel(r), season = q % 4
-        try { h = r.harvestSuccess } catch (e) {}
+        try { h = r.harvestSuccess } catch (e) { missed(e) }
         // Judge against this town's own normal for the season (x10, moving average).
         local b = t.norm[season]
         local poorNow = b >= 0 && h * 10 <= b - 8
@@ -235,7 +231,7 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-local function keyOf(name) { local r = I().region(name); try { return r.id.tostring() } catch (e) { return "" } }
+local function keyOf(name) { local r = I().region(name); try { return r.id.tostring() } catch (e) { missed(e); return "" } }
 ::dlva_grain_probe <- function(regionName) {
     local k = keyOf(regionName)
     if (k == "") { log("no region " + regionName); return }

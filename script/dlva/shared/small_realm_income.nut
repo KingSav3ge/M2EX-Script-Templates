@@ -25,8 +25,10 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { catcher, logger } = require("dlva.lib")
 local P = "[PURSE] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local function I() { return ::dlvaInc }
 local function st() { return I().store("purse", { own = {}, given = {} }) }
 local STIPEND = [0, 600, 400, 200]
@@ -38,7 +40,7 @@ local function apply() {
     local S = st(), n = 0
     foreach (f in I().factions()) {
         local name = "", towns = 0, cur = 0
-        try { name = f.name; towns = f.settlementCount; cur = ::dlvaGame.purseOf(f) - others(f) } catch (e) { continue }
+        try { name = f.name; towns = f.settlementCount; cur = ::dlvaGame.purseOf(f) - others(f) } catch (e) { missed(e); continue }
         if (name == "slave" || name == "") continue
         local k = "f" + f.id
         local given = k in S.given ? S.given[k] : 0
@@ -64,7 +66,7 @@ boot()
     local S = st()
     foreach (f in I().factions()) {
         local k = "f" + f.id
-        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + ::dlvaGame.purseOf(f) + " (+" + S.given[k] + ")") } catch (e) {}
+        if (k in S.given && S.given[k] > 0) try { log(f.name + ": towns " + f.settlementCount + ", purse " + ::dlvaGame.purseOf(f) + " (+" + S.given[k] + ")") } catch (e) { missed(e) }
     }
 }
 log("loaded")

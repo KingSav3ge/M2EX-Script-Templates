@@ -24,6 +24,10 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local P = "[WONDER] "
+local log = logger(P)
+local missed = catcher(P)
 local CONFIG = {
     WHO = "family",              // "family" (family members), "generals" (any general) or "any" character
     PER_TURN = 1,                // wonders announced in one turn at most
@@ -49,8 +53,6 @@ local WONDERS = {
 }
 // ==================================================================== END MODDER DATA
 
-local P = "[WONDER] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 
 local REG = { ids = null }          // region name -> id, built once a campaign is open
@@ -61,41 +63,41 @@ local function regionIds() {
         if (!("region" in w)) continue
         local r = I().region(w.region)
         if (r == null) { log("wonder " + key + ": no region " + w.region); continue }
-        try { REG.ids[key] <- r.id } catch (e) { try { REG.ids[key] <- r.index } catch (x) {} }
+        try { REG.ids[key] <- r.id } catch (e) { try { REG.ids[key] <- r.index } catch (x) { missed(x) } }
     }
     return REG.ids
 }
 
 local function nameOf(c, r) {
     foreach (o in [r, c]) foreach (k in ["fullName", "displayName", "name"]) {
-        try { local v = o[k]; if (v != null && v != "") return v.tostring() } catch (e) {}
+        try { local v = o[k]; if (v != null && v != "") return v.tostring() } catch (e) { missed(e) }
     }
     return "One of your family"
 }
 local function eligible(c, r) {
     if (CONFIG.WHO == "any") return true
-    if (CONFIG.WHO == "generals") { try { return c.isGeneral() } catch (e) { return false } }
-    try { return r.isFamilyMember } catch (e) { return false }
+    if (CONFIG.WHO == "generals") { try { return c.isGeneral() } catch (e) { missed(e); return false } }
+    try { return r.isFamilyMember } catch (e) { missed(e); return false }
 }
 local function sees(key, w, c, r) {
     if ("trait" in w) {
         local lv = 0
-        try { lv = r.traitLevel(w.trait) } catch (e) {}
+        try { lv = r.traitLevel(w.trait) } catch (e) { missed(e) }
         return lv != null && lv > 0
     }
     if ("region" in w) {
         local ids = regionIds()
         if (!(key in ids)) return false
-        try { return c.regionId == ids[key] } catch (e) { return false }
+        try { return c.regionId == ids[key] } catch (e) { missed(e); return false }
     }
     if ("settlement" in w) {
-        try { local s = c.settlement; return s != null && s.name == w.settlement } catch (e) { return false }
+        try { local s = c.settlement; return s != null && s.name == w.settlement } catch (e) { missed(e); return false }
     }
     if ("tile" in w) {
         try {
             local dx = c.x - w.tile[0], dy = c.y - w.tile[1], rr = w.tile[2]
             return dx * dx + dy * dy <= rr * rr
-        } catch (e) { return false }
+        } catch (e) { missed(e); return false }
     }
     return false
 }
@@ -105,17 +107,17 @@ local function reveal(f, who, key, w, rec) {
     }
     local pic = ("pic" in w) ? w.pic : CONFIG.DEFAULT_PIC
     local fid = -1
-    try { fid = f.id } catch (e) {}
+    try { fid = f.id } catch (e) { missed(e) }
     I().news(w.title, who + " has come home from the road with a tale to tell.\n\n" + w.text, [fid], -1, pic)
 }
 
 // one faction's family: returns how many wonders were announced
 local function scan(f, budget, player) {
     local n = 0, shown = 0
-    try { n = f.characterCount } catch (e) { return 0 }
+    try { n = f.characterCount } catch (e) { missed(e); return 0 }
     for (local i = 0; i < n && shown < budget; i++) {
         local c = null, r = null
-        try { c = f.character(i); r = c.record } catch (e) {}
+        try { c = f.character(i); r = c.record } catch (e) { missed(e) }
         if (c == null || r == null || !eligible(c, r)) continue
         foreach (key, w in WONDERS) {
             local fkey = "wonder:" + (player ? "" : f.name + ":") + key
@@ -123,7 +125,7 @@ local function scan(f, budget, player) {
             if (!I().once(fkey)) continue
             if (player) reveal(f, nameOf(c, r), key, w, r)
             else {
-                if ("giveTrait" in w) try { r.addTrait(w.giveTrait[0], w.giveTrait[1]) } catch (e) {}
+                if ("giveTrait" in w) try { r.addTrait(w.giveTrait[0], w.giveTrait[1]) } catch (e) { missed(e) }
                 if (CONFIG.AI_CHRONICLE) I().chronicle(nameOf(c, r) + " of " + I().fname(f) + " has seen " + w.title + ".")
             }
             shown++
@@ -139,7 +141,7 @@ local function step(q) {
     // AI families only earn the trait (when a wonder gives one) and a chronicle line
     foreach (f in I().factions()) {
         if (f == p || !I().alive(f)) continue
-        try { scan(f, 1, false) } catch (e) {}
+        try { scan(f, 1, false) } catch (e) { missed(e) }
     }
 }
 

@@ -22,6 +22,9 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[HOMELANDS] ")
+local missed = catcher("[HOMELANDS] ")
 local MOD = null     // your mod folder name (::game.modName()), or null to run under any mod
 local PROFILES = {
     venice = {
@@ -42,7 +45,6 @@ local PROFILES = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { ::println("[HOMELANDS] " + m) } catch (e) {} }
 local REG = { byName = null }
 local function regionNamed(name) {
     if (REG.byName == null) {
@@ -58,8 +60,8 @@ local function homeOf(profile, faction) {
     local r = regionNamed(profile.home)
     if (r == null) return null
     local s = null
-    try { s = r.settlement } catch (e) { return null }
-    try { return s != null && s.owner != null && s.owner.id == faction.id ? s : null } catch (e) { return null }
+    try { s = r.settlement } catch (e) { missed(e); return null }
+    try { return s != null && s.owner != null && s.owner.id == faction.id ? s : null } catch (e) { missed(e); return null }
 }
 local function hasPartner(campaign, faction, partners) {
     foreach (name in partners) {
@@ -68,17 +70,17 @@ local function hasPartner(campaign, faction, partners) {
             if (partner == null || partner.settlementCount == 0) continue
             local d = campaign.diplomacyWith(faction.id, partner.id)
             if (d != null && d.hasTradeRights) return true
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     return false
 }
 local function qualifies(rule, campaign, faction, home) {
     if ("buildings" in rule) foreach (chain in rule.buildings) {
         local b = null
-        try { b = home.buildingOfChain(chain) } catch (e) { return false }
+        try { b = home.buildingOfChain(chain) } catch (e) { missed(e); return false }
         if (b == null || b.health < 75) return false
     }
-    if ("garrison" in rule) { try { if (home.army == null || home.army.unitCount < rule.garrison) return false } catch (e) { return false } }
+    if ("garrison" in rule) { try { if (home.army == null || home.army.unitCount < rule.garrison) return false } catch (e) { missed(e); return false } }
     if ("reserve" in rule && faction.money < rule.reserve) return false
     if ("partners" in rule && !hasPartner(campaign, faction, rule.partners)) return false
     return true
@@ -92,13 +94,13 @@ local function notice(rule, summary) {
     try { ::game.showHistoricEvent("points", rule.title, summary + " +" + rule.reward + " florins.") } catch (e) { log("notice failed: " + e) }
 }
 local function yearNow(campaign) {
-    try { return ::dlvaInc.quarter() / 4 } catch (e) {}
-    try { return campaign.year.tointeger() } catch (e) {}
+    try { return ::dlvaInc.quarter() / 4 } catch (e) { missed(e) }
+    try { return campaign.year.tointeger() } catch (e) { missed(e) }
     return null
 }
 local function inSeason(campaign, season) {
-    try { return ::dlvaInc.covers(season) } catch (e) {}
-    try { return campaign.season == season } catch (e) {}
+    try { return ::dlvaInc.covers(season) } catch (e) { missed(e) }
+    try { return campaign.season == season } catch (e) { missed(e) }
     return false
 }
 local function updateFaction(faction) {
@@ -112,7 +114,7 @@ local function updateFaction(faction) {
     local records = ::persistent.dlvaHomelands
     if (!(faction.name in records)) records[faction.name] <- { lastYear = -1, completed = 0 }
     local record = records[faction.name], player = false
-    try { player = faction.isPlayerControlled == true || faction.isPlayerControlled == 1 } catch (e) {}
+    try { player = faction.isPlayerControlled == true || faction.isPlayerControlled == 1 } catch (e) { missed(e) }
     if ("goal" in profile) {
         local goal = profile.goal
         if (player && record.completed == 0 && (!("year" in goal) || year >= goal.year) &&
@@ -133,7 +135,7 @@ local function updateFaction(faction) {
 ::events.on("unloadCampaign", function(...) { REG.byName = null })   // region handles do not survive a reload
 local function modOk() {
     if (MOD == null) return true
-    try { return ::game.modName() == MOD } catch (e) { return false }
+    try { return ::game.modName() == MOD } catch (e) { missed(e); return false }
 }
 if (modOk()) {
     ::events.on("FactionTurnStart", function(event) {
@@ -146,9 +148,9 @@ if (modOk()) {
     local bad = 0
     foreach (name, p in PROFILES) {
         if (regionNamed(p.home) == null) { bad++; log("NOT FOUND region " + p.home + " (" + name + ")") }
-        try { if (::Campaign.current().factionByName(name) == null) { bad++; log("NOT FOUND faction " + name) } } catch (e) {}
+        try { if (::Campaign.current().factionByName(name) == null) { bad++; log("NOT FOUND faction " + name) } } catch (e) { missed(e) }
     }
-    try { foreach (k, v in ::persistent.dlvaHomelands) log(k + ": last year paid " + v.lastYear + ", goal " + (v.completed == 1 ? "done" : "open")) } catch (e) {}
+    try { foreach (k, v in ::persistent.dlvaHomelands) log(k + ": last year paid " + v.lastYear + ", goal " + (v.completed == 1 ? "done" : "open")) } catch (e) { missed(e) }
     return bad + " bad names"
 }
 log("loaded")

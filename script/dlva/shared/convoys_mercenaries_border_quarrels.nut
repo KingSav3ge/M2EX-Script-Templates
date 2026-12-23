@@ -28,24 +28,25 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { campaign, catcher, logger } = require("dlva.lib")
 local P = "[TRADEWAR] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local ESCORT_COST = 250
 local ARREARS_PER_COMPANY = 150
 local FRONTIER_CHANCE = 4                 // percent per quarter, player only
 local CHARTER_DUES = 100                  // florins a quarter from holder to port owner
 local function I() { return ::dlvaInc }
 local function st() { return I().store("tradewar", { escorts = {}, charters = {}, lastFrontier = -100 }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { return null } }
-local function stance(a, b) { local d = dip(a, b); try { return d == null ? -1 : d.state } catch (e) { return -1 } }
+local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { missed(e); return null } }
+local function stance(a, b) { local d = dip(a, b); try { return d == null ? -1 : d.state } catch (e) { missed(e); return -1 } }
 local function escortCost(regionId) {
-    try { if ("dlvaAdopted" in getroottable() && ::dlvaAdopted(regionId, "tech_stern_post_rudder")) return ESCORT_COST / 2 } catch (e) {}
+    try { if ("dlvaAdopted" in getroottable() && ::dlvaAdopted(regionId, "tech_stern_post_rudder")) return ESCORT_COST / 2 } catch (e) { missed(e) }
     return ESCORT_COST
 }
 local function nudge(a, b, by) {
     local fa = I().factionById(a), fb = I().factionById(b)
-    try { local s = ::dlvaGame.regard(fa, fb); if (s != null) ::dlvaGame.setRegard(fa, fb, s + by) } catch (e) {}
+    try { local s = ::dlvaGame.regard(fa, fb); if (s != null) ::dlvaGame.setRegard(fa, fb, s + by) } catch (e) { missed(e) }
 }
 
 // 28: other modules call this. holder gets rights at the port in regionId.
@@ -59,9 +60,9 @@ local function handlers() {
     I().handle("tw_escort", {
         accept = function(d) {
             local f = I().factionById(d.fid), s = I().settlementOf(I().region(d.region))
-            try { f.money = f.money - escortCost(d.region) } catch (e) {}
+            try { f.money = f.money - escortCost(d.region) } catch (e) { missed(e) }
             st().escorts[d.region.tostring()] <- I().quarter() + 1
-            try { s.tradeBlocked = false } catch (e) {}
+            try { s.tradeBlocked = false } catch (e) { missed(e) }
             I().chronicle("Escorts hired to bring convoys into " + I().townName(s) + ".", d.region)
         },
         decline = function(d) { I().chronicle("Traffic to " + I().townName(I().settlementOf(I().region(d.region))) + " is suspended while the blockade lasts.", d.region) },
@@ -70,7 +71,7 @@ local function handlers() {
     I().handle("tw_arrears", {
         accept = function(d) {
             local f = I().factionById(d.fid)
-            try { f.money = f.money - ARREARS_PER_COMPANY * d.count } catch (e) {}
+            try { f.money = f.money - ARREARS_PER_COMPANY * d.count } catch (e) { missed(e) }
             I().chronicle(I().fname(f) + " paid arrears to " + d.count + " mercenary companies.")
         },
         decline = function(d) {
@@ -79,8 +80,8 @@ local function handlers() {
                 for (local i = 0; i < f.armyCount; i++) {
                     local a = f.army(i), kill = []
                     if (a == null) continue
-                    for (local u = 0; u < a.unitCount; u++) { local un = a.unit(u); try { if (un.isMercenary && un.general == null) kill.append(un) } catch (e) {} }
-                    foreach (un in kill) { if (gone >= d.count) break; try { if (un.kill()) gone++ } catch (e) {} }
+                    for (local u = 0; u < a.unitCount; u++) { local un = a.unit(u); try { if (un.isMercenary && un.general == null) kill.append(un) } catch (e) { missed(e) } }
+                    foreach (un in kill) { if (gone >= d.count) break; try { if (un.kill()) gone++ } catch (e) { missed(e) } }
                 }
             } catch (e) { log("release failed: " + e) }
             I().chronicle(I().fname(f) + " released " + gone + " unpaid mercenary companies.")
@@ -111,7 +112,7 @@ local function handlers() {
             nudge(d.holder, d.fid, -0.2)
             I().chronicle(I().fname(I().factionById(d.fid)) + " lets the charter at " + d.place + " lapse.")
         },
-        ai = function(d) { local h = I().factionById(d.holder), o = I().factionById(d.fid); try { return ::dlvaGame.regard(o, h) > 0 } catch (e) { return false } }
+        ai = function(d) { local h = I().factionById(d.holder), o = I().factionById(d.fid); try { return ::dlvaGame.regard(o, h) > 0 } catch (e) { missed(e); return false } }
     })
 }
 
@@ -131,15 +132,15 @@ local function step(q) {
                 { fid = own, holder = c.holder, key = k, place = I().townName(s) })
         } else if (I().once("charterdues:" + k + ":" + q)) {
             local h = I().factionById(c.holder), o = I().factionById(own)
-            if (h != null && o != null && h.id != o.id) { try { h.money = h.money - CHARTER_DUES; o.money = o.money + CHARTER_DUES } catch (e) {} }
+            if (h != null && o != null && h.id != o.id) { try { h.money = h.money - CHARTER_DUES; o.money = o.money + CHARTER_DUES } catch (e) { missed(e) } }
         }
     }
     if (p == null || !I().alive(p)) return
     // 18: blockaded player ports
     for (local i = 0; i < p.settlementCount; i++) {
         local s = p.settlement(i), blocked = false, rk = ""
-        try { blocked = s.tradeBlocked; rk = s.regionId.tostring() } catch (e) {}
-        if (rk in S.escorts) { if (q >= S.escorts[rk]) S.escorts.$rawdelete(rk); else { try { s.tradeBlocked = false } catch (e) {} continue } }
+        try { blocked = s.tradeBlocked; rk = s.regionId.tostring() } catch (e) { missed(e) }
+        if (rk in S.escorts) { if (q >= S.escorts[rk]) S.escorts.$rawdelete(rk); else { try { s.tradeBlocked = false } catch (e) { missed(e) } continue } }
         if (blocked && I().once("escort:" + rk + ":" + q))
             I().ask("tw_escort", p.id, "Convoys for " + I().townName(s),
                 "Enemy ships keep merchants out of " + I().townName(s) + ".\n\nAccept: hire escorts for " + escortCost(s.regionId) + " florins (trade reopens for the season).\nDecline: suspend traffic.",
@@ -147,12 +148,12 @@ local function step(q) {
     }
     // 20: unpaid mercenaries
     local m = 0
-    try { m = p.money } catch (e) {}
+    try { m = p.money } catch (e) { missed(e) }
     if (m < 0 && I().once("arrears:" + q)) {
         local n = 0
         try {
-            for (local i = 0; i < p.armyCount; i++) { local a = p.army(i); if (a == null) continue; for (local u = 0; u < a.unitCount; u++) try { if (a.unit(u).isMercenary) n++ } catch (e) {} }
-        } catch (e) {}
+            for (local i = 0; i < p.armyCount; i++) { local a = p.army(i); if (a == null) continue; for (local u = 0; u < a.unitCount; u++) try { if (a.unit(u).isMercenary) n++ } catch (e) { missed(e) } }
+        } catch (e) { missed(e) }
         if (n > 0) I().ask("tw_arrears", p.id, "The companies want their pay",
             "Your treasury is empty and " + n + " mercenary companies are owed.\n\nAccept: pay arrears of " + (ARREARS_PER_COMPANY * n) + " florins (deeper debt).\nDecline: release the companies.",
             { fid = p.id, count = n })
@@ -163,16 +164,16 @@ local function step(q) {
         foreach (f in I().factions()) {
             if (!I().alive(f) || f.id == p.id) continue
             local nm = ""
-            try { nm = f.name } catch (e) {}
+            try { nm = f.name } catch (e) { missed(e) }
             local sv = stance(p.id, f.id)
             local nb = false
-            try { nb = p.isNeighbourFaction(f) } catch (e) {}
+            try { nb = p.isNeighbourFaction(f) } catch (e) { missed(e) }
             if (nm != "slave" && nb && (sv == 100 || sv == 200)) picks.append(f)
         }
         if (picks.len() > 0) {
             local o = picks[I().roll100() % picks.len()]
             local place = "the border", rid = -1
-            try { rid = o.settlement(0).regionId; place = I().townName(o.settlement(0)) } catch (e) {}
+            try { rid = o.settlement(0).regionId; place = I().townName(o.settlement(0)) } catch (e) { missed(e) }
             S.lastFrontier = q
             I().ask("tw_frontier", p.id, "A quarrel on the frontier",
                 "Herders and toll-keepers from " + I().fname(o) + " dispute a ford near " + place + " with your people.\n\nAccept: agree a joint patrol line (relations improve).\nDecline: assert your claim (" + I().fname(o) + " is offended).",

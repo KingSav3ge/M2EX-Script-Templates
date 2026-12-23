@@ -37,6 +37,9 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { asText, catcher, characters, factionByName, faithOf, give, logger, relate, rename, towns } = require("dlva.lib")
+local log = logger("[PRETENDER] ")
+local missed = catcher("[PRETENDER] ")
 local CFG = {
     startQuarter = 4,      // no rising in the first year
     minTowns = 5,          // realm size before it can split
@@ -66,59 +69,29 @@ local SLOTSET = {}
 foreach (k, l in SLOTS) foreach (s in l) SLOTSET[s[0]] <- true
 
 local function I() { return ::dlvaInc }
-local function wanted() { try { return ::dlvaOptionOn("civil_wars") } catch (e) { return true } }
-local function log(m) { try { println("[PRETENDER] " + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
+local function wanted() { try { return ::dlvaOptionOn("civil_wars") } catch (e) { missed(e); return true } }
 // active: slot -> { parent, who, capRegion, q, towns }; cool: realm -> quarter; slotNames: slot -> display name
 local function st() { return I().store("pretenders", { active = {}, cool = {}, slotNames = {}, last = -1, offered = {} }) }
 
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function faithOf(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
 local function year() { return I().quarter() / 4 }          // the event engine counts quarters from year 0
-local function towns(f) {
-    local out = []
-    try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null) out.append(s) } } catch (e) {}
-    return out
-}
-local function chars(f) {
-    local out = []
-    try { for (local i = 0; i < f.characterCount; i++) { local c = f.character(i); if (c != null) out.append(c) } } catch (e) {}
-    return out
-}
-local function isDormant(f) { try { return ::dlvaGame.statusOf(f) != 0 && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { return false } }
+local function isDormant(f) { try { return ::dlvaGame.statusOf(f) != 0 && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { missed(e); return false } }
 local function nameOf(rec) {
     local a = "", b = ""
-    try { a = rec.shortName } catch (e) {}
-    try { b = rec.lastName == null ? "" : rec.lastName } catch (e) {}
+    try { a = rec.shortName } catch (e) { missed(e) }
+    try { b = rec.lastName == null ? "" : rec.lastName } catch (e) { missed(e) }
     local n = (a + (b != "" ? " " + b : ""))
     local out = ""
     foreach (ch in n) out += ch == '_' ? " " : ch.tochar()
     return out
 }
 local function dist2(ax, ay, bx, by) { local dx = ax - bx, dy = ay - by; return dx * dx + dy * dy }
-local function relate(a, b, word) {
-    try { return ::Campaign.current().setStance(::Enum.DiplomaticRelation[word], a, b) != false } catch (e) { log(word + ": " + e) }
-    return false
-}
-local function rename(f, text) {
-    try { f.displayName = text; if (f.displayName == text) return true } catch (e) {}
-    try { if (::game.runScriptCommand("rename_faction", f.name + ", \"" + text + "\"") != false) return true } catch (e) {}
-    log("rename " + S(f.name) + " failed")
-    return false
-}
-local function give(s, f) {
-    try { s.changeOwner(f, false) } catch (e) { log("changeOwner: " + e) }
-    try { if (s.owner.id == f.id) return true } catch (e) {}
-    try { s.owner = f } catch (e) {}
-    try { return s.owner.id == f.id } catch (e) { return false }
-}
 local function freeSlot(parent) {
     local faith = faithOf(parent)
     if (!(faith in SLOTS)) return null
     local y = year()
     foreach (sl in SLOTS[faith]) {
         if (y > sl[1] || (sl[0] in st().active)) continue
-        local f = byName(sl[0])
+        local f = factionByName(sl[0])
         if (f != null && isDormant(f)) return f
     }
     return null
@@ -133,7 +106,7 @@ local function isCandidate(c) {
         local r = c.record
         if (r.isLeader() || r.isHeir() || !r.isMale) return false
         return c.army.unitCount >= CFG.minUnits && r.loyalty <= CFG.maxLoyalty
-    } catch (e) { return false }
+    } catch (e) { missed(e); return false }
 }
 local function realmOk(f, ignoreCool) {
     try {
@@ -141,10 +114,10 @@ local function realmOk(f, ignoreCool) {
         if (f.settlementCount < CFG.minTowns || freeSlot(f) == null) return false
         if (!ignoreCool && (f.name in st().cool) && I().quarter() - st().cool[f.name] < CFG.coolQuarters) return false
         return true
-    } catch (e) { return false }
+    } catch (e) { missed(e); return false }
 }
 local function findGeneral(f, who) {
-    foreach (c in chars(f)) { try { if (nameOf(c.record) == who && c.isGeneral()) return c } catch (e) {} }
+    foreach (c in characters(f)) { try { if (nameOf(c.record) == who && c.isGeneral()) return c } catch (e) { missed(e) } }
     return null
 }
 
@@ -154,24 +127,24 @@ local function rise(parent, c, why) {
     if (slot == null) return "no dormant slot of the same faith"
     local rec = c.record, who = nameOf(rec)
     local all = towns(parent), cap = null
-    try { cap = parent.capital } catch (e) {}
-    local capRegion = -1; try { capRegion = cap.regionId } catch (e) {}
+    try { cap = parent.capital } catch (e) { missed(e) }
+    local capRegion = -1; try { capRegion = cap.regionId } catch (e) { missed(e) }
     // A town that changes owner takes everyone inside with it. If the ruler or heir is visiting, he would
     // land in the rising's faction and both realms could die without a leader. So never take the capital
     // or a town where the ruler or heir stands, and refuse the rising if the capital is not known.
     if (capRegion < 0) return "no capital known, no rising"
     local royal = {}, crown = []
-    foreach (k in chars(parent)) {
+    foreach (k in characters(parent)) {
         try {
             if (!(k.record.isLeader() || k.record.isHeir())) continue
             crown.append(k.record)
             local ks = k.settlement
             if (ks != null) royal[ks.regionId] <- true
-            foreach (s in all) { try { if (s.tileX == k.x && s.tileY == k.y) royal[s.regionId] <- true } catch (e) {} }
-        } catch (e) {}
+            foreach (s in all) { try { if (s.tileX == k.x && s.tileY == k.y) royal[s.regionId] <- true } catch (e) { missed(e) } }
+        } catch (e) { missed(e) }
     }
     local function barred(s) {
-        try { return s.isCapital || s.regionId == capRegion || (s.regionId in royal) || s.siegeCount > 0 } catch (e) { return true }
+        try { return s.isCapital || s.regionId == capRegion || (s.regionId in royal) || s.siegeCount > 0 } catch (e) { missed(e); return true }
     }
     // his town: the nearest that is not barred
     local mine = null, best = CFG.nearTiles * CFG.nearTiles + 1
@@ -180,7 +153,7 @@ local function rise(parent, c, why) {
             if (barred(s)) continue
             local d = dist2(s.tileX, s.tileY, c.x, c.y)
             if (d < best) { best = d; mine = s }
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     if (mine == null) return "no town of his realm near " + who
     local take = [mine], limit = all.len() / CFG.shareMax
@@ -190,7 +163,7 @@ local function rise(parent, c, why) {
             if (barred(s) || s.regionId == mine.regionId || s.governor == null) continue
             local g = s.governor.record
             if (!g.isLeader() && !g.isHeir() && g.loyalty <= CFG.maxLoyalty) take.append(s)
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     local was = ::dlvaGame.statusOf(slot)
     if (!::dlvaGame.setStatus(slot, 0)) { log("status: the write was refused"); return "slot refused" }
@@ -199,31 +172,31 @@ local function rise(parent, c, why) {
     if (!moved) { ::dlvaGame.setStatus(slot, was); return who + " could not change sides, nothing happened" }
     local got = 0, govs = []
     foreach (s in take) {
-        local g = null; try { g = s.governor } catch (e) {}
+        local g = null; try { g = s.governor } catch (e) { missed(e) }
         if (give(s, slot)) {
             got++
             if (g != null) govs.append(g)
         }
     }
     if (got == 0) {                   // undo: no landless ghost
-        try { c.switchFaction(parent, true, true) } catch (e) {}
+        try { c.switchFaction(parent, true, true) } catch (e) { missed(e) }
         ::dlvaGame.setStatus(slot, was)
         return "no town changed hands, " + who + " stays loyal"
     }
     // If the old realm lost its ruler or heir in the move anyway, undo the whole rising.
     local lost = false
-    foreach (r in crown) { try { if (r.faction.id != parent.id) lost = true } catch (e) {} }
-    try { if (parent.leader == null) lost = true } catch (e) {}
+    foreach (r in crown) { try { if (r.faction.id != parent.id) lost = true } catch (e) { missed(e) } }
+    try { if (parent.leader == null) lost = true } catch (e) { missed(e) }
     if (lost) {
         foreach (s in take) give(s, parent)
-        foreach (k in chars(slot)) { try { k.switchFaction(parent, true, true) } catch (e) {} }
+        foreach (k in characters(slot)) { try { k.switchFaction(parent, true, true) } catch (e) { missed(e) } }
         ::dlvaGame.setStatus(slot, was)
         log("rising of " + who + " undone: the realm's ruler or heir was caught in it")
         return "undone"
     }
-    foreach (g in govs) { try { if (g.valid && g.faction.id == parent.id) g.switchFaction(slot, true, true) } catch (e) {} }
+    foreach (g in govs) { try { if (g.valid && g.faction.id == parent.id) g.switchFaction(slot, true, true) } catch (e) { missed(e) } }
     try { slot.setLeader(rec, true) } catch (e) { log("leader: " + e) }
-    try { slot.money = CFG.purse } catch (e) {}
+    try { slot.money = CFG.purse } catch (e) { missed(e) }
     local title = "Rising of " + who
     rename(slot, title)
     relate(slot, parent, "war")
@@ -240,40 +213,40 @@ local function rise(parent, c, why) {
 // ---------------------------------------------------------------- your own realm: a card first
 I().handle("pretender", {
     accept = function(d) {
-        local f = byName(d.realm); if (f == null) return
+        local f = factionByName(d.realm); if (f == null) return
         local c = findGeneral(f, d.who); if (c == null) return
         if (f.money < d.price) { I().news("The treasury is short", "There is not enough gold to buy off " + d.who + ".", [f.id]); log(rise(f, c, "unpaid")); return }
         try { f.money = f.money - d.price; c.record.loyalty = c.record.loyalty + CFG.loyaltyBought } catch (e) { log("bribe: " + e) }
-        try { st().cool[f.name] <- I().quarter() } catch (e) {}
+        try { st().cool[f.name] <- I().quarter() } catch (e) { missed(e) }
         I().news("A lord bought off", d.who + " takes " + d.price + " gold and swears his oath again.", [f.id])
     },
     decline = function(d) {
-        local f = byName(d.realm); if (f == null) return
+        local f = factionByName(d.realm); if (f == null) return
         local c = findGeneral(f, d.who)
         if (c == null || !isCandidate(c) || !realmOk(f, true)) return
         log(rise(f, c, "refused terms"))
     },
-    ai = function(d) { local f = byName(d.realm); try { return f.money >= d.price * 2 && I().roll100() < 50 } catch (e) { return false } }
+    ai = function(d) { local f = factionByName(d.realm); try { return f.money >= d.price * 2 && I().roll100() < 50 } catch (e) { missed(e); return false } }
 })
 
 // ---------------------------------------------------------------- outcomes
 local function settle() {
     local A = st().active, ended = []
     foreach (slotName, a in A) {
-        local slot = byName(slotName), parent = byName(a.parent)
+        local slot = factionByName(slotName), parent = factionByName(a.parent)
         local sTowns = slot == null ? [] : towns(slot), pTowns = parent == null ? [] : towns(parent)
         if (slot == null || sTowns.len() == 0) {
             if (parent != null) I().news("A rising crushed", "The rising of " + a.who + " against " + I().fname(parent) + " is over.", [parent.id])
             log("crushed: " + a.who); ended.append(slotName); continue
         }
         local heldCap = false
-        foreach (s in sTowns) { try { if (s.regionId == a.capRegion) heldCap = true } catch (e) {} }
+        foreach (s in sTowns) { try { if (s.regionId == a.capRegion) heldCap = true } catch (e) { missed(e) } }
         if (parent != null && (heldCap || pTowns.len() < sTowns.len() || ::dlvaGame.statusOf(parent) != 0)) {
             // the pretender wins: the rising folds back into the old realm under him
             local lord = findGeneral(slot, a.who)
             if (::dlvaGame.statusOf(parent) != 0) ::dlvaGame.setStatus(parent, 0)
             foreach (s in sTowns) give(s, parent)
-            foreach (c in chars(slot)) { try { c.switchFaction(parent, true, true) } catch (e) {} }
+            foreach (c in characters(slot)) { try { c.switchFaction(parent, true, true) } catch (e) { missed(e) } }
             if (lord != null) try { parent.setLeader(lord.record, true) } catch (e) { log("crown: " + e) }
             local text = a.who + " has won the civil war and rules " + I().fname(parent) + "."
             I().news("A new ruler by the sword", text, [parent.id], -1)
@@ -297,9 +270,9 @@ local function step(q) {
     local p = I().player()
     foreach (f in I().factions()) {
         if (!realmOk(f, false)) continue
-        foreach (c in chars(f)) {
+        foreach (c in characters(f)) {
             if (!isCandidate(c)) continue
-            local pct = 0; try { pct = c.record.loyalty <= 0 ? CFG.pctAtZero : CFG.pct } catch (e) {}
+            local pct = 0; try { pct = c.record.loyalty <= 0 ? CFG.pctAtZero : CFG.pct } catch (e) { missed(e) }
             if (I().roll100() >= pct) continue
             local who = nameOf(c.record), price = c.army.unitCount * CFG.bribePerUnit
             if (p != null && f.id == p.id) {
@@ -310,8 +283,8 @@ local function step(q) {
                 return
             }
             local yes = false
-            try { yes = f.money >= price * 2 && I().roll100() < 50 } catch (e) {}
-            if (yes) { try { f.money = f.money - price; c.record.loyalty = c.record.loyalty + CFG.loyaltyBought; st().cool[f.name] <- q } catch (e) {} log(who + " bought off by " + f.name); return }
+            try { yes = f.money >= price * 2 && I().roll100() < 50 } catch (e) { missed(e) }
+            if (yes) { try { f.money = f.money - price; c.record.loyalty = c.record.loyalty + CFG.loyaltyBought; st().cool[f.name] <- q } catch (e) { missed(e) } log(who + " bought off by " + f.name); return }
             log(rise(f, c, "disloyal"))
             return
         }
@@ -319,7 +292,7 @@ local function step(q) {
 }
 I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
 ::events.on("campaignMapLoaded", function(...) {
-    try { foreach (n, t in st().slotNames) { if (n in st().active) { local f = byName(n); if (f != null) rename(f, t) } } } catch (e) {}
+    try { foreach (n, t in st().slotNames) { if (n in st().active) { local f = factionByName(n); if (f != null) rename(f, t) } } } catch (e) { missed(e) }
     log("loaded: " + st().active.len() + " risings under way")
 })
 
@@ -327,20 +300,20 @@ function dlva_pretender_status() {
     local out = "", n = 0
     foreach (slotName, a in st().active) out += "rising of " + a.who + " vs " + a.parent + " in " + slotName + " since " + I().label(a.q) + "\n"
     foreach (f in I().factions()) {
-        local ok = false; try { ok = ::dlvaGame.isAlive(f) && f.settlementCount >= CFG.minTowns } catch (e) {}
+        local ok = false; try { ok = ::dlvaGame.isAlive(f) && f.settlementCount >= CFG.minTowns } catch (e) { missed(e) }
         if (!ok) continue
-        foreach (c in chars(f)) if (isCandidate(c)) { n++; if (n <= 20) out += f.name + ": " + nameOf(c.record) + " loyalty " + S(c.record.loyalty) + ", " + S(c.army.unitCount) + " units\n" }
+        foreach (c in characters(f)) if (isCandidate(c)) { n++; if (n <= 20) out += f.name + ": " + nameOf(c.record) + " loyalty " + asText(c.record.loyalty) + ", " + asText(c.army.unitCount) + " units\n" }
     }
     out += n + " generals could rise now"
     log(out); return out
 }
 function dlva_pretender_force(realm) {
-    local f = byName(realm); if (f == null) return "no such realm"
+    local f = factionByName(realm); if (f == null) return "no such realm"
     if (!realmOk(f, true)) return "realm cannot split now (size, slot or a rising under way)"
     local pick = null, low = 99
-    foreach (c in chars(f)) {
+    foreach (c in characters(f)) {
         try { if (!c.isGeneral() || c.settlement != null || c.army == null || c.record.isLeader() || c.record.isHeir()) continue
-              if (c.record.loyalty < low) { low = c.record.loyalty; pick = c } } catch (e) {}
+              if (c.record.loyalty < low) { low = c.record.loyalty; pick = c } } catch (e) { missed(e) }
     }
     if (pick == null) return "no general in the field"
     return rise(f, pick, "console")

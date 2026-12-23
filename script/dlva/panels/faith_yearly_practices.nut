@@ -21,6 +21,10 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local P = "[FAITHWAYS] "
+local log = logger(P)
+local missed = catcher(P)
 local BOOK = {
     id = "faithways",
     groupBy = "faith",
@@ -109,8 +113,6 @@ local BOOK = {
 //                         effects = [ { fx = "unrest", n = -2, at = "all" } ], news = "The ancestors bless {ruler}." }
 // ==================================================================== END MODDER DATA
 
-local P = "[FAITHWAYS] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local BOOT = { done = false }
 local function boot() {
     if (BOOT.done || !("dlvaCustoms" in getroottable()) || !("dlvaInc" in getroottable())) return
@@ -120,5 +122,5 @@ local function boot() {
 try { boot() } catch (e) { log("boot failed: " + e) }
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 // Console: sq ::dlva_customs_probe("faithways")    sq ::dlva_faithways_toggle()
-::dlva_faithways_toggle <- function() { try { return ::dlvaUI.kit.toggle("faithways") } catch (e) { return false } }
+::dlva_faithways_toggle <- function() { try { return ::dlvaUI.kit.toggle("faithways") } catch (e) { missed(e); return false } }
 log("loaded")

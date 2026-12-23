@@ -14,6 +14,8 @@
 // Console: sq ::dlva_tower_mode()   Log: "[TOWERS]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { logger, rightMod } = require("dlva.lib")
+local log = logger("[TOWERS] ")
 local CONFIG = {
     MOD = null,                     // your mod folder name; null runs under any mod
     KEY = "shift+t",
@@ -25,11 +27,7 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[TOWERS] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
+local function active() { return rightMod(CONFIG.MOD) }
 // Why no tower can stand here, or null.
 local function why(t, f) {
     local r = ::stratMap.region(t.regionId), s = r == null ? null : r.settlement

@@ -23,9 +23,11 @@
 // Log: "[NAVY]".
 // ============================================================================
 
-local PREFIX = "[NAVY] "
-local function say(m) { println(PREFIX + m) }
 
+let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+local PREFIX = "[NAVY] "
+local say = logger(PREFIX)
+local missed = catcher(PREFIX)
 local DATA = {
     rebels = "slave"
     start_dry = true
@@ -41,24 +43,7 @@ local DATA = {
 
 local p = { dry = DATA.start_dry != false, warned = {}, round = null, orders = 0, ports = null, fleets = null, last = {}, claimed = {} }
 
-local function warn_once(k, m) { if (k in p.warned) return; p.warned[k] <- true; say(m) }
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function whole(v) { return num(v, 0.0).tointeger() }
-local function truthy(v) { return v == true || v == 1 }
-local function fname(f) { local v = get(f, "name"); return typeof v == "string" && v.len() > 0 ? v : null }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
-local function far(x1, y1, x2, y2) {
-    local dx = x1 > x2 ? x1 - x2 : x2 - x1, dy = y1 > y2 ? y1 - y2 : y2 - y1
-    return dx > dy ? dx : dy
-}
+local warn_once = warner(PREFIX)
 local function enemy_of(a, f) {
     if (f == null) return false
     try { return a.isEnemyToFaction(f) == true } catch (e) { warn_once("ene", "isEnemyToFaction failed: " + e) }
@@ -71,11 +56,11 @@ local function all_fleets() {
     try { n = ::game.factionCount() } catch (e) { warn_once("fc", "factions not readable: " + e); return out }
     for (local i = 0; i < n; i++) {
         local f = null
-        try { f = ::game.faction(i) } catch (e) { continue }
+        try { f = ::game.faction(i) } catch (e) { missed(e); continue }
         local k = whole(get(f, "armyCount"))
         for (local j = 0; j < k; j++) {
             local a = null
-            try { a = f.army(j) } catch (e) { break }
+            try { a = f.army(j) } catch (e) { missed(e); break }
             if (a == null || !truthy(get(a, "isNavy"))) continue
             local x = get(a, "tileX"), y = get(a, "tileY")
             if (x == null || y == null) continue
@@ -86,7 +71,7 @@ local function all_fleets() {
 }
 // every port, read once a round: { port, x, y }
 local function all_ports() {
-    local out = [], c = camp(), n = whole(get(c, "portCount"))
+    local out = [], c = openCampaign(), n = whole(get(c, "portCount"))
     for (local i = 0; i < n; i++) {
         local pt = null
         try { pt = c.port(i) } catch (e) { warn_once("port", "ports not readable: " + e); break }
@@ -104,7 +89,7 @@ local function idle_fleet(f) {
     local top = null, n = whole(get(f, "armyCount"))
     for (local i = 0; i < n; i++) {
         local a = null
-        try { a = f.army(i) } catch (e) { break }
+        try { a = f.army(i) } catch (e) { missed(e); break }
         if (a == null || !truthy(get(a, "isNavy")) || truthy(get(a, "isBlockadingPort")) || get(a, "transportedArmy") != null) continue
         local c = get(a, "leader")
         if (c == null) continue
@@ -152,7 +137,7 @@ local function pick_home(f, fl) {
         try { pt = f.port(i) } catch (e) { warn_once("fport", "own ports not readable: " + e); break }
         if (pt == null) continue
         local dk = null
-        try { dk = pt.dockX() } catch (e) {}
+        try { dk = pt.dockX() } catch (e) { missed(e) }
         if (dk == null) continue
         local d = far(fl.x, fl.y, whole(dk.x), whole(dk.y))
         if (top == null || d < top.d) top = { x = whole(dk.x), y = whole(dk.y), d = d, town = get(get(pt, "settlement"), "name") }
@@ -170,7 +155,7 @@ local function act(nm, kind, text, order) {
     return true
 }
 local function on_turn(f) {
-    local c = camp(), nm = fname(f)
+    local c = openCampaign(), nm = fname(f)
     if (c == null || nm == null || truthy(get(f, "isPlayerControlled")) || nm == DATA.rebels) return
     local turn = whole(get(c, "turnNumber"))
     fresh(turn)
@@ -197,7 +182,6 @@ local function on_turn(f) {
             function() { return fl.leader.moveTo(h.x, h.y) == true })) p.last[nm] <- "home T" + turn
 }
 
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { say("events.on(" + name + ") failed: " + e) } }
 listen("unloadCampaign", function(...) { p.round = null; p.orders = 0; p.ports = null; p.fleets = null; p.last = {} })
 listen("FactionTurnStart", function(e) {
     try { on_turn(get(e, "faction")) } catch (err) { warn_once("turn", "turn: " + err) }

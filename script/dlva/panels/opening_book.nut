@@ -20,6 +20,9 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[OPENING] ")
+local missed = catcher("[OPENING] ")
 local BOOK = {
     MOD = null,                  // your mod folder name, or null to run under any mod
     LAST_TURN = 0,               // highest turn number that still counts as a new campaign
@@ -43,10 +46,9 @@ local CHAPTERS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[OPENING] " + m) } catch (e) {} }
 local S = { page = 0, notes = [], list = [], checked = false }
 local function K() { return ::dlvaUI.kit }
-local function playerName() { try { return ::game.localFaction().name } catch (e) { return "" } }
+local function playerName() { try { return ::game.localFaction().name } catch (e) { missed(e); return "" } }
 local function pick() {
     local me = playerName(), out = []
     foreach (c in CHAPTERS) if (!("factions" in c) || c.factions.indexof(me) != null) out.append(c)
@@ -54,13 +56,13 @@ local function pick() {
 }
 local function modOk() {
     if (BOOK.MOD == null) return true
-    try { return ::game.modName() == BOOK.MOD } catch (e) { return false }
+    try { return ::game.modName() == BOOK.MOD } catch (e) { missed(e); return false }
 }
 // "yes" once, on the first turn(s) of a campaign that has not shown the book; "wait" while the
 // campaign cannot be read yet; "no" otherwise.
 local function fresh() {
     local t = 99
-    try { t = ::Campaign.current().turnNumber; if (t == null) return "wait" } catch (e) { return "wait" }
+    try { t = ::Campaign.current().turnNumber; if (t == null) return "wait" } catch (e) { missed(e); return "wait" }
     try {
         if ("openingBook" in ::persistent) return "no"
         if (t > BOOK.LAST_TURN) { ::persistent.openingBook <- { shown = 0 }; return "no" }

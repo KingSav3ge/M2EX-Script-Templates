@@ -18,6 +18,9 @@
 // Console: sq ::dlva_refill_status()   Log: "[REFILL]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, isPlayer, logger, rightMod } = require("dlva.lib")
+local log = logger("[REFILL] ")
+local missed = catcher("[REFILL] ")
 local CONFIG = {
     LIVE = false,
     MOD = null,                 // your mod folder name; null runs under any mod
@@ -35,13 +38,8 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[REFILL] " + m) } catch (e) {} }
 local LAST = { men = 0, gold = 0 }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function active() { return rightMod(CONFIG.MOD) }
 local function part(x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x) }
 
 // Where the army stands: { rate, town, faith, order }, or null where nobody joins it.
@@ -54,8 +52,8 @@ local function place(a) {
     if ((inside != null && inside.siegeCount > 0) || (fort != null && fort.siegeCount > 0)) return null
     if (inside != null) s = inside
     local faith = 1.0, order = 1.0
-    try { local share = f.religionId < 0 ? null : s.religion(f.religionId); if (share != null) faith = part(share.tofloat()) } catch (e) {}
-    try { order = part(s.publicOrderLastTurn.tofloat() / CONFIG.FULL_ORDER) } catch (e) {}
+    try { local share = f.religionId < 0 ? null : s.religion(f.religionId); if (share != null) faith = part(share.tofloat()) } catch (e) { missed(e) }
+    try { order = part(s.publicOrderLastTurn.tofloat() / CONFIG.FULL_ORDER) } catch (e) { missed(e) }
     local rate = (inside != null ? CONFIG.IN_TOWN : CONFIG.OWN_LAND) * (1.0 - CONFIG.FAITH * (1.0 - faith)) * (1.0 - CONFIG.ORDER * (1.0 - order))
     return { rate = rate, town = inside != null, faith = faith, order = order }
 }
@@ -79,7 +77,7 @@ local function price(u, n) { return (u.type.recruitCost.tofloat() * CONFIG.COST 
 ::events.on("FactionTurnStart", function(e) {
     if (!active()) return
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
     if (f.name == "slave" ? !CONFIG.REBELS : (isPlayer(f) ? !CONFIG.PLAYER : !CONFIG.AI)) return
     local all = 0, gold = 0

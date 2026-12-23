@@ -38,10 +38,12 @@
 //   Every rebel town counts (Rome has no crusade targets to skip).
 // ============================================================================
 require("dlva.game_core")
+let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+local PREFIX = "[REBELPUSH] "
+local say = logger(PREFIX)
+local missed = catcher(PREFIX)
 local ROME = ::dlvaGame.port == "romans"
 
-local PREFIX = "[REBELPUSH] "
-local function say(m) { println(PREFIX + m) }
 
 local DATA = {
     rebels = "slave"
@@ -67,30 +69,13 @@ local DATA = {
 
 local p = { dry = DATA.start_dry != false, warned = {}, push = {}, rest = {}, stats = {}, told = {}, round = null, orders = 0 }
 
-local function warn_once(k, m) { if (k in p.warned) return; p.warned[k] <- true; say(m) }
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function whole(v) { return num(v, 0.0).tointeger() }
-local function truthy(v) { return v == true || v == 1 }
-local function fname(f) { local v = get(f, "name"); return typeof v == "string" && v.len() > 0 ? v : null }
+local warn_once = warner(PREFIX)
 local function count(k) { if (k in p.stats) p.stats[k]++; else p.stats[k] <- 1 }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
 // the turn goes first in the text, so it is mixed well; the same realm in the same turn always rolls the same number, so a reload cannot change it
 local function roll(s) {
     local h = 7
     foreach (ch in s) h = (h * 31 + ch) % 1000003
     return (h % 10000).tofloat() / 10000.0
-}
-local function far(x1, y1, x2, y2) {
-    local dx = x1 > x2 ? x1 - x2 : x2 - x1, dy = y1 > y2 ? y1 - y2 : y2 - y1
-    return dx > dy ? dx : dy
 }
 local function is_rebel(s) { return fname(get(s, "owner")) == DATA.rebels }
 local function region(id) { try { return ::stratMap.region(id) } catch (e) { warn_once("region", "regions not readable: " + e) } return null }
@@ -113,12 +98,12 @@ local function rebel_neighbours(f, towns) {
     local seen = {}, out = []
     for (local i = 0; i < towns; i++) {
         local s = null
-        try { s = f.settlement(i) } catch (e) { continue }
+        try { s = f.settlement(i) } catch (e) { missed(e); continue }
         local r = s == null ? null : region(get(s, "regionId"))
         local n = whole(get(r, "neighbourCount"))
         for (local j = 0; j < n; j++) {
             local b = null
-            try { b = r.neighbour(j) } catch (e) { continue }
+            try { b = r.neighbour(j) } catch (e) { missed(e); continue }
             local id = get(b, "regionId")
             if (id == null || id in seen) continue
             if (truthy(get(b, "isBlocked")) || whole(get(b, "crossingCount")) == 0) continue
@@ -126,7 +111,7 @@ local function rebel_neighbours(f, towns) {
             local nr = region(id), t = get(nr, "settlement")
             if (t == null || !is_rebel(t) || whole(get(t, "siegeCount")) > 0) continue
             local waste = false
-            try { waste = DATA.skip_resource != "" && nr.hasHiddenResource(DATA.skip_resource) } catch (e) {}
+            try { waste = DATA.skip_resource != "" && nr.hasHiddenResource(DATA.skip_resource) } catch (e) { missed(e) }
             if (waste) continue
             local g = get(t, "army")
             out.append({ id = id, s = t, name = get(t, "name"), units = whole(get(g, "unitCount")), strength = whole(get(g, "strength")),
@@ -185,7 +170,7 @@ local function order(nm, a, t, d) {
     return ok
 }
 local function stop_push(nm, turn) {
-    if (nm in p.push) { try { p.push.rawdelete(nm) } catch (e) { p.push[nm] = null } }
+    if (nm in p.push) { try { p.push.rawdelete(nm) } catch (e) { missed(e); p.push[nm] = null } }
     p.rest[nm] <- turn + DATA.cooldown
 }
 // a live push from an earlier turn: taken, besieged, repeated or given up
@@ -208,12 +193,12 @@ local function rebel_threats(f, towns) {
     local out = []
     for (local i = 0; i < towns; i++) {
         local s = null
-        try { s = f.settlement(i) } catch (e) { continue }
+        try { s = f.settlement(i) } catch (e) { missed(e); continue }
         local r = s == null ? null : region(get(s, "regionId"))
         local n = whole(get(r, "armyCount"))
         for (local j = 0; j < n; j++) {
             local a = null
-            try { a = r.army(j) } catch (e) { continue }
+            try { a = r.army(j) } catch (e) { missed(e); continue }
             if (a == null || fname(get(a, "faction")) != DATA.rebels || truthy(get(a, "isNavy"))) continue
             if (get(a, "inSettlement") != null && get(a, "siege") == null) continue
             if (get(a, "inFort") != null) continue
@@ -254,7 +239,7 @@ local function help(f, nm, towns, turn, scan) {
 }
 
 local function on_turn(f) {
-    local c = camp(), nm = fname(f)
+    local c = openCampaign(), nm = fname(f)
     if (c == null || nm == null || nm == DATA.rebels || truthy(get(f, "isPlayerControlled"))) return
     local root = getroottable()
     if (!("dlva_aiwatch_scan" in root)) { warn_once("watch", "ai_activity_log.nut not found; the rebel push is off"); return }
@@ -285,7 +270,6 @@ local function on_turn(f) {
     else p.rest[nm] <- turn + DATA.cooldown
 }
 
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { say("events.on(" + name + ") failed: " + e) } }
 listen("unloadCampaign", function(...) { p.push = {}; p.rest = {}; p.stats = {}; p.told = {} })
 listen("FactionTurnStart", function(e) {
     try { on_turn(get(e, "faction")) } catch (err) { warn_once("turn", "turn: " + err) }

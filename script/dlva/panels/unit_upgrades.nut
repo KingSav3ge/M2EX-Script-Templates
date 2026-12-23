@@ -25,6 +25,9 @@
 // stock Medieval II units; add your own rows.
 // Console: sq ::dlva_upgrades_status()   Log: "[UPGRADE]".
 // ============================================================================
+let { catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[UPGRADE] ")
+local missed = catcher("[UPGRADE] ")
 local MOD = null                  // AI upgrades run under this mod only (null: under any mod)
 // RULES: false or 0 keeps the rules above. For Tato's version, make every line here true, with least = 0.25.
 local RULES = {
@@ -177,16 +180,14 @@ local PATHS = {
 }
 // ==================================================================== END MODDER DATA
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }      // 02_options, when present
 local function K() { return ::dlvaUI.kit }
-local function log(m) { try { println("[UPGRADE] " + m) } catch (e) {} }
 local function st() { 
     local s = I().store("upgrades", { done = 0, ai = 0 })
     if (!("orders" in s)) s.orders <- []              // RULES.nextTurn: [{ unit, faction, to, need, cost }]
     return s
 }
-local function typeName(u) { try { return u.type.name } catch (e) { return "" } }
-local function shown(t) { try { return t.displayName } catch (e) { return "?" } }
+local function typeName(u) { try { return u.type.name } catch (e) { missed(e); return "" } }
+local function shown(t) { try { return t.displayName } catch (e) { missed(e); return "?" } }
 local warned = false
 local function ready(s, t) {          // how many of a unit type the town could recruit now
     try {
@@ -267,7 +268,7 @@ local function upgrade(f, s, u, c) {
     return true
 }
 local function eligible(u) {
-    try { return u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { return false }
+    try { return u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { missed(e); return false }
 }
 
 // RULES.nextTurn: what the realm ordered last turn. A unit that left its land, or is gone, gets the gold back.
@@ -317,7 +318,7 @@ local function aiTurn(f) {
         local f = e.faction
         if (f != null && RULES.nextTurn) carryOut(f)
         if (f == null || I().isPlayer(f) || f.name == "slave" || !I().alive(f) || I().quarter() < CFG.aiFrom * 4) return
-        if (wanted("ai_upgrades")) aiTurn(f)
+        if (switchedOn("ai_upgrades")) aiTurn(f)
     } catch (x) { log("ai: " + x) }
 })
 
@@ -325,17 +326,17 @@ local function aiTurn(f) {
 local view = { army = null, town = null, pick = 0, styles = 0, note = "" }
 local function look(me) {
     local cm = null
-    try { cm = ::ui.cardManager() } catch (e) { return }
+    try { cm = ::ui.cardManager() } catch (e) { missed(e); return }
     local s = null, a = null
-    try { s = cm.selectedSettlement } catch (e) {}
+    try { s = cm.selectedSettlement } catch (e) { missed(e) }
     if (s != null) a = s.army
     else {
         local c = null
-        try { c = cm.selectedCharacter } catch (e) {}
-        if (c != null) { try { a = c.army } catch (e) {} if (a != null) s = a.inSettlement() }
+        try { c = cm.selectedCharacter } catch (e) { missed(e) }
+        if (c != null) { try { a = c.army } catch (e) { missed(e) } if (a != null) s = a.inSettlement() }
     }
     if (a == null) return             // nothing selected: keep the last one
-    try { if (a.faction.id != me.id || a.isNavy) return } catch (e) { return }
+    try { if (a.faction.id != me.id || a.isNavy) return } catch (e) { missed(e); return }
     if (view.army == null || !view.army.valid || view.army.index != a.index) { view.pick = 0; view.note = "" }
     view.army = a; view.town = s
 }
@@ -349,7 +350,7 @@ local function compared(t, n) {
     local out = []
     foreach (w in ["attack", "charge", "defence", "armour", "shield"]) {
         local a = null, b = null
-        try { a = t[w](0); b = n[w](0) } catch (e) {}
+        try { a = t[w](0); b = n[w](0) } catch (e) { missed(e) }
         if (a != null && b != null && (a != 0 || b != 0)) out.append(w + " " + (a == b ? a : a + " > " + b))
     }
     return ", ".join(out)

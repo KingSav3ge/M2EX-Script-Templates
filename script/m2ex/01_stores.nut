@@ -20,6 +20,8 @@
 // Console: sq ::dlva_stores("england")   Log: "[STORES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { logger, rightMod } = require("dlva.lib")
+local log = logger("[STORES] ")
 local CONFIG = {
     ON = false,
     MOD = null,                 // your mod folder name; null runs under any mod
@@ -34,12 +36,7 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[STORES] " + m) } catch (e) {} }
-local function active() {
-    if (!CONFIG.ON) return false
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
+local function active() { return CONFIG.ON && rightMod(CONFIG.MOD) }
 local function store() {
     if (!("dlvaStores" in ::persistent)) ::persistent.dlvaStores <- {}
     return ::persistent.dlvaStores

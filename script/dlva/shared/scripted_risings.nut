@@ -35,6 +35,9 @@
 //   No faith change (Rome has no faiths).
 // ============================================================================
 require("dlva.game_core")
+let { catcher, factionByName, freeTile, logger, relate, switchedOn } = require("dlva.lib")
+local log = logger("[RISING] ")
+local missed = catcher("[RISING] ")
 local ROME = ::dlvaGame.port == "romans"
 
 // ======================================================================== MODDER DATA
@@ -52,27 +55,10 @@ local RISINGS = [
 // ==================================================================== END MODDER DATA
 
 local function I() { return ::dlvaInc }
-local function log(m) { try { println("[RISING] " + m) } catch (e) {} }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
 local function st() { return I().store("risings", { done = {}, tried = {} }) }
 local function Q(p) { return p[0] * 4 + p[1] }
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function landless(f) { try { return f != null && f.settlementCount == 0 } catch (e) { return false } }
+local function landless(f) { try { return f != null && f.settlementCount == 0 } catch (e) { missed(e); return false } }
 local function town(rn) { return I().settlementOf(I().region(rn)) }
-local function relate(a, b, word) {
-    try { return ::Campaign.current().setStance(::Enum.DiplomaticRelation[word], a, b) } catch (e) { log(word + " failed: " + e) }
-    return false
-}
-local RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2],
-              [2, 2], [-2, -2], [2, -2], [-2, 2], [3, 0], [-3, 0], [0, 3], [0, -3], [3, 3], [-3, -3]]
-local function freeTile(s, skip) {
-    foreach (d in RING) {
-        local x = s.tileX + d[0], y = s.tileY + d[1]
-        if (skip != null && skip[0] == x && skip[1] == y) continue
-        try { if (::game.isTileFree(x, y) && ::game.tileRegionId(x, y) == s.regionId) return [x, y] } catch (e) {}
-    }
-    return null
-}
 local function lordOk(r, s) {
     try {
         local o = s.owner.name
@@ -81,11 +67,11 @@ local function lordOk(r, s) {
         if (s.siegeCount > 0) return false
         if (o != "slave" && s.isCapital) return false
         return true
-    } catch (e) { return false }
+    } catch (e) { missed(e); return false }
 }
 // The home town, when the realm may rise there now; else null.
 local function ready(r) {
-    local f = byName(r.faction), s = town(r.home)
+    local f = factionByName(r.faction), s = town(r.home)
     if (f == null || !landless(f) || s == null || !lordOk(r, s)) return null
     return s
 }
@@ -108,12 +94,12 @@ local function fill(t, place, lord, list) {
     return t
 }
 local function rise(r) {
-    local f = byName(r.faction), s = ready(r)
+    local f = factionByName(r.faction), s = ready(r)
     if (s == null) return false
     local old = s.owner, tile = freeTile(s, null), guard = -1, ctype = 7, was = 2
-    try { guard = ::units.generalUnit(f.id, false).index } catch (e) {}
+    try { guard = ::units.generalUnit(f.id, false).index } catch (e) { missed(e) }
     if (tile == null || guard < 0) { log(r.id + ": no free tile or bodyguard, waiting"); return false }
-    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
+    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
     was = ::dlvaGame.statusOf(f)
     if (!::dlvaGame.setStatus(f, 0)) { log(r.id + ": status write refused, nothing changed"); return false }
     local army = spawn(f, r.leader, r.army, tile, guard, ctype)
@@ -121,7 +107,7 @@ local function rise(r) {
     local given = false
     try { given = s.changeOwner(f, false) != false && s.owner.id == f.id } catch (e) { log("town: " + e) }
     if (!given) {
-        try { army.leader.kill() } catch (e) {}
+        try { army.leader.kill() } catch (e) { missed(e) }
         ::dlvaGame.setStatus(f, was)
         log(r.id + ": town not handed over, undone")
         return false
@@ -136,13 +122,13 @@ local function rise(r) {
         } catch (e) { log(rn + ": " + e) }
     }
     if (!ROME && "faith" in r) { try { f.religionId = ::game.religionId(r.faith) } catch (e) { log("faith: " + e) } }
-    if ("purse" in r) { try { f.money = r.purse } catch (e) {} }
+    if ("purse" in r) { try { f.money = r.purse } catch (e) { missed(e) } }
     if (("war" in r) && r.war && old.name != "slave") relate(f, old, "war")
     if ("friends" in r) foreach (n in r.friends) {
-        local c = byName(n)
+        local c = factionByName(n)
         if (c == null || landless(c)) continue
         relate(f, c, "peace")
-        try { ::dlvaGame.setRegard(f, c, 0.6); ::dlvaGame.setRegard(c, f, 0.6) } catch (e) {}
+        try { ::dlvaGame.setRegard(f, c, 0.6); ::dlvaGame.setRegard(c, f, 0.6) } catch (e) { missed(e) }
     }
     st().done[r.id] <- I().quarter()
     local text = fill(r.text, taken[0], old.name == "slave" ? "their masters" : I().fname(old), joinList(taken))
@@ -154,7 +140,7 @@ local function step(q) {
     local S = st()
     foreach (r in RISINGS) {
         try {
-            if (r.id in S.done || q < Q(r.from) || q > Q(r.until) || !wanted(r.id)) continue
+            if (r.id in S.done || q < Q(r.from) || q > Q(r.until) || !switchedOn(r.id)) continue
             if (ready(r) == null) continue
             local first = !(r.id in S.tried)
             S.tried[r.id] <- q
@@ -177,8 +163,8 @@ boot()
     local out = ""
     foreach (r in RISINGS) {
         local s = town(r.home), o = "?"
-        try { o = s.owner.name } catch (e) {}
-        if (byName(r.faction) == null) log("NOT FOUND faction " + r.faction)
+        try { o = s.owner.name } catch (e) { missed(e) }
+        if (factionByName(r.faction) == null) log("NOT FOUND faction " + r.faction)
         local names = [r.home]
         if ("also" in r) foreach (rn in r.also) names.append(rn)
         foreach (rn in names) if (I().region(rn) == null) log("NOT FOUND region " + rn)

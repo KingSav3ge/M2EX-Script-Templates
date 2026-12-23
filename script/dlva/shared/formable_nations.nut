@@ -39,16 +39,11 @@ require("dlva.game_core")
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-local function dlvaTpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local DLVA_TPY = dlvaTpy()
-local function T4(n) { local v = (n * DLVA_TPY + 2) / 4; return v < 1 ? 1 : v }
+let { alive, asText, catcher, factionByName, fname, give, isPlayer, logger, playerFaction, quartersInTurns, rename, setCounter, turnNow } = require("dlva.lib")
 local P = "[FORM] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
-local CFG = { eventPicture = "points", minTurn = T4(4) }   // nothing forms in the first year (start-map ownership never counts)
+local log = logger(P)
+local missed = catcher(P)
+local CFG = { eventPicture = "points", minTurn = quartersInTurns(4) }   // nothing forms in the first year (start-map ownership never counts)
 
 // ---------------------------------------------------------------- data
 // Row: id, name (the realm's new name), short, formers (factions that may form it; "@id" = whoever formed that row; "*" = anyone),
@@ -91,45 +86,16 @@ local BYID = {}
 foreach (f in FORMABLES) BYID[f.id] <- f
 
 // ---------------------------------------------------------------- game access
-local function factions() {
-    local out = []
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) }
-    } catch (e) {}
-    return out
-}
-local function fname(f) { try { return f.name } catch (e) { return null } }
-local function byName(fn) { foreach (f in factions()) if (fname(f) == fn) return f; return null }
-local function alive(f) {
-    if (f == null) return false
-    try { if (f.isDead) return false } catch (e) {}
-    try { return f.settlementCount > 0 } catch (e) {}
-    return true
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function playerFaction() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
 local function baseName(fn) {
-    try { local t = ::game.stratText(fn.toupper()); if (t != null && t != "") return t } catch (e) {}
+    try { local t = ::game.stratText(fn.toupper()); if (t != null && t != "") return t } catch (e) { missed(e) }
     return fn
 }
 function dlva_form_name(fn) { local n = store().names; return (fn in n) ? n[fn] : null }
 local function shownName(fn) { local x = dlva_form_name(fn); return x != null ? x : baseName(fn) }
 local function console(verb, rest) {
     // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
-    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) {}
-    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) {}
-    return false
-}
-local function setCounter(name, v) {
-    foreach (fnc in [@() ::campaign.setEventCounter(name, v), @() ::Campaign.current().setEventCounter(name, v), @() ::game.setEventCounter(name, v), @() ::game.runScriptCommand("set_event_counter", name + " " + v)]) {
-        try { if (fnc() != false) return true } catch (e) {}
-    }
-    log("could not set counter " + name)
+    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) { missed(e) }
+    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) { missed(e) }
     return false
 }
 
@@ -142,11 +108,11 @@ local function scanMap() {
         for (local i = 0; i < n; i++) {
             local r = ::stratMap.region(i)
             if (r == null) continue
-            local nm = null; try { nm = r.name } catch (e) {}
+            local nm = null; try { nm = r.name } catch (e) { missed(e) }
             if (nm == null) continue
-            local s = null; try { s = r.settlement } catch (e) {}
-            if (s == null) try { s = r.settlementAt(0) } catch (e) {}
-            local o = null; if (s != null) try { o = fname(s.owner) } catch (e) {}
+            local s = null; try { s = r.settlement } catch (e) { missed(e) }
+            if (s == null) try { s = r.settlementAt(0) } catch (e) { missed(e) }
+            local o = null; if (s != null) try { o = fname(s.owner) } catch (e) { missed(e) }
             owner[nm] <- o
             if (o != null && s != null) { if (!(o in setts)) setts[o] <- []; setts[o].append(s) }
         }
@@ -155,34 +121,7 @@ local function scanMap() {
 }
 
 // rename: M2EX factionStruct name setter, else the rename_faction script/console command ("quoted" = literal text)
-local API = { rename = null, give = null, probed = false }
-local function rename(f, text) {
-    local fn = fname(f)
-    local ways = [
-        // displayName is the engine's own setter. The script form needs a comma, and both commands report a refusal
-        // in their return value instead of throwing, so check it.
-        ["displayName", function() { f.displayName = text; if (f.displayName != text) throw "not kept" }],
-        ["script rename_faction", function() { if (::game.runScriptCommand("rename_faction", fn + ", \"" + text + "\"") == false) throw "refused" }],
-        ["console rename_faction", function() { local m = ::game.runConsoleCommand("rename_faction", fn + " \"" + text + "\""); if (m != null && m.tostring().indexof("rename_faction:") != null) throw m }]]
-    foreach (w in ways) {
-        if (API.rename != null && API.rename != w[0]) continue
-        try { w[1](); if (API.rename == null) { API.rename = w[0]; log("rename via " + w[0]) } return true } catch (e) {}
-    }
-    log("rename of " + fn + " failed: no rename path")
-    return false
-}
-local function give(s, f) {
-    local sn = null; try { sn = s.name } catch (e) {}
-    local ways = [
-        ["changeOwner", function() { s.changeOwner(f, false); if (fname(s.owner) != fname(f)) throw "not handed over" }],
-        ["give_settlement", function() { if (sn == null || !console("give_settlement", fname(f) + " " + sn) || fname(s.owner) != fname(f)) throw "not handed over" }]]
-    foreach (w in ways) {
-        if (API.give != null && API.give != w[0]) continue
-        try { w[1](); if (API.give == null) { API.give = w[0]; log("settlement transfer via " + w[0]) } return true } catch (e) {}
-    }
-    log("transfer of " + S(sn) + " failed")
-    return false
-}
+local API = { probed = false }
 
 // ---------------------------------------------------------------- rules
 local function formerOk(fo, fn) {
@@ -224,7 +163,7 @@ local function form(f, fo, why) {
     setCounter("formed_" + fo.id, 1)
     local line = before + " forms the " + fo.name + (taken > 0 ? (" and takes in " + taken + " settlements") : "") + " (" + why + ")."
     log(line)
-    try { if ("dlva_news" in getroottable()) ::dlva_news(line) } catch (e) {}
+    try { if ("dlva_news" in getroottable()) ::dlva_news(line) } catch (e) { missed(e) }
     if (isPlayer(f)) {
         local body = fo.desc + (taken > 0 ? ("\n\n" + taken + " settlements of the old crowns now answer to you.") : "") +
                      (fo.money > 0 ? ("\n\nThe treasury receives " + fo.money + " florins.") : "")
@@ -232,13 +171,8 @@ local function form(f, fo, why) {
     }
     scanMap()
 }
-local function turnNo() {
-    try { return ::game.turnNumber() } catch (e) {}
-    try { return ::Campaign.current().turnNumber } catch (e) {}
-    return 0
-}
 local function check(f) {
-    if (f == null || !alive(f) || turnNo() < CFG.minTurn) return
+    if (f == null || !alive(f) || turnNow() < CFG.minTurn) return
     local fn = fname(f)
     if (fn == null || fn == "slave") return
     foreach (fo in FORMABLES) {
@@ -247,14 +181,14 @@ local function check(f) {
     }
 }
 local function reapply() {
-    foreach (fn, nm in store().names) { local f = byName(fn); if (f != null) rename(f, nm) }
+    foreach (fn, nm in store().names) { local f = factionByName(fn); if (f != null) rename(f, nm) }
 }
 local function onLoad() {
     try { scanMap(); reapply(); API.probed = true; log("loaded: " + FORMABLES.len() + " formables, " + store().formed.len() + " formed") } catch (e) { log("load: " + e) }
 }
 ::events.on("campaignMapLoaded", @(...) onLoad())
 ::events.on("FactionTurnStart", function(e) {
-    local f = null; try { f = e.faction } catch (x) {}
+    local f = null; try { f = e.faction } catch (x) { missed(x) }
     if (!API.probed) onLoad()
     try { scanMap(); check(f) } catch (x) { log("check: " + x) }
 })
@@ -280,10 +214,10 @@ function dlva_form_status() {
 function dlva_form_force(id, fn) {
     scanMap()
     if (!(id in BYID)) return "no such formable"
-    local f = byName(fn); if (f == null) return "no such faction"
+    local f = factionByName(fn); if (f == null) return "no such faction"
     form(f, BYID[id], "console"); return "formed"
 }
-function dlva_form_probe() { API.rename = null; API.give = null; local me = playerFaction(); log("player " + S(fname(me)) + "; formed " + store().formed.len()); return "see [FORM] lines" }
+function dlva_form_probe() { local me = playerFaction(); log("player " + asText(fname(me)) + "; formed " + store().formed.len()); return "see [FORM] lines" }
 
 // A plain function is local to this file: put these on the root table for the console and other scripts.
 ::dlva_form_name <- dlva_form_name

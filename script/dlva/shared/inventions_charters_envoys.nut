@@ -41,13 +41,15 @@
 //   else culture).
 // ============================================================================
 require("dlva.game_core")
+let { atWar, campaign, catcher, logger } = require("dlva.lib")
+local P = "[VENTURE] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
-local P = "[VENTURE] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local ADOPT_COST = 500, ADOPT_MIN = 6000, AI_ADOPT_MIN = 12000
 // The New World is decided by the region itself, never by a map coordinate.
-local function inAmericas(r) { try { return ::dlvaIsAmericas(r.name) } catch (e) { return false } }
+local function inAmericas(r) { try { return ::dlvaIsAmericas(r.name) } catch (e) { missed(e); return false } }
 local NEW_WORLD = { mesoamerican = true, nativeindian = true }
 local TECHS = [
     { id = "tech_vertical_windmills", label = "vertical windmills" },
@@ -56,19 +58,17 @@ local TECHS = [
 ]
 local function I() { return ::dlvaInc }
 local function st() { return I().store("ventures", { adopted = {}, farm = {}, owners = {}, venture = {}, line = {}, envoy = {}, lastEnvoy = -100 }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { return null } }
-local function atWar(a, b) { local d = dip(a, b); try { return d != null && d.state == 600 } catch (e) { return false } }
+local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { missed(e); return null } }
 local function knows(f, tid) {
-    try { local h = ::persistent.dlvaTech.has; return f.name in h && tid in h[f.name] } catch (e) { return false }
+    try { local h = ::persistent.dlvaTech.has; return f.name in h && tid in h[f.name] } catch (e) { missed(e); return false }
 }
-local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { return "" } }
-local function isRebel(f) { try { return f.name == "slave" } catch (e) { return true } }
-local function nudge(a, b, by) { try { local s = ::dlvaGame.regard(a, b); if (s != null) ::dlvaGame.setRegard(a, b, s + by) } catch (e) {} }
+local function cultureName(f) { try { return ::game.cultureName(f.cultureId) } catch (e) { missed(e); return "" } }
+local function isRebel(f) { try { return f.name == "slave" } catch (e) { missed(e); return true } }
+local function nudge(a, b, by) { try { local s = ::dlvaGame.regard(a, b); if (s != null) ::dlvaGame.setRegard(a, b, s + by) } catch (e) { missed(e) } }
 
 // Read by convoys_mercenaries_border_quarrels: has this region adopted a technique?
 ::dlvaAdopted <- function(regionId, tid) {
-    try { local k = regionId.tostring(); return k in st().adopted && tid in st().adopted[k] } catch (e) { return false }
+    try { local k = regionId.tostring(); return k in st().adopted && tid in st().adopted[k] } catch (e) { missed(e); return false }
 }
 
 local function applyAdoption(s, r, tid) {
@@ -78,10 +78,10 @@ local function applyAdoption(s, r, tid) {
     A[k][tid] <- I().quarter()
     if (tid == "tech_vertical_windmills") {
         local fl = 0
-        try { fl = r.farmingLevel; r.farmingLevel = fl + 1 } catch (e) {}
+        try { fl = r.farmingLevel; r.farmingLevel = fl + 1 } catch (e) { missed(e) }
         st().farm[k] <- fl + 1
     } else if (!ROME && tid == "tech_movable_type_press") {
-        try { s.ownerConversionRate = s.ownerConversionRate * 1.25 } catch (e) {}
+        try { s.ownerConversionRate = s.ownerConversionRate * 1.25 } catch (e) { missed(e) }
     }
 }
 
@@ -90,7 +90,7 @@ local function handlers() {
         accept = function(d) {
             local r = I().region(d.region), s = I().settlementOf(r), f = I().factionById(d.fid)
             if (s == null || f == null || I().ownerId(s) != d.fid) return
-            try { f.money = f.money - ADOPT_COST } catch (e) {}
+            try { f.money = f.money - ADOPT_COST } catch (e) { missed(e) }
             applyAdoption(s, r, d.tech)
             I().chronicle(I().townName(s) + " adopts " + d.label + ".", d.region)
         },
@@ -101,7 +101,7 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid || !inAmericas(I().region(d.region))) return
-            try { s.taxLevel = 0 } catch (e) {}
+            try { s.taxLevel = 0 } catch (e) { missed(e) }
             st().venture[d.fid.tostring()] <- { region = d.region, kind = "charter", until = I().quarter() + 8 }
             I().promise("venture_charter", d.fid, d.fid, I().quarter() + 8, "The venture at " + I().townName(s) + " pays low dues for two years under its charter.")
             I().chronicle(I().fname(I().factionById(d.fid)) + " charters a venture at " + I().townName(s) + ".", d.region)
@@ -109,7 +109,7 @@ local function handlers() {
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (!inAmericas(I().region(d.region))) return
-            if (s != null) try { ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+            if (s != null) try { ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             st().venture[d.fid.tostring()] <- { region = d.region, kind = "crown", until = -1 }
             I().chronicle(I().fname(I().factionById(d.fid)) + " keeps " + I().townName(s) + " under direct crown rule.", d.region)
         },
@@ -129,7 +129,7 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.host)), from = I().factionById(d.from), me = I().factionById(d.fid)
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.population = s.population + s.population * 2 / 100; ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+            try { s.population = s.population + s.population * 2 / 100; ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             if (from != null && me != null) nudge(from, me, 0.15)
             I().chronicle(I().townName(s) + " takes in refugees from " + d.place + ".", d.host)
         },
@@ -141,7 +141,7 @@ local function handlers() {
             local a = I().factionById(d.from), p = I().factionById(d.fid)
             nudge(a, p, 0.15); nudge(p, a, 0.15)
             local dd = dip(d.fid, d.from), trade = true
-            try { trade = dd.hasTradeRights } catch (e) {}
+            try { trade = dd.hasTradeRights } catch (e) { missed(e) }
             if (!trade) try { campaign().setStance(::Enum.DiplomaticRelation.trade, p, a) } catch (e) { log("trade stance failed: " + e) }
             I().chronicle("The envoys of " + I().fname(a) + " were received at the court of " + I().fname(p) + (trade ? "." : "; trade rights agreed."))
         },
@@ -157,7 +157,7 @@ local function handlers() {
 local function step(q) {
     local S = st(), p = I().player()
     // 13: keep windmill farming levels in place (writes may not be saved)
-    foreach (k, lvl in S.farm) { local r = I().region(k.tointeger()); try { if (r.farmingLevel < lvl) r.farmingLevel = lvl } catch (e) {} }
+    foreach (k, lvl in S.farm) { local r = I().region(k.tointeger()); try { if (r.farmingLevel < lvl) r.farmingLevel = lvl } catch (e) { missed(e) } }
     foreach (f in I().factions()) {
         if (!I().alive(f) || isRebel(f)) continue
         foreach (t in TECHS) {
@@ -165,9 +165,9 @@ local function step(q) {
             local best = null, bestPop = -1
             for (local i = 0; i < f.settlementCount; i++) {
                 local s = f.settlement(i), pop = 0, rk = ""
-                try { pop = s.population; rk = s.regionId.tostring() } catch (e) {}
+                try { pop = s.population; rk = s.regionId.tostring() } catch (e) { missed(e) }
                 if (rk in S.adopted && t.id in S.adopted[rk]) continue
-                if (t.id == "tech_stern_post_rudder") { local port = null; try { port = s.buildingOfChain("port") } catch (e) {} if (port == null) continue }
+                if (t.id == "tech_stern_post_rudder") { local port = null; try { port = s.buildingOfChain("port") } catch (e) { missed(e) } if (port == null) continue }
                 if (pop > bestPop) { best = s; bestPop = pop }
             }
             if (best == null) continue
@@ -192,7 +192,7 @@ local function step(q) {
         local s = I().settlementOf(r)
         if (s == null) continue
         local k = r.id.tostring(), own = I().ownerId(s), f = null
-        try { f = s.owner } catch (e) {}
+        try { f = s.owner } catch (e) { missed(e) }
         local oldWorld = f != null && !isRebel(f) && !(cultureName(f) in NEW_WORLD)
         if (oldWorld && inAmericas(r)) {
             local fk = own.tostring()
@@ -211,7 +211,7 @@ local function step(q) {
                     local nr = r.neighbour(i).region, ns = I().settlementOf(nr)
                     if (ns != null && I().ownerId(ns) == p.id && own != p.id) host = ns
                 }
-            } catch (e) {}
+            } catch (e) { missed(e) }
             if (host != null) I().ask("ven_refuge", p.id, "Refugees at " + I().townName(host),
                 "Families flee " + I().townName(s) + " after its fall and ask " + I().townName(host) + " for refuge.\n\nAccept: take them in (more people, a season of unrest; their old lord is grateful).\nDecline: turn them away.",
                 { fid = p.id, host = host.regionId, from = S.owners[k], place = I().townName(s) })
@@ -223,7 +223,7 @@ local function step(q) {
     foreach (fk, f in holders) list.append(f)
     for (local i = 0; i < list.len(); i++) for (local j = i + 1; j < list.len(); j++) {
         local a = list[i], b = list[j], same = false
-        try { same = ::dlvaGame.sameFaith(a, b) } catch (e) {}
+        try { same = ::dlvaGame.sameFaith(a, b) } catch (e) { missed(e) }
         local key = a.id < b.id ? "" + a.id + "_" + b.id : "" + b.id + "_" + a.id
         if (!same || key in S.line || atWar(a.id, b.id) || !I().once("line:" + key)) continue
         local asker = I().isPlayer(b) ? b : a, other = asker == a ? b : a
@@ -245,14 +245,14 @@ local function step(q) {
     }
     foreach (k, e in S.envoy) if (e.stage == "travel") {
         // The way closes if the envoy's realm goes to war with anyone the player borders.
-        foreach (f in I().factions()) { local nb = false; try { nb = p.isNeighbourFaction(f) } catch (x) {} if (nb && atWar(e.from, f.id)) e.blocked = true }
+        foreach (f in I().factions()) { local nb = false; try { nb = p.isNeighbourFaction(f) } catch (x) { missed(x) } if (nb && atWar(e.from, f.id)) e.blocked = true }
     }
     if (q - S.lastEnvoy >= 12 && I().roll100() < 25) {
         local picks = []
         foreach (f in I().factions()) {
             if (!I().alive(f) || isRebel(f) || f.id == p.id || atWar(f.id, p.id)) continue
             local nb = true, sd = 0.0
-            try { nb = p.isNeighbourFaction(f); sd = ::dlvaGame.regard(f, p) } catch (e) {}
+            try { nb = p.isNeighbourFaction(f); sd = ::dlvaGame.regard(f, p) } catch (e) { missed(e) }
             if (!nb && sd != null && sd > 0.2) picks.append(f)
         }
         if (picks.len() > 0) {
@@ -280,8 +280,8 @@ local function ransomNote(kind, e) {
     try {
         if (!("dlvaInc" in getroottable())) return
         local who = "", what = ""
-        try { who = I().fname(e.faction) } catch (x) {}
-        try { what = e.character.record.fullName } catch (x) {}
+        try { who = I().fname(e.faction) } catch (x) { missed(x) }
+        try { what = e.character.record.fullName } catch (x) { missed(x) }
         I().chronicle(kind + (who != "" ? " (" + who + ")" : "") + (what != "" ? ": " + what : "") + ".")
     } catch (x) { log("ransom note failed: " + x) }
 }

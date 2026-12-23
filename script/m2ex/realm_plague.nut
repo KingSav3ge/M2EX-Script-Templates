@@ -12,7 +12,8 @@
 // Log: "[PLAGUE]".
 // ============================================================================
 
-local function log(m) { try { println("[PLAGUE] " + m) } catch (e) {} }
+let { logger } = require("dlva.lib")
+local log = logger("[PLAGUE] ")
 local function realm(name) {
     try {
         for (local i = 0; i < ::game.factionCount(); i++) {

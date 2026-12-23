@@ -26,9 +26,11 @@
 // Log: "[WARWATCH]". Needs ai_activity_log.nut for the army scan.
 // ============================================================================
 
-local format = require("string").format     // not a root name in M2EX
+let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
 local PREFIX = "[WARWATCH] "
-local function say(m) { println(PREFIX + m) }
+local say = logger(PREFIX)
+local missed = catcher(PREFIX)
+local format = require("string").format     // not a root name in M2EX
 
 local DATA = {
     rebels = "slave"
@@ -44,25 +46,8 @@ local DATA = {
 
 local v = { on = true, warned = {}, told = {}, stats = {} }
 
-local function warn_once(k, m) { if (k in v.warned) return; v.warned[k] <- true; say(m) }
-local function get(o, k) {
-    if (o == null) return null
-    try { local x = o[k]; if (typeof x == "function") x = x.call(o); return x } catch (e) {}
-    return null
-}
-local function num(x, d) { if (x == null) return d; try { return x.tofloat() } catch (e) {} return d }
-local function whole(x) { return num(x, 0.0).tointeger() }
-local function truthy(x) { return x == true || x == 1 }
-local function fname(f) { local x = get(f, "name"); return typeof x == "string" && x.len() > 0 ? x : null }
+local warn_once = warner(PREFIX)
 local function count(k) { if (k in v.stats) v.stats[k]++; else v.stats[k] <- 1 }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
-local function far(x1, y1, x2, y2) {
-    local dx = x1 > x2 ? x1 - x2 : x2 - x1, dy = y1 > y2 ? y1 - y2 : y2 - y1
-    return dx > dy ? dx : dy
-}
 local function odds(ours, theirs) { return theirs <= 0 ? "undefended" : format("%.1f to 1", ours.tofloat() / theirs.tofloat()) }
 // the same news is not repeated for REPEAT turns
 local function fresh(key, turn) {
@@ -99,11 +84,11 @@ local function invaders(c, f) {
     local out = [], war = {}, n = whole(get(f, "settlementCount"))
     for (local i = 0; i < n; i++) {
         local s = null, r = null
-        try { s = f.settlement(i); r = ::stratMap.region(get(s, "regionId")) } catch (e) { continue }
+        try { s = f.settlement(i); r = ::stratMap.region(get(s, "regionId")) } catch (e) { missed(e); continue }
         local k = whole(get(r, "armyCount"))
         for (local j = 0; j < k; j++) {
             local a = null
-            try { a = r.army(j) } catch (e) { continue }
+            try { a = r.army(j) } catch (e) { missed(e); continue }
             local o = get(a, "faction"), on = fname(o)
             if (on == null || on == DATA.rebels || on == fname(f) || truthy(get(a, "isNavy")) || get(a, "inFort") != null) continue
             if (!(on in war)) war[on] <- at_war(c, f, o)
@@ -147,7 +132,7 @@ local function check_invaders(c, f, nm, turn, scan) {
 }
 
 local function on_turn(f) {
-    local c = camp(), nm = fname(f)
+    local c = openCampaign(), nm = fname(f)
     if (c == null || nm == null || nm == DATA.rebels || truthy(get(f, "isPlayerControlled"))) return
     local root = getroottable()
     if (!("dlva_aiwatch_scan" in root)) { warn_once("watch", "ai_activity_log.nut not found; the war watch is off"); return }
@@ -157,7 +142,6 @@ local function on_turn(f) {
     check_sieges(nm, turn, scan)
     check_invaders(c, f, nm, turn, scan)
 }
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { say("events.on(" + name + ") failed: " + e) } }
 listen("unloadCampaign", function(...) { v.told = {}; v.stats = {} })
 listen("FactionTurnStart", function(e) {
     if (!v.on) return

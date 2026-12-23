@@ -18,7 +18,8 @@
 // Console: sq ::dlva_purse_sources()   Log: "[PURSES]".
 // ============================================================================
 
-local function log(m) { try { println("[PURSES] " + m) } catch (e) {} }
+let { logger } = require("dlva.lib")
+local log = logger("[PURSES] ")
 local function store() {
     if (!("dlvaPurse" in ::persistent)) ::persistent.dlvaPurse <- {}
     return ::persistent.dlvaPurse

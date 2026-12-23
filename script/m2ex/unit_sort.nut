@@ -14,6 +14,8 @@
 // Console: sq ::dlva_sort()   Log: "[SORT]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { logger } = require("dlva.lib")
+local log = logger("[SORT] ")
 local CONFIG = {
     KEY = "shift+o",
     BUTTON = true,
@@ -22,7 +24,6 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[SORT] " + m) } catch (e) {} }
 local function group(t) {
     local C = ::Enum.UnitCategory, shoots = t.unitClass == ::Enum.UnitClass.missile
     if (t.category == C.cavalry) return shoots ? CONFIG.HORSE_ARCHERS : "cavalry"

@@ -21,8 +21,10 @@
 // Console: sq ::dlva_provinces_probe("england")   Log: "[PROVINCES]".
 // ============================================================================
 
+let { ancillary, campaign, catcher, living, logger } = require("dlva.lib")
 local P = "[PROVINCES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local LIMIT = 20
 // [settlement (descr_regions name), the name of the province in the title]. Each needs an ancillary record dlva_province_<settlement>.
 local PROV = [
@@ -54,70 +56,67 @@ local FACTION_GROUP = {
     // Add your own rows in the same shape.
 }
 
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 // Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
 local NAMES = null
 local function known(name) {
     if (NAMES == null) {
         NAMES = {}
-        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { missed(e); NAMES = {} }
     }
     return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
 }
-local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
-local function alive(r) { try { return r != null && r.isAlive } catch (e) { return false } }
-local function fidOf(f) { try { return f.id } catch (e) { return -1 } }
+local function fidOf(f) { try { return f.id } catch (e) { missed(e); return -1 } }
 local function title(fn, prov) {
     local g = (fn in FACTION_GROUP) ? FACTION_GROUP[fn] : "latin"
     return ((g in WORD) ? WORD[g] : "Duke") + " of " + prov
 }
 local function rename(anc, fn, prov) {
-    local a = rec(anc)
+    local a = ancillary(anc)
     if (a == null) return
     local t = title(fn, prov)
-    try { if (a.displayName != t) a.displayName = t } catch (e) {}
+    try { if (a.displayName != t) a.displayName = t } catch (e) { missed(e) }
 }
 
 local function factionTurn(f) {
     local c = campaign(); if (c == null) return
     local fid = fidOf(f), fn = ""
-    try { fn = f.name } catch (e) {}
-    try { if (fid == c.slaveFactionId) return } catch (e) {}
+    try { fn = f.name } catch (e) { missed(e) }
+    try { if (fid == c.slaveFactionId) return } catch (e) { missed(e) }
     foreach (p in PROV) {
         local key = p[0], prov = p[1], anc = "dlva_province_" + p[0]
-        if (rec(anc) == null) continue
+        if (ancillary(anc) == null) continue
         local s = null
-        try { s = c.settlementByName(key) } catch (e) {}
+        try { s = c.settlementByName(key) } catch (e) { missed(e) }
         if (s == null) continue
         local owns = false
-        try { owns = s.owner.id == fid } catch (e) {}
+        try { owns = s.owner.id == fid } catch (e) { missed(e) }
         local holder = null
-        try { holder = f.findAncillaryHolder(anc) } catch (e) {}
+        try { holder = f.findAncillaryHolder(anc) } catch (e) { missed(e) }
         if (!owns) {
-            if (holder != null) try { holder.removeAncillary(rec(anc)) } catch (e) {}
+            if (holder != null) try { holder.removeAncillary(ancillary(anc)) } catch (e) { missed(e) }
             continue
         }
-        if (alive(holder)) { rename(anc, fn, prov); continue }
+        if (living(holder)) { rename(anc, fn, prov); continue }
         local g = null
-        try { g = s.governor } catch (e) {}
+        try { g = s.governor } catch (e) { missed(e) }
         if (g == null) continue
         local r = null
-        try { r = g.record } catch (e) {}
-        if (!alive(r)) continue
+        try { r = g.record } catch (e) { missed(e) }
+        if (!living(r)) continue
         local top = false
-        try { top = r.isLeader() || r.isHeir() } catch (e) {}
+        try { top = r.isLeader() || r.isHeir() } catch (e) { missed(e) }
         if (top) continue
         local cnt = 0
-        try { cnt = r.ancillaryCount } catch (e) {}
+        try { cnt = r.ancillaryCount } catch (e) { missed(e) }
         if (cnt >= LIMIT) continue
         rename(anc, fn, prov)
-        try { r.addAncillary(anc) } catch (e) {}
+        try { r.addAncillary(anc) } catch (e) { missed(e) }
     }
 }
 
 ::events.on("FactionTurnStart", function(e) {
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f != null) try { factionTurn(f) } catch (x) { log("turn: " + x) }
 })
 ::dlva_provinces_probe <- function(name) {
@@ -125,10 +124,10 @@ local function factionTurn(f) {
     local f = c.factionByName(name); if (f == null) { log("no faction " + name); return }
     foreach (p in PROV) {
         local s = null, h = null
-        try { s = c.settlementByName(p[0]) } catch (e) {}
-        try { if (s == null || s.owner.id != fidOf(f)) continue } catch (e) { continue }
-        if (rec("dlva_province_" + p[0]) != null) try { h = f.findAncillaryHolder("dlva_province_" + p[0]) } catch (e) {}
-        try { log(title(name, p[1]) + " -> " + (h == null ? "vacant" : h.fullName)) } catch (e) {}
+        try { s = c.settlementByName(p[0]) } catch (e) { missed(e) }
+        try { if (s == null || s.owner.id != fidOf(f)) continue } catch (e) { missed(e); continue }
+        if (ancillary("dlva_province_" + p[0]) != null) try { h = f.findAncillaryHolder("dlva_province_" + p[0]) } catch (e) { missed(e) }
+        try { log(title(name, p[1]) + " -> " + (h == null ? "vacant" : h.fullName)) } catch (e) { missed(e) }
     }
 }
 log("loaded")

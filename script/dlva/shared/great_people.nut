@@ -50,10 +50,12 @@
 // ============================================================================
 require("dlva.game_core")
 
-local P = "[PEOPLE] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 
 // ---------------------------------------------------------------- settings
+let { capitalOf, catcher, isRebel, living, logger, money, sameRecord } = require("dlva.lib")
+local P = "[PEOPLE] "
+local log = logger(P)
+local missed = catcher(P)
 local MAX_COURT = 3          // great people at one court
 local FIRST_WAIT = 2         // quarters of peace at the start of a campaign
 local ASK_GAP = 3            // quarters between two offers to the same realm
@@ -108,28 +110,19 @@ local NAMES = null
 local function known(name) {
     if (NAMES == null) {
         NAMES = {}
-        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { missed(e); NAMES = {} }
     }
     return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
 }
-local function rec(key) { try { return known("dlva_gp_" + key) ? ::vnv.ancillary("dlva_gp_" + key) : null } catch (e) { return null } }
-local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { return null } }
-local function ridOf(rn) { try { return I().settlementOf(I().region(rn)).regionId } catch (e) { return -1 } }
-local function isSlave(f) { try { return f.name == "slave" } catch (e) { return true } }
-local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
+local function rec(key) { try { return known("dlva_gp_" + key) ? ::vnv.ancillary("dlva_gp_" + key) : null } catch (e) { missed(e); return null } }
+local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { missed(e); return null } }
+local function ridOf(rn) { try { return I().settlementOf(I().region(rn)).regionId } catch (e) { missed(e); return -1 } }
+local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { missed(e); return "" } }
 local function serves(p, f) { return p.faith == "any" || FAITHS[p.faith].indexof(faith(f)) != null }
-local function money(f) { try { return f.money } catch (e) { return 0 } }
 local function pay(f, n) { try { f.money = f.money + n } catch (e) { log("money: " + e) } }
-local function capitalOf(f) {
-    try { if (f.capital != null) return f.capital } catch (e) {}
-    try { return f.settlement(0) } catch (e) {}
-    return null
-}
 local function courtSize(fid) { local n = 0; foreach (k, c in st().court) if (c.fid == fid) n++; return n }
 local function drop(t, k) { if (k in t) t.$rawdelete(k) }
-local function living(r) { try { return r != null && r.isAlive } catch (e) { return false } }
-local function same(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
-local function holderOf(f, key) { try { return rec(key) == null ? null : f.findAncillaryHolder("dlva_gp_" + key) } catch (e) { return null } }
+local function holderOf(f, key) { try { return rec(key) == null ? null : f.findAncillaryHolder("dlva_gp_" + key) } catch (e) { missed(e); return null } }
 local function dismiss(f, key) {
     local h = f == null ? null : holderOf(f, key)
     if (h != null) { try { h.removeAncillary(rec(key)) } catch (e) { log("remove " + key + ": " + e) } }
@@ -138,13 +131,13 @@ local function dismiss(f, key) {
 local function attend(f, key) {
     local h = holderOf(f, key)
     local who = []
-    try { who.append(f.leader) } catch (e) {}
-    try { who.append(f.heir) } catch (e) {}
-    if (living(h)) { foreach (w in who) if (same(h, w)) return true }
+    try { who.append(f.leader) } catch (e) { missed(e) }
+    try { who.append(f.heir) } catch (e) { missed(e) }
+    if (living(h)) { foreach (w in who) if (sameRecord(h, w)) return true }
     foreach (w in who) {
         if (!living(w)) continue
         local room = false
-        try { room = w.ancillaryCount < LIMIT } catch (e) {}
+        try { room = w.ancillaryCount < LIMIT } catch (e) { missed(e) }
         if (!room) continue
         if (h != null) dismiss(f, key)
         try { if (w.addAncillary("dlva_gp_" + key)) return true } catch (e) { log("grant " + key + ": " + e) }
@@ -153,16 +146,16 @@ local function attend(f, key) {
 }
 
 // ---------------------------------------------------------------- legacies
-local function grow(s, pct) { try { s.population = s.population + s.population * pct / 100; return true } catch (e) { return false } }
+local function grow(s, pct) { try { s.population = s.population + s.population * pct / 100; return true } catch (e) { missed(e); return false } }
 local LEGACY = {
     scholar = function(p, f) { grow(capitalOf(f), 5); return "Students still come to " + I().townName(capitalOf(f)) + " for the books left there." },
     jurist = function(p, f) {
-        for (local i = 0; i < f.settlementCount; i++) { try { local s = f.settlement(i); local u = ::dlvaGame.unrestOf(s); if (u > 0) ::dlvaGame.setUnrest(s, u > 2 ? u - 2 : 0) } catch (e) {} }
+        for (local i = 0; i < f.settlementCount; i++) { try { local s = f.settlement(i); local u = ::dlvaGame.unrestOf(s); if (u > 0) ::dlvaGame.setUnrest(s, u > 2 ? u - 2 : 0) } catch (e) { missed(e) } }
         return "The judgments are copied in every town, and quarrels end sooner."
     },
     physician = function(p, f) {
         local towns = []
-        for (local i = 0; i < f.settlementCount; i++) { try { towns.append(f.settlement(i)) } catch (e) {} }
+        for (local i = 0; i < f.settlementCount; i++) { try { towns.append(f.settlement(i)) } catch (e) { missed(e) } }
         towns.sort(@(a, b) b.population <=> a.population)
         for (local i = 0; i < towns.len() && i < 5; i++) grow(towns[i], 3)
         return "The pupils keep the hospitals open, and fewer people die young."
@@ -176,15 +169,15 @@ local LEGACY = {
                 if (o.id == f.id || !I().alive(o) || faith(o) != mine) continue
                 local s = ::dlvaGame.regard(o, f)
                 if (s != null) ::dlvaGame.setRegard(o, f, s + 0.05 > 1.0 ? 1.0 : s + 0.05)
-            } catch (e) {}
+            } catch (e) { missed(e) }
         }
         return "The verses are sung at other courts, with your name in them."
     },
     captain = function(p, f) {
         local a = null, n = 0
-        try { a = capitalOf(f).army } catch (e) {}
+        try { a = capitalOf(f).army } catch (e) { missed(e) }
         if (a != null) {
-            for (local i = 0; i < a.unitCount; i++) { try { local u = a.unit(i); if (u.experience < 9) { u.experience = u.experience + 1; n++ } } catch (e) {} }
+            for (local i = 0; i < a.unitCount; i++) { try { local u = a.unit(i); if (u.experience < 9) { u.experience = u.experience + 1; n++ } } catch (e) { missed(e) } }
         }
         log(n + " units trained")
         return "The veterans drill the garrison of the capital as they were drilled."
@@ -277,7 +270,7 @@ local function seekers(q) {
         if (k in s.rest) { if (q < s.rest[k]) continue; drop(s.rest, k) }
         if (I().roll100() >= OFFER_CHANCE) continue
         local at = k in s.road ? s.road[k] : 0, f = ownerOf(p.regions[at % p.regions.len()])
-        if (f == null || isSlave(f) || !I().alive(f) || !serves(p, f) || courtSize(f.id) >= MAX_COURT) { refuse(k); continue }
+        if (f == null || isRebel(f) || !I().alive(f) || !serves(p, f) || courtSize(f.id) >= MAX_COURT) { refuse(k); continue }
         local fk = "f" + f.id
         if (fk in s.lastAsk && q - s.lastAsk[fk] < ASK_GAP) continue
         offer(p, f)

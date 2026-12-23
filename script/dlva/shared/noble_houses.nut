@@ -22,6 +22,10 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, counter, fname, living, logger } = require("dlva.lib")
+local P = "[HOUSES] "
+local log = logger(P)
+local missed = catcher(P)
 local CONFIG = {
     RULING_LEVEL = 2,        // trait level for the men of the ruler's house
     MEMBER_LEVEL = 1,        // trait level for the other men of a house
@@ -84,22 +88,18 @@ local DATED_COUNTERS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local P = "[HOUSES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("houses", { seeded = {}, later = {} }) }
-local function fname(f) { try { return f.name } catch (e) { return "" } }
 local function trait(h) { return HOUSES[h].trait }
-local function lvl(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { return 0 } }
-local function living(r) { try { return r != null && r.isAlive } catch (e) { return false } }
-local function counts(r) { if (CONFIG.WOMEN) return true; try { return r.isMale } catch (e) { return false } }
-local function kin(r) { try { return r.isFamilyMember } catch (e) { return false } }
+local function lvl(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { missed(e); return 0 } }
+local function counts(r) { if (CONFIG.WOMEN) return true; try { return r.isMale } catch (e) { missed(e); return false } }
+local function kin(r) { try { return r.isFamilyMember } catch (e) { missed(e); return false } }
 local function records(f) {
     local out = [], n = 0
-    try { n = f.characterRecordCount } catch (e) {}
+    try { n = f.characterRecordCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local r = null
-        try { r = f.characterRecord(i) } catch (e) {}
+        try { r = f.characterRecord(i) } catch (e) { missed(e) }
         if (living(r) && counts(r)) out.append(r)
     }
     return out
@@ -111,14 +111,14 @@ local function houseOf(r, first) {
 }
 local function give(r, h, level) {
     local ok = false
-    try { ok = r.addTrait(trait(h), level) != false } catch (e) {}
+    try { ok = r.addTrait(trait(h), level) != false } catch (e) { missed(e) }
     return ok
 }
 // The engine keeps houses of its own in the family tree (Faction.rulingHouse, setHouseName). Where it has
 // that API, the ruler's house there takes this house's name; an older engine has no such call and nothing happens.
 local function nameTree(f, h) {
     if (!CONFIG.NAME_FAMILY_TREE) return
-    try { local i = f.rulingHouse; if (i != null && i >= 0) f.setHouseName(i, HOUSES[h].name) } catch (e) {}
+    try { local i = f.rulingHouse; if (i != null && i >= 0) f.setHouseName(i, HOUSES[h].name) } catch (e) { missed(e) }
 }
 local function seed(f, h) {
     local n = 0
@@ -130,7 +130,7 @@ local function seed(f, h) {
 }
 local function rule(f, h) {
     local lead = null
-    try { lead = f.leader } catch (e) {}
+    try { lead = f.leader } catch (e) { missed(e) }
     local ruling = living(lead) ? houseOf(lead, h) : null
     foreach (r in records(f)) {
         local mine = houseOf(r, ruling != null ? ruling : h)
@@ -139,13 +139,12 @@ local function rule(f, h) {
         if (lvl(r, trait(mine)) != want) give(r, mine, want)
     }
 }
-local function counter(n) { try { local v = ::game.eventCounter(n); return v == null ? 0 : v } catch (e) { return 0 } }
 local function dated(year) {
     foreach (o in DATED_COUNTERS) {
         if (year < o[1] || counter(o[0]) > 0) continue
         local ok = false
-        try { ::game.setEventCounter(o[0], 1); ok = true } catch (e) {}
-        if (!ok) try { ::Campaign.current().setEventCounter(o[0], 1); ok = true } catch (e) {}
+        try { ::game.setEventCounter(o[0], 1); ok = true } catch (e) { missed(e) }
+        if (!ok) try { ::Campaign.current().setEventCounter(o[0], 1); ok = true } catch (e) { missed(e) }
         log(o[0] + (ok ? " set in " + year : " could not be set"))
     }
 }
@@ -171,7 +170,7 @@ local function step(q) {
             if (h != startH && !(lk in s.later)) {
                 s.later[lk] <- q
                 local lead = null
-                try { lead = f.leader } catch (e) {}
+                try { lead = f.leader } catch (e) { missed(e) }
                 if (living(lead) && lvl(lead, trait(h)) == 0) give(lead, h, CONFIG.RULING_LEVEL)
                 nameTree(f, h)
                 log(n + ": the line is now the " + HOUSES[h].name)
@@ -200,7 +199,7 @@ boot()
     local h = (name in FACTION_HOUSE) ? FACTION_HOUSE[name] : null
     foreach (r in records(f)) {
         local mine = houseOf(r, h)
-        try { log(r.fullName + ": " + (mine == null ? "no house" : HOUSES[mine].name + " " + lvl(r, trait(mine)))) } catch (e) {}
+        try { log(r.fullName + ": " + (mine == null ? "no house" : HOUSES[mine].name + " " + lvl(r, trait(mine)))) } catch (e) { missed(e) }
     }
     return "see system.log.txt"
 }

@@ -30,6 +30,9 @@
 //   Partners must share a faith: a belief where the mod has beliefs, else a culture.
 // ============================================================================
 require("dlva.game_core")
+let { catcher, factionByName, logger, rename, switchedOn } = require("dlva.lib")
+local log = logger("[UNION] ")
+local missed = catcher("[UNION] ")
 local CFG = { bond = 20, lead = 2, flat = 3000, perTown = 2000, askEvery = 12, aiPct = 2, yesPct = 55, unrest = 2 }
 // Row: id, name (new name once every member has joined, or ""), form (a formable_nations id that gives name and grant, or ""),
 // from (first year), lead (who may lead), join (who may join).
@@ -40,26 +43,17 @@ local UNIONS = [
     // Add your own rows in the same shape.
 ]
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }      // 02_options, when present
-local function log(m) { try { println("[UNION] " + m) } catch (e) {} }
 local function st() { return I().store("unions", { bond = {}, joined = {}, asked = {}, names = {} }) }
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function rename(f, text) {
-    try { f.displayName = text; if (f.displayName == text) return true } catch (e) { log("rename: " + e) }
-    try { if (::game.runScriptCommand("rename_faction", f.name + ", \"" + text + "\"")) return true } catch (e) { log("rename: " + e) }
-    log(f.name + " could not be renamed")
-    return false
-}
 local function bound(a, b) {
     try {
         local c = ::Campaign.current()
         if (c.checkStance(::Enum.DiplomaticRelation.alliance, a, b)) return true
         return c.diplomacyWith(b.id, a.id).isProtectorate == true
-    } catch (e) { return false }
+    } catch (e) { missed(e); return false }
 }
 local function cost(m) { return CFG.flat + CFG.perTown * m.settlementCount }
 local function fits(a, b) {           // a may lead b
-    try { return ::dlvaGame.sameFaith(a, b) && a.settlementCount >= b.settlementCount * CFG.lead && bound(a, b) } catch (e) { return false }
+    try { return ::dlvaGame.sameFaith(a, b) && a.settlementCount >= b.settlementCount * CFG.lead && bound(a, b) } catch (e) { missed(e); return false }
 }
 
 // ---------------------------------------------------------------- the union itself
@@ -96,7 +90,7 @@ local function unite(row, lead, m, pay) {
     local towns = [], moved = 0, bill = cost(m), was = I().fname(m), where = -1
     for (local i = 0; i < m.settlementCount; i++) towns.append(m.settlement(i))
     if (towns.len() == 0) return false
-    try { where = towns[0].regionId } catch (e) {}
+    try { where = towns[0].regionId } catch (e) { missed(e) }
     foreach (k, s in towns) {
         if (k == towns.len() - 1) lords(m, lead)      // before the last town goes: a realm without land is gone
         if (handOver(s, lead)) moved++
@@ -104,9 +98,9 @@ local function unite(row, lead, m, pay) {
     if (moved == 0) { log(m.name + ": no town changed hands"); return false }
     if (pay) lead.money = lead.money - bill
     st().joined[m.name] <- lead.name
-    try { I().store("revival", { fell = {}, asked = {}, back = {} }).back[m.name] <- I().quarter() } catch (e) {}   // joined, not fallen
+    try { I().store("revival", { fell = {}, asked = {}, back = {} }).back[m.name] <- I().quarter() } catch (e) { missed(e) }   // joined, not fallen
     local whole = true
-    foreach (n in row.join) if (n != lead.name && !(n in st().joined && st().joined[n] == lead.name) && I().alive(byName(n))) whole = false
+    foreach (n in row.join) if (n != lead.name && !(n in st().joined && st().joined[n] == lead.name) && I().alive(factionByName(n))) whole = false
     local title = ""
     if (whole && row.name != "") {
         local made = false
@@ -123,11 +117,11 @@ local function find(id) { foreach (r in UNIONS) if (r.id == id) return r; return
 
 I().handle("union", {
     function accept(d) {
-        local row = find(d.row), a = I().factionById(d.fid), m = byName(d.member)
+        local row = find(d.row), a = I().factionById(d.fid), m = factionByName(d.member)
         if (row == null || !I().alive(a) || !I().alive(m) || !fits(a, m)) return
         if (a.money < cost(m)) { I().news("The treasury is short", "There is not enough gold to settle a union with " + I().fname(m) + ".", [a.id]); return }
         local yes = CFG.yesPct
-        try { yes += (::dlvaGame.regard(m, a) * 40).tointeger() } catch (e) {}
+        try { yes += (::dlvaGame.regard(m, a) * 40).tointeger() } catch (e) { missed(e) }
         if (I().roll100() < yes) {
             if (!unite(row, a, m, true)) I().news("The union fails", "The treaty with " + I().fname(m) + " could not be carried out. Your gold is not spent.", [a.id])
         } else I().news("The union is refused", "The lords of " + I().fname(m) + " will not give up their own crown. They remain your allies, and you may ask again in a few years.", [a.id])
@@ -138,11 +132,11 @@ I().handle("union", {
 local function step(q) {
     local S = st(), year = q / 4, p = I().player(), asked = false, done = false
     foreach (row in UNIONS) foreach (ln in row.lead) {
-        local a = byName(ln)
+        local a = factionByName(ln)
         if (!I().alive(a)) continue
         foreach (mn in row.join) {
             if (mn == ln) continue
-            local m = byName(mn), key = ln + ":" + mn
+            local m = factionByName(mn), key = ln + ":" + mn
             if (!I().alive(m) || !bound(a, m)) { if (key in S.bond) S.bond.$rawdelete(key); continue }
             if (!(key in S.bond)) S.bond[key] <- q
             if (year < row.from || q - S.bond[key] < CFG.bond || I().isPlayer(m) || !fits(a, m) || a.money < cost(m)) continue
@@ -152,13 +146,13 @@ local function step(q) {
                 I().ask("union", a.id, "Join crowns with " + I().fname(m) + "?",
                     I().fname(m) + " has stood beside you for years and shares your faith. Your council believes its lords would accept one ruler.\n\nAccept: offer " + cost(m) +
                     " florins for a union. They may refuse, and then you keep your gold.\nDecline: stay allies.", { row = row.id, fid = a.id, member = mn })
-            } else if (!done && wanted("ai_unions") && I().roll100() < CFG.aiPct) done = unite(row, a, m, true)
+            } else if (!done && switchedOn("ai_unions") && I().roll100() < CFG.aiPct) done = unite(row, a, m, true)
         }
     }
 }
 I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
 ::events.on("campaignMapLoaded", function(...) {
-    try { foreach (n, text in st().names) { local f = byName(n); if (f != null) rename(f, text) } } catch (e) { log("load: " + e) }
+    try { foreach (n, text in st().names) { local f = factionByName(n); if (f != null) rename(f, text) } } catch (e) { log("load: " + e) }
 })
 ::dlva_union_status <- function() {
     local out = "", q = I().quarter()
@@ -167,9 +161,9 @@ I().onQuarter(function(q) { try { step(q) } catch (e) { log("step: " + e) } })
     log(out); return out
 }
 ::dlva_union_force <- function(id, member) {
-    local row = find(id), m = byName(member)
+    local row = find(id), m = factionByName(member)
     if (row == null || !I().alive(m)) return "no such union or member"
-    foreach (n in row.lead) { local a = byName(n); if (n != member && I().alive(a)) return unite(row, a, m, false) ? "joined" : "failed, see the log" }
+    foreach (n in row.lead) { local a = factionByName(n); if (n != member && I().alive(a)) return unite(row, a, m, false) ? "joined" : "failed, see the log" }
     return "no living leader"
 }
 log("loaded: " + UNIONS.len() + " unions")

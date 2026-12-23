@@ -19,6 +19,9 @@
 // Console: sq ::dlva_foraging_status()   Log: "[FORAGE]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, isPlayer, logger, rightMod, turnNow } = require("dlva.lib")
+local log = logger("[FORAGE] ")
+local missed = catcher("[FORAGE] ")
 local CONFIG = {
     LIVE = false,
     MOD = null,                 // your mod folder name; null runs under any mod
@@ -38,25 +41,19 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[FORAGE] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function active() { return rightMod(CONFIG.MOD) }
 local function store() {
     if (!("dlvaForaging" in ::persistent)) ::persistent.dlvaForaging <- { land = {} }
     return ::persistent.dlvaForaging
 }
-local function turnNow() { try { return ::Campaign.current().turnNumber } catch (e) { return -1 } }
 local function outside(a) {
-    try { return !a.isNavy && a.transportingNavy == null && a.inSettlement() == null && a.inFort() == null } catch (e) { return false }
+    try { return !a.isNavy && a.transportingNavy == null && a.inSettlement() == null && a.inFort() == null } catch (e) { missed(e); return false }
 }
 local function income(s) {
     try {
         local t = s.stats()
         if (t != null && t.netIncome > 0) return t.netIncome
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return 0
 }
 // How many turns in a row this region has been foraged, before this one.
@@ -69,7 +66,7 @@ local function worn(key, now) {
 local function yieldOf(r, units, now) {
     local out = { gold = 0, goods = null, size = 1.0, waste = 0.0, row = worn("r" + r.id, now) }
     if (units < CONFIG.FULL_ARMY) out.size = units.tofloat() / CONFIG.FULL_ARMY
-    try { if (r.fertileTileCount > 0) out.waste = r.devastatedTileCount.tofloat() / r.fertileTileCount } catch (e) {}
+    try { if (r.fertileTileCount > 0) out.waste = r.devastatedTileCount.tofloat() / r.fertileTileCount } catch (e) { missed(e) }
     if (out.waste > 1.0) out.waste = 1.0
     local tired = 1.0 - CONFIG.WEAR * out.row
     if (units >= CONFIG.MIN_UNITS && tired > 0.0 && "dlvaStores" in getroottable() && ::dlvaStores.active()) {
@@ -95,7 +92,7 @@ local function purse(f, gold) {
 ::events.on("FactionTurnStart", function(e) {
     if (!active()) return
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f == null) return
     local rebels = f.name == "slave"
     // last turn's foraging has been paid by now

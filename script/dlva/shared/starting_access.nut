@@ -17,6 +17,10 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { campaign, catcher, factionByName, logger } = require("dlva.lib")
+local P = "[ACCESS] "
+local log = logger(P)
+local missed = catcher(P)
 local CONFIG = {
     LAST_TURN = 1,       // highest turn number that still counts as the start
     VASSALS = true,      // open borders between every vassal and its lord
@@ -33,15 +37,11 @@ local PACTS = [
 
 local WAR = 600         // FactionDiplomacy.state while at war
 local ALLIED = 0        // FactionDiplomacy.state while allied
-local P = "[ACCESS] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function camp() { try { return ::Campaign.current() } catch (e) { return null } }
-local function byName(n) { try { return camp().factionByName(n) } catch (e) { return null } }
-local function inPlay(f) { try { return f != null && f.settlementCount > 0 && f.name != "slave" } catch (e) { return false } }
-local function look(a, b) { try { return camp().diplomacyWith(a.id, b.id) } catch (e) { return null } }
-local function atWar(a, b) { local d = look(a, b); try { return d != null && d.state == WAR } catch (e) { return false } }
-local function flag(d, k) { try { return d != null && d[k] == true } catch (e) { return false } }
-local function allied(d) { try { return d != null && d.state == ALLIED } catch (e) { return false } }
+local function inPlay(f) { try { return f != null && f.settlementCount > 0 && f.name != "slave" } catch (e) { missed(e); return false } }
+local function look(a, b) { try { return campaign().diplomacyWith(a.id, b.id) } catch (e) { missed(e); return null } }
+local function atWar(a, b) { local d = look(a, b); try { return d != null && d.state == WAR } catch (e) { missed(e); return false } }
+local function flag(d, k) { try { return d != null && d[k] == true } catch (e) { missed(e); return false } }
+local function allied(d) { try { return d != null && d.state == ALLIED } catch (e) { missed(e); return false } }
 
 local function grant(a, b) {
     try {
@@ -54,12 +54,12 @@ local function grant(a, b) {
 }
 // true, false, or null when this build can't say
 local function trading(a, b) {
-    try { local v = look(a, b).hasTradeRights; return v == true || v == false ? v : null } catch (e) { return null }
+    try { local v = look(a, b).hasTradeRights; return v == true || v == false ? v : null } catch (e) { missed(e); return null }
 }
 local function trade(a, b) {
     if (!CONFIG.TRADE || trading(a, b) != false || trading(b, a) != false) return 0
     try {
-        camp().setStance(::Enum.DiplomaticRelation.trade, a, b)
+        campaign().setStance(::Enum.DiplomaticRelation.trade, a, b)
         if (trading(a, b) == true) return 1
         log(a.name + " and " + b.name + ": trade rights refused")
     } catch (e) { log("trade failed: " + e) }
@@ -71,8 +71,8 @@ local function pact(a, b) {
 }
 local function realms() {
     local out = [], n = 0
-    try { n = ::game.factionCount() } catch (e) {}
-    for (local i = 0; i < n; i++) { try { local f = ::game.faction(i); if (inPlay(f)) out.append(f) } catch (e) {} }
+    try { n = ::game.factionCount() } catch (e) { missed(e) }
+    for (local i = 0; i < n; i++) { try { local f = ::game.faction(i); if (inPlay(f)) out.append(f) } catch (e) { missed(e) } }
     return out
 }
 local function applyAll() {
@@ -85,15 +85,15 @@ local function applyAll() {
         ties++
         made += pact(a, b)
     }
-    foreach (p in PACTS) made += pact(byName(p[0]), byName(p[1]))
+    foreach (p in PACTS) made += pact(factionByName(p[0]), factionByName(p[1]))
     log(ties + " ties and " + PACTS.len() + " pacts read, " + made + " grants made")
 }
 
 local RUN = { turn = -1 }
 ::events.on("FactionTurnStart", function(e) {
-    if (CONFIG.MOD != null) { try { if (::game.modName() != CONFIG.MOD) return } catch (x) { return } }
+    if (CONFIG.MOD != null) { try { if (::game.modName() != CONFIG.MOD) return } catch (x) { missed(x); return } }
     local t = -1
-    try { t = camp().turnNumber } catch (x) { return }
+    try { t = campaign().turnNumber } catch (x) { missed(x); return }
     if (t == RUN.turn) return
     RUN.turn = t
     if (t <= CONFIG.LAST_TURN) try { applyAll() } catch (x) { log("failed: " + x) }
@@ -101,7 +101,7 @@ local RUN = { turn = -1 }
 // Console: sq ::dlva_access_probe()
 ::dlva_access_probe <- function() {
     foreach (p in PACTS) {
-        local a = byName(p[0]), b = byName(p[1])
+        local a = factionByName(p[0]), b = factionByName(p[1])
         try { log(p[0] + " / " + p[1] + ": " + a.hasMilitaryAccess(b) + " / " + b.hasMilitaryAccess(a) + ", trade " + trading(a, b)) } catch (e) { log(p[0] + " / " + p[1] + ": not in play") }
     }
     return "see system.log.txt"

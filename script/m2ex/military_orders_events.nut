@@ -43,6 +43,10 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { asText, atWar, catcher, counter, cultureOf, fname, has, isPlayer, logger, setCounter } = require("dlva.lib")
+local P = "[ORDERS] "
+local log = logger(P)
+local missed = catcher(P)
 local CONFIG = {
     TITLE = "The Military Orders",   // notice title when an event has none
     PIC = "POINTS",                  // notice picture when an event has none
@@ -87,48 +91,32 @@ local EVENTS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local P = "[ORDERS] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
 local function I() { return ::dlvaInc }
 
 // ---------------------------------------------------------------- game access
-local function fname(f) { try { return f.name } catch (e) { return null } }
 local function factionByName(name) {
     foreach (f in I().factions()) if (fname(f) == name) return f
     return null
 }
 local function faithOf(f) {
     if (f == null) return null
-    try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) {}
+    try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) { missed(e) }
     return null
 }
-local function cultureOf(f) {
-    if (f == null) return null
-    try { return ::game.cultureName(f.cultureId).tolower() } catch (e) {}
-    try { return ::game.cultureName(f.record.cultureId).tolower() } catch (e) {}
-    return null
-}
-local function has(arr, v) { if (arr == null || v == null) return false; foreach (x in arr) if (x == v) return true; return false }
 local function regionSettlement(name) { return I().settlementOf(I().region(name)) }
 local function regionOwner(name) {
     local st = regionSettlement(name)
-    if (st != null) try { return st.owner } catch (e) {}
-    try { return I().region(name).faction } catch (e) {}
+    if (st != null) try { return st.owner } catch (e) { missed(e) }
+    try { return I().region(name).faction } catch (e) { missed(e) }
     return null
 }
 local function townLabel(name) {
     local st = regionSettlement(name)
     if (st != null) {
-        try { local t = ::game.stratText(st.name); if (t != null && t != "") return t } catch (e) {}
+        try { local t = ::game.stratText(st.name); if (t != null && t != "") return t } catch (e) { missed(e) }
         return I().townName(st)
     }
     return name
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function atWar(a, b) {
-    try { local d = ::Campaign.current().diplomacyWith(a.id, b.id); if (d != null) return d.state == 600 } catch (e) {}
-    return false
 }
 // faction filter: { faiths = [...] } or { factions = [...] } or { cultures = [...] }; several keys must all match
 local function matches(f, by) {
@@ -144,19 +132,13 @@ local function console(verb, rest, confirm = null) {
     try {
         local said = ::game.runConsoleCommand(verb, rest); ran = true
         if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) {}
+    } catch (e) { missed(e) }
     if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { ran = false }
+    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { missed(e); ran = false }
     if (ran && (confirm == null || confirm())) return true
     log(verb + " " + rest + " did not take effect")
     return false
 }
-local function setCounter(name, v) {
-    try { ::game.setEventCounter(name, v); return } catch (e) {}
-    try { if (::game.runScriptCommand("set_event_counter", name + " " + v) != false) return } catch (e) {}
-    log("could not set " + name)
-}
-local function counter(n) { try { local v = ::game.eventCounter(n); return v == null ? 0 : v } catch (e) { return 0 } }
 
 // ---------------------------------------------------------------- conditions
 // returns null when a condition fails, else the town (region name) it matched, or "" for none
@@ -195,7 +177,7 @@ local function grant(g, force) {
     if (host == null) { log(g.faction + ": no AI host yet"); return null }
     local st = regionSettlement(host), giver = regionOwner(host)
     local sname = null
-    try { sname = st.name } catch (e) {}
+    try { sname = st.name } catch (e) { missed(e) }
     local moved = false
     try { moved = st.changeOwner(t, true) != false } catch (e) { log("changeOwner failed: " + e) }
     if (!moved && sname != null) moved = console("give_settlement", g.faction + " " + sname, @() fname(regionOwner(host)) == g.faction)
@@ -204,9 +186,9 @@ local function grant(g, force) {
     // a dormant faction wakes with no characters: give it a leader beside the town
     if ("leader" in g) {
         local L = g.leader, sx = null, sy = null, unit = -1, ctype = null
-        try { sx = st.tileX; sy = st.tileY } catch (e) {}
-        try { unit = ::units.indexOf(L[3]) } catch (e) {}
-        try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
+        try { sx = st.tileX; sy = st.tileY } catch (e) { missed(e) }
+        try { unit = ::units.indexOf(L[3]) } catch (e) { missed(e) }
+        try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
         local led = false
         if (sx != null && ctype != null) {
             foreach (d in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
@@ -221,7 +203,7 @@ local function grant(g, force) {
         if (foe != null && !spare && fname(foe) != g.faction) console("diplomatic_stance", g.faction + " " + fname(foe) + " war", @() atWar(t, foe))
     }
     if (giver != null && ("allyWithGiver" in g) && g.allyWithGiver) console("diplomatic_stance", g.faction + " " + fname(giver) + " alliance")
-    log(g.faction + " granted " + host + " by " + S(fname(giver)))
+    log(g.faction + " granted " + host + " by " + asText(fname(giver)))
     return host
 }
 
@@ -239,12 +221,12 @@ local function fire(ev, town) {
         while (at != null) { text = text.slice(0, at) + lbl + text.slice(at + 6); at = text.indexof("{town}") }
     }
     local rid = -1
-    try { if (town != null && town != "") rid = I().region(town).id } catch (e) {}
+    try { if (town != null && town != "") rid = I().region(town).id } catch (e) { missed(e) }
     I().chronicle(text, rid)
     local p = I().player()
     if (CONFIG.SHOW_TO_PLAYER && p != null) {
         local x = -1, y = -1
-        try { local r = I().region(town); x = r.settlementX; y = r.settlementY } catch (e) {}
+        try { local r = I().region(town); x = r.settlementX; y = r.settlementY } catch (e) { missed(e) }
         I().show(("pic" in ev) ? ev.pic : CONFIG.PIC, ("title" in ev) ? ev.title : CONFIG.TITLE, text, false, x, y, [p.id])
     }
     log("fired " + ev.id)
@@ -296,7 +278,7 @@ boot()
         log((I().done("order:" + ev.id) ? "FIRED   " : "waiting ") + ev.id + " (" + ev.year + ")")
         if ("when" in ev) foreach (c in ev.when) foreach (k in ["heldBy", "notHeldBy"]) if (k in c) foreach (r in c[k].regions) {
             local o = regionOwner(r)
-            log("    " + r + " -> " + (I().region(r) == null ? "REGION NOT FOUND" : townLabel(r) + " " + S(fname(o)) + " (" + S(faithOf(o)) + ")"))
+            log("    " + r + " -> " + (I().region(r) == null ? "REGION NOT FOUND" : townLabel(r) + " " + asText(fname(o)) + " (" + asText(faithOf(o)) + ")"))
         }
     }
     return "see system.log.txt"

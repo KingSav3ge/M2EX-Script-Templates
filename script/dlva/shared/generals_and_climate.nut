@@ -23,8 +23,10 @@
 // Console: sq ::dlva_climes_probe("england")   Log: "[CLIMES]".
 // ============================================================================
 
+let { catcher, logger, traitLevel } = require("dlva.lib")
 local P = "[CLIMES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local CLIME = { sandy_desert = "arid", rocky_desert = "arid", semi_arid = "arid", steppe = "steppe",
                 temperate_coniferous_forest = "cold", highland = "mountain", alpine = "mountain", tropical = "tropical" }
 local LABEL = { arid = "DLVA_Clime_Arid", steppe = "DLVA_Clime_Steppe", cold = "DLVA_Clime_Cold", mountain = "DLVA_Clime_Mountain", tropical = "DLVA_Clime_Tropical" }
@@ -39,64 +41,63 @@ local NAMES = {}
 local function climateName(i) {
     if (i in NAMES) return NAMES[i]
     local n = ""
-    try { n = ::game.climateName(i) } catch (e) {}
+    try { n = ::game.climateName(i) } catch (e) { missed(e) }
     NAMES[i] <- n
     return n
 }
 local function mountainGround(g) {
-    try { return g == ::Enum.StrategyGroundType.lowMountains || g == ::Enum.StrategyGroundType.highMountains } catch (e) { return false }
+    try { return g == ::Enum.StrategyGroundType.lowMountains || g == ::Enum.StrategyGroundType.highMountains } catch (e) { missed(e); return false }
 }
 local function climeAt(x, y) {
     local t = null
-    try { t = ::stratMap.tile(x, y) } catch (e) {}
+    try { t = ::stratMap.tile(x, y) } catch (e) { missed(e) }
     if (t == null) return null
     local g = -1
-    try { g = t.groundType } catch (e) {}
+    try { g = t.groundType } catch (e) { missed(e) }
     if (mountainGround(g)) return "mountain"
     local ci = -1
-    try { ci = t.climate } catch (e) {}
+    try { ci = t.climate } catch (e) { missed(e) }
     local n = climateName(ci)
     return (n in CLIME) ? CLIME[n] : null
 }
-local function tl(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { return 0 } }
 local function setTrait(r, t, want) {
-    local have = tl(r, t) > 0
-    if (want && !have) try { r.addTrait(t, 1) } catch (e) {}
-    else if (!want && have) try { r.removeTrait(t) } catch (e) {}
+    local have = traitLevel(r, t) > 0
+    if (want && !have) try { r.addTrait(t, 1) } catch (e) { missed(e) }
+    else if (!want && have) try { r.removeTrait(t) } catch (e) { missed(e) }
 }
 
 local function factionTurn(f) {
     local fn = ""
-    try { fn = f.name } catch (e) {}
+    try { fn = f.name } catch (e) { missed(e) }
     local native = []
     try {
         local cu = ::game.cultureName(f.cultureId).tolower()
         native = fn in FACTION_NATIVE ? FACTION_NATIVE[fn] : (cu in NATIVE ? NATIVE[cu] : [])
     } catch (e) { log("culture of " + fn + ": " + e) }
     local n = 0
-    try { n = f.characterCount } catch (e) {}
+    try { n = f.characterCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local c = null
-        try { c = f.character(i) } catch (e) {}
+        try { c = f.character(i) } catch (e) { missed(e) }
         if (c == null) continue
         local tn = ""
-        try { tn = c.typeName } catch (e) {}
+        try { tn = c.typeName } catch (e) { missed(e) }
         if (tn != "named character") continue
         local r = null
-        try { r = c.record } catch (e) {}
+        try { r = c.record } catch (e) { missed(e) }
         if (r == null) continue
         local child = false
-        try { child = r.isChild } catch (e) {}
+        try { child = r.isChild } catch (e) { missed(e) }
         if (child) continue
         local inTown = false
-        try { inTown = c.settlement != null } catch (e) {}
+        try { inTown = c.settlement != null } catch (e) { missed(e) }
         local cl = null
-        if (!inTown) try { cl = climeAt(c.x, c.y) } catch (e) {}
+        if (!inTown) try { cl = climeAt(c.x, c.y) } catch (e) { missed(e) }
         foreach (k, lab in LABEL) setTrait(r, lab, cl == k)
-        foreach (k in native) if (tl(r, ACCLIM[k]) < 1) try { r.addTrait(ACCLIM[k], 1) } catch (e) {}
+        foreach (k in native) if (traitLevel(r, ACCLIM[k]) < 1) try { r.addTrait(ACCLIM[k], 1) } catch (e) { missed(e) }
         local cmd = false
-        try { cmd = c.army != null } catch (e) {}
-        local a = (cl == null) ? -1 : tl(r, ACCLIM[cl])
+        try { cmd = c.army != null } catch (e) { missed(e) }
+        local a = (cl == null) ? -1 : traitLevel(r, ACCLIM[cl])
         setTrait(r, "DLVA_Clime_Familiar", cmd && a >= 2)
         setTrait(r, "DLVA_Clime_Hardship", cmd && a == 0)
     }
@@ -104,17 +105,17 @@ local function factionTurn(f) {
 
 ::events.on("FactionTurnStart", function(e) {
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f != null) try { factionTurn(f) } catch (x) { log("turn: " + x) }
 })
 ::dlva_climes_probe <- function(name) {
     local c = null
-    try { c = ::Campaign.current() } catch (e) {}
+    try { c = ::Campaign.current() } catch (e) { missed(e) }
     if (c == null) return
     local f = c.factionByName(name); if (f == null) { log("no faction " + name); return }
     for (local i = 0; i < f.characterCount; i++) {
         local ch = f.character(i)
-        try { log(ch.record.fullName + " @" + ch.x + "," + ch.y + " clime " + climeAt(ch.x, ch.y) + " climate " + climateName(::stratMap.tile(ch.x, ch.y).climate)) } catch (e) {}
+        try { log(ch.record.fullName + " @" + ch.x + "," + ch.y + " clime " + climeAt(ch.x, ch.y) + " climate " + climateName(::stratMap.tile(ch.x, ch.y).climate)) } catch (e) { missed(e) }
     }
 }
 log("loaded")

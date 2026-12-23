@@ -42,6 +42,10 @@
 //   The example rows are still the Medieval II ones: replace them with your Rome campaign's.
 // ============================================================================
 require("dlva.game_core")
+let { campaign, capitalOf, catcher, factionByName, isRebel, logger, money, relate, setCounter } = require("dlva.lib")
+local P = "[STORY] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
 // ======================================================================== MODDER DATA
@@ -107,25 +111,19 @@ local MILESTONES = [
 ]
 // ==================================================================== END MODDER DATA
 
-local P = "[STORY] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("stories", { due = {}, cityFaith = {}, flags = {}, baseline = {} }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function Q(p) { return p[0] * 4 + p[1] }
 local NEVER = 999999
 
-local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
-local function live(n) { local f = byName(n); return f != null && I().alive(f) ? f : null }
+local function live(n) { local f = factionByName(n); return f != null && I().alive(f) ? f : null }
 local function town(rn) { return I().settlementOf(I().region(rn)) }
-local function ownerOf(rn) { local s = town(rn); if (s == null) return null; try { return s.owner } catch (e) { return null } }
-local function holds(f, rn) { local o = ownerOf(rn); try { return f != null && o != null && o.id == f.id } catch (e) { return false } }
+local function ownerOf(rn) { local s = town(rn); if (s == null) return null; try { return s.owner } catch (e) { missed(e); return null } }
+local function holds(f, rn) { local o = ownerOf(rn); try { return f != null && o != null && o.id == f.id } catch (e) { missed(e); return false } }
 local function label(rn) { local s = town(rn); return s == null ? rn : I().townName(s) }
-local function rid(rn) { local s = town(rn); try { return s == null ? -1 : s.regionId } catch (e) { return -1 } }
-local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
+local function rid(rn) { local s = town(rn); try { return s == null ? -1 : s.regionId } catch (e) { missed(e); return -1 } }
+local function faith(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { missed(e); return "" } }
 local function group(f) { local n = faith(f); return n in GROUPS ? GROUPS[n] : "other" }
-local function isSlave(f) { try { return f != null && f.name == "slave" } catch (e) { return false } }
-local function money(f) { try { return f.money } catch (e) { return 0 } }
 local function pay(f, n) { if (f != null) { try { f.money = f.money + n } catch (e) { log("money failed: " + e) } } }
 local function storyOf(id) { foreach (s in STORIES) if (s.id == id) return s; return null }
 local function opt(t, k, d) { return k in t ? t[k] : d }
@@ -142,27 +140,15 @@ local function stand(a, b, by) {
             if (s == null) continue
             s = s + by
             ::dlvaGame.setRegard(pair[0], pair[1], s > 1.0 ? 1.0 : (s < -1.0 ? -1.0 : s))
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
 }
-local function stance(a, b, kind) {
-    try {
-        local R = ::Enum.DiplomaticRelation
-        return campaign().setStance(kind == "war" ? R.war : (kind == "alliance" ? R.alliance : R.peace), a, b)
-    } catch (e) { log("stance " + kind + " failed: " + e) }
-    return false
-}
-local function unrest(rn, n) { local s = town(rn); if (s != null) { try { ::dlvaGame.addUnrest(s, n) } catch (e) {} } }
-local function shiftFaith(f, from, to, pct) { try { ::dlvaGame.shiftFaith(f, from, to, pct) } catch (e) {} }     // on Rome: needs beliefs (descr_beliefs.txt)
-local function capitalOf(f) {
-    try { if (f.capital != null) return f.capital } catch (e) {}
-    try { return f.settlement(0) } catch (e) {}
-    return null
-}
+local function unrest(rn, n) { local s = town(rn); if (s != null) { try { ::dlvaGame.addUnrest(s, n) } catch (e) { missed(e) } } }
+local function shiftFaith(f, from, to, pct) { try { ::dlvaGame.shiftFaith(f, from, to, pct) } catch (e) { missed(e) } }     // on Rome: needs beliefs (descr_beliefs.txt)
 local function troops(f, rn, list) {
     local s = rn != "" && holds(f, rn) ? town(rn) : capitalOf(f), n = 0, a = null
     if (s == null) return 0
-    try { a = s.army } catch (e) {}
+    try { a = s.army } catch (e) { missed(e) }
     if (a == null) { try { a = s.createGarrisonArmy() } catch (e) { log("garrison failed: " + e) } }
     if (a == null) return 0
     foreach (u in list) { try { if (a.createUnit(u, 1, 0, 0, -1) != null) n++ } catch (e) { log("unit " + u + " failed: " + e) } }
@@ -175,14 +161,14 @@ local function fieldArmy(f, rn, who, age, family, units) {
     local s = town(rn)
     if (f == null || s == null || units.len() == 0) return null
     local idx = -1, sub = 0, ctype = 7, army = null
-    try { idx = ::units.indexOf(units[0]) } catch (e) {}
+    try { idx = ::units.indexOf(units[0]) } catch (e) { missed(e) }
     if (idx == null || idx < 0) { log("no unit " + units[0]); return null }
-    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
-    if (isSlave(f)) { try { if (s.subFactionId >= 0) sub = s.subFactionId } catch (e) {} }
+    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
+    if (isRebel(f)) { try { if (s.subFactionId >= 0) sub = s.subFactionId } catch (e) { missed(e) } }
     foreach (d in RING) {
         if (army != null) break
         local x = s.tileX + d[0], y = s.tileY + d[1]
-        try { if (!::game.isTileFree(x, y) || ::game.tileRegionId(x, y) != s.regionId) continue } catch (e) { continue }
+        try { if (!::game.isTileFree(x, y) || ::game.tileRegionId(x, y) != s.regionId) continue } catch (e) { missed(e); continue }
         try { army = f.spawnArmy(who[0], who[1], ctype, "", "", x, y, age, family, sub, idx, 2, 0, 0, -1) } catch (e) { log("army failed: " + e) }
     }
     if (army == null) { log("no army could be placed at " + label(rn)); return null }
@@ -190,14 +176,10 @@ local function fieldArmy(f, rn, who, age, family, units) {
     return army
 }
 local function rebels(rn, units) {
-    local a = fieldArmy(byName("slave"), rn, ["Primus", ""], 40, false, units)
+    local a = fieldArmy(factionByName("slave"), rn, ["Primus", ""], 40, false, units)
     if (a == null) { unrest(rn, 4); return false }        // no room for an army: the town riots instead
     try { a.besiegeSettlement(town(rn), false) } catch (e) { log("siege order failed: " + e) }
     return true
-}
-local function setCounter(name, v) {
-    try { if (::game.setEventCounter(name, v) != false) return } catch (e) {}
-    try { ::game.runScriptCommand("set_event_counter", name + " " + v) } catch (e) { log("counter " + name + " failed") }
 }
 
 // ---------------------------------------------------------------- telling
@@ -223,16 +205,16 @@ local run = null
 run = function(f, list) {
     foreach (x in list) {
         try {
-            local to = ("to" in x) && x.fx != "town" ? byName(x.to) : f, k = x.fx
+            local to = ("to" in x) && x.fx != "town" ? factionByName(x.to) : f, k = x.fx
             if (k == "money") pay(to, x.n)
             else if (k == "unrest") unrest(x.region, x.n)
             else if (k == "faithShift") { if (f != null) shiftFaith(f, x.from, x.into, x.pct) }
             else if (k == "standing") { foreach (n in x.with) stand(f, live(n), x.by) }
-            else if (k == "stance") { local o = live(x.with); if (o != null && f != null) stance(f, o, x.kind) }
+            else if (k == "stance") { local o = live(x.with); if (o != null && f != null) relate(f, o, x.kind) }
             else if (k == "troops") troops(to, opt(x, "region", ""), x.units)
             else if (k == "army") fieldArmy(to, x.region, x.who, opt(x, "age", 30), false, x.units)
             else if (k == "rebels") rebels(x.region, x.units)
-            else if (k == "town") { local s = town(x.region), w = byName(x.to); if (s != null && w != null) s.changeOwner(w, true) }
+            else if (k == "town") { local s = town(x.region), w = factionByName(x.to); if (s != null && w != null) s.changeOwner(w, true) }
             else if (k == "counter") setCounter(x.name, x.value)
             else if (k == "flag") st().flags[x.key] <- x.value
             else if (k == "later") st().due[x.story] <- ("at" in x ? Q(x.at) : I().quarter() + x.quarters)
@@ -299,14 +281,14 @@ local function handlers() {
 local function crusades(q) {
     if (ROME) return            // Rome has no crusades
     local c = null
-    try { c = campaign().crusade } catch (e) {}
+    try { c = campaign().crusade } catch (e) { missed(e) }
     if (c == null) return
     foreach (k in CRUSADE_CALLS) {
         if (q < Q(k.from) || q > Q(k.until) || I().done("story:" + k.id)) continue
         local o = ownerOf(k.target), t = town(k.target)
         if (o == null || t == null || k.heldByFaiths.indexof(faith(o)) == null || live(k.caller) == null) continue
         local idle = false
-        try { idle = c.target == null } catch (e) {}
+        try { idle = c.target == null } catch (e) { missed(e) }
         if (!idle) continue
         local ok = false
         try { ok = c.start(t, 8, null) } catch (e) { log("crusade refused: " + e) }
@@ -317,7 +299,7 @@ local function cities(q) {
     local seen = st().cityFaith
     foreach (c in CITIES) {
         local o = ownerOf(c.region)
-        if (o == null || isSlave(o)) continue
+        if (o == null || isRebel(o)) continue
         local g = group(o)
         if (!(c.region in seen)) { seen[c.region] <- g; continue }
         if (seen[c.region] == g) continue
@@ -381,9 +363,9 @@ boot()
     foreach (k in CRUSADE_CALLS) { regs.append(k.target); facs.append(k.caller) }
     foreach (c in CITIES) regs.append(c.region)
     foreach (m in MILESTONES) { foreach (r in m.regions) regs.append(r); foreach (u in m.units) units.append(u) }
-    foreach (n in facs) if (byName(n) == null) { bad++; log("NOT FOUND faction " + n) }
+    foreach (n in facs) if (factionByName(n) == null) { bad++; log("NOT FOUND faction " + n) }
     foreach (r in regs) if (town(r) == null) { bad++; log("NOT FOUND town for region " + r) }
-    foreach (u in units) { local i = -1; try { i = ::units.indexOf(u) } catch (e) {} if (i == null || i < 0) { bad++; log("NOT FOUND unit " + u) } }
+    foreach (u in units) { local i = -1; try { i = ::units.indexOf(u) } catch (e) { missed(e) } if (i == null || i < 0) { bad++; log("NOT FOUND unit " + u) } }
     foreach (k, v in st().flags) log("flag " + k + " = " + v)
     foreach (k, v in st().due) if (v != NEVER) log("waiting " + k + " until " + I().label(v))
     local out = bad + " bad names; now " + I().label(I().quarter())
@@ -393,7 +375,7 @@ boot()
 ::dlva_stories_force <- function(id) {
     local s = storyOf(id)
     if (s == null) return "no such story"
-    local f = byName(s.faction)
+    local f = factionByName(s.faction)
     if (f == null) return "no faction " + s.faction
     fire(s, f)
     return s.kind == "card" && I().isPlayer(f) ? "queued: end the turn" : "fired, see system.log.txt"

@@ -26,6 +26,9 @@
 //   Page: Goods under Ledger (what your towns gave last turn). Option "goods".
 // Console: sq ::dlva_goods_status()   Log: "[GOODS]".
 // ============================================================================
+let { catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[GOODS] ")
+local missed = catcher("[GOODS] ")
 local CFG = { fish = 0.003, fishMost = 2, luxury = 6, cloth = 3, mint = 5, frames = 60, rowH = 50 }
 local KIND = {
     fish = "fish", wine = "wine",
@@ -35,8 +38,6 @@ local KIND = {
 }
 local function I() { return ::dlvaInc }
 local function K() { return ::dlvaUI.kit }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[GOODS] " + m) } catch (e) {} }
 local told = {}
 local function tell(k, m) { if (!(k in told)) { told[k] <- true; log(m) } }
 local last = { towns = [], gold = 0, owner = -1, q = -1 }     // the player's towns last turn, for the page
@@ -52,29 +53,29 @@ local function typeOf(res) {
 local function yieldOf(s) {
     local out = { gold = 0, grow = 0, calm = false, names = [] }, fish = 0
     local n = 0
-    try { n = s.resourceCount } catch (e) { return out }
+    try { n = s.resourceCount } catch (e) { missed(e); return out }
     for (local i = 0; i < n; i++) {
         local res = null
-        try { res = s.resource(i) } catch (e) {}
+        try { res = s.resource(i) } catch (e) { missed(e) }
         if (res == null) continue
         local t = typeOf(res)
         if (!(t in KIND)) continue
         local kind = KIND[t], v = 0
-        try { v = res.value } catch (e) {}
+        try { v = res.value } catch (e) { missed(e) }
         if (kind == "fish") { if (fish < CFG.fishMost) { fish++; out.names.append(t) } }
         else if (kind == "wine") { out.calm = true; out.names.append(t) }
-        else if (kind == "mint") { local built = false; try { built = res.mineBuilt } catch (e) {} if (built) { out.gold += v * CFG.mint; out.names.append(t + " (mint)") } }
+        else if (kind == "mint") { local built = false; try { built = res.mineBuilt } catch (e) { missed(e) } if (built) { out.gold += v * CFG.mint; out.names.append(t + " (mint)") } }
         else {
             local blocked = false
-            try { blocked = s.tradeBlocked } catch (e) {}
+            try { blocked = s.tradeBlocked } catch (e) { missed(e) }
             if (!blocked) { out.gold += v * (kind == "luxury" ? CFG.luxury : CFG.cloth); out.names.append(t) }
         }
     }
-    try { out.grow = (s.population * CFG.fish * fish).tointeger() } catch (e) {}
+    try { out.grow = (s.population * CFG.fish * fish).tointeger() } catch (e) { missed(e) }
     return out
 }
 local function step(q) {
-    if (!wanted("goods")) return
+    if (!switchedOn("goods")) return
     local p = I().player(), mine = [], mineGold = 0
     foreach (f in I().factions()) {
         if (!I().alive(f)) continue
@@ -101,7 +102,7 @@ local function draw(a) {
     local k = K(), f = I().player()
     if (f == null) return
     k.label("Fish feeds growth, wine calms unrest, luxuries and cloth pay dues, and a gold or silver mine strikes coin.", a.x, a.y, a.w, 26, 15, k.C.muted, -1)
-    if (!wanted("goods")) { k.label("Goods of the land are switched off in Options.", a.x, a.y + 30, a.w, 24, 15, k.C.warn, -1); return }
+    if (!switchedOn("goods")) { k.label("Goods of the land are switched off in Options.", a.x, a.y + 30, a.w, 24, 15, k.C.warn, -1); return }
     if (last.owner != f.id || last.q < 0) { k.label("Your towns' goods are counted at the end of each turn.", a.x, a.y + 30, a.w, 24, 15, k.C.body, -1); return }
     k.label("Last turn your goods brought " + last.gold + " florins.", a.x, a.y + 30, a.w, 24, 16, k.C.gold, -1)
     local R = last.towns, top = a.y + 66, h = a.h - 66, rowH = CFG.rowH

@@ -15,11 +15,13 @@
 // Console: sq ::dlva_minimap_zoom()   zoom in one step now
 // Log: "[MINIMAP]".
 // ============================================================================
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[MINIMAP] ")
+local missed = catcher("[MINIMAP] ")
 local STEPS = 1         // presses of "+"; 0 turns the module off
 local SETTLE = 10       // map ticks to wait once the button is on screen
 local GIVE_UP = 3000    // map ticks before it stops looking
 
-local function log(m) { try { println("[MINIMAP] " + m) } catch (e) {} }
 
 local state = { armed = STEPS > 0, ticks = 0, seen = 0 }
 
@@ -27,7 +29,7 @@ local function zoomButton() {
     try {
         local e = ::ui.element("radar_zoom_in_button")
         if (e != null && e.valid == true && e.width > 0) return e
-    } catch (x) {}
+    } catch (x) { missed(x) }
     return null
 }
 

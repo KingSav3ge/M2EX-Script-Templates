@@ -41,9 +41,11 @@
 // Log lines start with "[ARMIES]".
 // ============================================================================
 
-local PREFIX = "[ARMIES] "
-local function am_log(m) { println(PREFIX + m) }
 
+let { catcher, fname, get, hash, isPlayer, listen, logger, num, openCampaign, truthy, turnNow, warner } = require("dlva.lib")
+local PREFIX = "[ARMIES] "
+local am_log = logger(PREFIX)
+local missed = catcher(PREFIX)
 local DATA = {
     "eras":[{"from":0,"name":"early","to":1250},{"from":1250,"name":"high","to":1400},{"from":1400,"name":"late","to":9999}],
     // One entry per realm. type: its behaviour (a word of type_groups), play and play2: how it likes to fight (words of w_play),
@@ -314,50 +316,28 @@ foreach (nm, fd in DATA.factions) {
 local am = { ready = false, warned = {}, active = {}, since = {}, role_of = {}, era_at = {}, skip_at = {}, fund = {}, fleet = {}, opts = {}, vships = {}, vport = {}, nskip_at = {}, nlog_at = {}, dry = S.dry_run, fdry = "fleets_dry" in S ? S.fleets_dry : S.dry_run, shipt = {}, bias_ok = null, cls = null }
 
 // ---------------------------------------------------------------- helpers (same patterns as ai_personalities)
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function truthy(v) { return v == true || v == 1 }
-local function warn_once(key, m) { if (key in am.warned) return; am.warned[key] <- true; am_log(m) }
-local function fname(f) {
-    if (f == null) return null
-    try { local v = f.name; if (typeof v == "string" && v.len() > 0) return v } catch (e) {}
-    return null
-}
-local function is_player(f) { return truthy(get(f, "isPlayerControlled")) }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
-local function enumv(tbl, name, fallback) { try { return ::Enum[tbl][name] } catch (e) {} return fallback }
+local warn_once = warner(PREFIX)
+local function enumv(tbl, name, fallback) { try { return ::Enum[tbl][name] } catch (e) { missed(e) } return fallback }
 local function bridge(n) {
-    try { local t = getroottable()["game"]; if (n in t) return [t, t[n]] } catch (e) {}
+    try { local t = getroottable()["game"]; if (n in t) return [t, t[n]] } catch (e) { missed(e) }
     return null
 }
 local function counter_get(name) {
     foreach (n in ["getEventCounter", "eventCounter"]) {
         local b = bridge(n)
         if (b == null) continue
-        try { local v = b[1].call(b[0], name); return v == null ? 0 : v.tointeger() } catch (e) {}
+        try { local v = b[1].call(b[0], name); return v == null ? 0 : v.tointeger() } catch (e) { missed(e) }
     }
     return 0
 }
-local function turn_now() {
-    local c = camp()
-    foreach (k in ["turnNumber", "currentTurn", "turn"]) { local v = get(c, k); if (v != null) return num(v, 0.0).tointeger() }
-    return 0
-}
-local function year_now() { local c = camp(); return num(get(c, "year"), 1080.0).tointeger() }
+local function year_now() { local c = openCampaign(); return num(get(c, "year"), 1080.0).tointeger() }
 local function era_name(y) {
     foreach (e in DATA.eras) if (y >= e.from && y < e.to) return e.name
     return DATA.eras[DATA.eras.len() - 1].name
 }
 
 // ---------------------------------------------------------------- unit roles (same nine roles as the roster audit)
-local function has_attr(t, a) { try { return t.hasAttribute(a) == true } catch (e) {} return false }
+local function has_attr(t, a) { try { return t.hasAttribute(a) == true } catch (e) { missed(e) } return false }
 local function role_of_type(t) {
     if (t == null) return null
     local idx = get(t, "index")
@@ -384,7 +364,7 @@ local function role_of_type(t) {
 local function slot_role(slot) {
     if ("role" in slot && slot.role != null) return slot.role
     local t = null
-    try { t = ::units.get(slot.type) } catch (e) {}
+    try { t = ::units.get(slot.type) } catch (e) { missed(e) }
     return role_of_type(t)
 }
 
@@ -438,11 +418,6 @@ local function template_weight(tp, p, y) {
     if (tp.start && y < S.start_until) w *= S.start_bonus                                 // start templates lead early
     return w
 }
-local function hash(s) {   // as ai_personalities: deterministic, so a reload picks the same template
-    local h = 2166136261
-    for (local i = 0; i < s.len(); i++) h = ((h ^ s[i]) * 16777619) & 0x7fffffff
-    return h
-}
 // a weighted draw among the faction's core templates, seeded by faction and stick period: the personality
 // shifts the odds (a conqueror fields its siege army more often), and the faction rotates its signature armies
 local function pick_core(nm, p, period) {
@@ -488,12 +463,12 @@ local function land_roles(f) {
     local n = num(get(f, "armyCount"), 0.0).tointeger()
     for (local i = 0; i < n; i++) {
         local a = null
-        try { a = f.army(i) } catch (e) { continue }
+        try { a = f.army(i) } catch (e) { missed(e); continue }
         if (a == null) continue
         local u = num(get(a, "unitCount"), 0.0).tointeger()
         for (local j = 0; j < u; j++) {
             local unit = null
-            try { unit = a.unit(j) } catch (e) { continue }
+            try { unit = a.unit(j) } catch (e) { missed(e); continue }
             local r = role_of_type(get(unit, "type"))
             if (r == null || r == "general") continue
             if (r == "naval") { ships++; continue }
@@ -533,10 +508,10 @@ local function is_castle(s) { return truthy(get(s, "isCastle")) }
 local function castle_share(f) {
     local n = num(get(f, "settlementCount"), 0.0).tointeger(), c = 0
     if (n == 0) return null
-    for (local i = 0; i < n; i++) { local s = null; try { s = f.settlement(i) } catch (e) { continue } if (s != null && is_castle(s)) c++ }
+    for (local i = 0; i < n; i++) { local s = null; try { s = f.settlement(i) } catch (e) { missed(e); continue } if (s != null && is_castle(s)) c++ }
     return c.tofloat() / n
 }
-local function besieged(s) { try { return s.siege(0) != null } catch (e) {} return false }
+local function besieged(s) { try { return s.siege(0) != null } catch (e) { missed(e) } return false }
 
 // ---------------------------------------------------------------- recruiting toward a template
 local function pool_available(s, t) {
@@ -544,7 +519,7 @@ local function pool_available(s, t) {
     local n = num(get(s, "recruitPoolCount"), 0.0).tointeger()
     for (local l = 0; l < n; l++) {
         local p = null
-        try { p = s.recruitPool(l) } catch (e) { continue }
+        try { p = s.recruitPool(l) } catch (e) { missed(e); continue }
         if (p != null && get(p, "unitTypeIndex") == idx) return num(get(p, "available"), 0.0)
     }
     return n == 0 ? 1.0 : 0.0     // no pool data: leave the decision to queueRecruitmentOption
@@ -580,14 +555,14 @@ local function options_of(s) {
         local n = num(get(s, "recruitPoolCount"), 0.0).tointeger()
         for (local l = 0; l < n; l++) {
             local t = null
-            try { t = ::units.at(s.recruitPool(l).unitTypeIndex); if (!t.hasOwnership(owner)) continue } catch (e) { continue }
+            try { t = ::units.at(s.recruitPool(l).unitTypeIndex); if (!t.hasOwnership(owner)) continue } catch (e) { missed(e); continue }
             out.append({ i = null, type = t, name = get(t, "name"), cost = num(get(t, "recruitCost"), 0.0).tointeger() })
         }
     } else {
         local opts = get(s, "recruitmentOptions"), n = opts == null ? 0 : num(get(opts, "count"), 0.0).tointeger()
         for (local i = 0; i < n; i++) {
             local o = null
-            try { o = s.recruitmentOption(i) } catch (e) { continue }
+            try { o = s.recruitmentOption(i) } catch (e) { missed(e); continue }
             local t = get(o, "unitType")
             if (t == null || num(get(o, "agentType"), -1.0) >= 0) continue
             out.append({ i = i, type = t, name = get(t, "name"), cost = num(get(o, "cost"), 0.0).tointeger() })
@@ -599,7 +574,7 @@ local function options_of(s) {
 // live only: the list index of a unit chosen from the pools
 local function option_index(s, name) {
     local opts = get(s, "recruitmentOptions"), n = opts == null ? 0 : num(get(opts, "count"), 0.0).tointeger()
-    for (local i = 0; i < n; i++) { try { if (get(get(s.recruitmentOption(i), "unitType"), "name") == name) return i } catch (e) {} }
+    for (local i = 0; i < n; i++) { try { if (get(get(s.recruitmentOption(i), "unitType"), "name") == name) return i } catch (e) { missed(e) } }
     return null
 }
 local function option_for(s, tp, role, st) {
@@ -676,7 +651,7 @@ local function log_skip(nm, turn, st) {
 // ---------------------------------------------------------------- fleets
 // Faction.hasSeaAccess reads false for every faction , so the coast
 // is read from the settlements themselves: a port, or a region with sea connections.
-local function region_of(s) { try { return ::stratMap.region(s.regionId) } catch (e) {} return null }
+local function region_of(s) { try { return ::stratMap.region(s.regionId) } catch (e) { missed(e) } return null }
 local function has_port(s) { return truthy(get(s, "hasPort")) || get(s, "port") != null }
 local function is_ship(t) { return t != null && (get(t, "category") == enumv("UnitCategory", "ship", 4) || role_of_type(t) == "naval") }
 // the ships a settlement offers now: [option index, cost, name, upkeep, pool ready]
@@ -694,13 +669,13 @@ local function queue_split(s) {
     local n = num(get(s, "recruitmentQueueCount"), 0.0).tointeger(), ships = 0
     for (local i = 0; i < n; i++) {
         local q = null
-        try { q = s.queuedRecruitment(i) } catch (e) { continue }
+        try { q = s.queuedRecruitment(i) } catch (e) { missed(e); continue }
         if (is_ship(get(q, "unitType"))) ships++
     }
     return [n - ships, ships]
 }
 local function at_war(f, other) {
-    try { local d = camp().diplomacyWith(f.id, other.id); return d != null && d.state == 600 } catch (e) { warn_once("war", "diplomacyWith not readable: " + e) }
+    try { local d = openCampaign().diplomacyWith(f.id, other.id); return d != null && d.state == 600 } catch (e) { warn_once("war", "diplomacyWith not readable: " + e) }
     return false
 }
 // what the sea means to this faction: port towns, coastal share, ships on order, enemies across the water
@@ -709,7 +684,7 @@ local function coast_of(f, nm) {
     local n = num(get(f, "settlementCount"), 0.0).tointeger()
     for (local i = 0; i < n; i++) {
         local s = null
-        try { s = f.settlement(i) } catch (e) { continue }
+        try { s = f.settlement(i) } catch (e) { missed(e); continue }
         if (s == null) continue
         c.towns++
         local r = region_of(s), links = num(get(r, "seaConnectedCount"), 0.0).tointeger()
@@ -723,14 +698,14 @@ local function coast_of(f, nm) {
             try {
                 local o = ::stratMap.region(r.seaConnected(k).regionId).faction, on = fname(o)
                 if (on != null && on != nm && on != "slave") owners[on] <- o
-            } catch (e) {}
+            } catch (e) { missed(e) }
         }
     }
     foreach (on, o in owners) if (at_war(f, o)) {
         c.seaWar = true
-        try { if (!f.isNeighbourFaction(o.id)) c.overseas = true } catch (e) {}
+        try { if (!f.isNeighbourFaction(o.id)) c.overseas = true } catch (e) { missed(e) }
     }
-    try { if (truthy(f.ai.ltgd.planningNavalInvasion)) c.overseas = true } catch (e) {}
+    try { if (truthy(f.ai.ltgd.planningNavalInvasion)) c.overseas = true } catch (e) { missed(e) }
     return c
 }
 // 0 (no port) to 1 (lives by the sea): the faction's built-in character, raised by the share of its towns with a port
@@ -744,7 +719,7 @@ local function naval_score(nm, p, c) {
 }
 local function full_stacks(f) {
     local n = num(get(f, "armyCount"), 0.0).tointeger(), k = 0
-    for (local i = 0; i < n; i++) { local a = null; try { a = f.army(i) } catch (e) { continue } if (!truthy(get(a, "isNavy")) && num(get(a, "unitCount"), 0.0) >= S.nav_stack) k++ }
+    for (local i = 0; i < n; i++) { local a = null; try { a = f.army(i) } catch (e) { missed(e); continue } if (!truthy(get(a, "isNavy")) && num(get(a, "unitCount"), 0.0) >= S.nav_stack) k++ }
     return k
 }
 local function fleet_target(f, score, c) {
@@ -875,7 +850,7 @@ local function top_up(f, nm, p, tp, turn, sea) {
     local n = num(get(f, "settlementCount"), 0.0).tointeger()
     for (local i = 0; i < n && queued < S.max_queue_faction; i++) {
         local s = null
-        try { s = f.settlement(i) } catch (e) { continue }
+        try { s = f.settlement(i) } catch (e) { missed(e); continue }
         if (s == null) continue
         if (queue_split(s)[0] >= S.max_queue_depth) { st.queue_full++; continue }   // a ship on order does not block the army
         local use = tp, why = tp == null ? null : tp.id
@@ -927,7 +902,7 @@ local function class_of_role(r) {
 }
 local function steer_bias(pai) {
     local f = get(get(pai, "aiFaction"), "faction"), nm = fname(f)
-    if (nm == null || !(nm in am.active) || am.active[nm] == null || is_player(f)) return
+    if (nm == null || !(nm in am.active) || am.active[nm] == null || isPlayer(f)) return
     local ts = template_shares(am.active[nm])
     if (ts.total == 0) return
     local even = 1.0 / 8.0
@@ -946,7 +921,7 @@ local function steer_bias(pai) {
 // while the fleet is short of its target, the engine's own recruiting and port building lean to the sea as well
 local function steer_naval(pai) {
     local f = get(get(pai, "aiFaction"), "faction"), nm = fname(f)
-    if (nm == null || !(nm in am.fleet) || is_player(f)) return
+    if (nm == null || !(nm in am.fleet) || isPlayer(f)) return
     local fl = am.fleet[nm], k = class_of_role("naval")
     if (k == null || fl.have >= fl.want) return
     local m = 1.0 + fl.score * S.nav_bias
@@ -957,8 +932,8 @@ local function steer_naval(pai) {
 // ---------------------------------------------------------------- turn
 local function on_turn(f) {
     local nm = fname(f)
-    if (nm == null || is_player(f) || !(nm in DATA.factions)) return
-    local turn = turn_now()
+    if (nm == null || isPlayer(f) || !(nm in DATA.factions)) return
+    local turn = turnNow()
     am.opts = {}
     local p = personality(nm)
     p.castle <- castle_share(f)
@@ -968,11 +943,10 @@ local function on_turn(f) {
     top_up(f, nm, p, tp, turn, sea)
 }
 local function init() {
-    if (camp() == null) return
+    if (openCampaign() == null) return
     am.ready = true
 }
 
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { am_log("events.on(" + name + ") failed: " + e) } }
 listen("campaignMapLoaded", @(...) init())
 listen("unloadCampaign", function(...) { am.ready = false; am.active = {}; am.since = {}; am.role_of = {}; am.era_at = {}; am.skip_at = {}; am.cls = null; am.opts = {}
     am.fund = {}; am.fleet = {}; am.vships = {}; am.vport = {}; am.shipt = {}; am.nskip_at = {}; am.nlog_at = {} })

@@ -25,6 +25,9 @@
 //   CFG.refill false, or armies are refilled twice. Set CFG.refill true only on an engine without those keys.
 // Console: sq ::dlva_host_status()   Log: "[HOST]".
 // ============================================================================
+let { catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[HOST] ")
+local missed = catcher("[HOST] ")
 local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     refill = false,     // true: this script refills armies (only when unit_replenish_rate is 0 or missing)
@@ -34,12 +37,10 @@ local CFG = {
     namesPerQuarter = 2 // no more than this many new names each quarter
 }
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[HOST] " + m) } catch (e) {} }
 local function st() { return I().store("host", { men = 0, paid = 0, named = 0 }) }
 local told = false
 local function tell(m) { if (!told) { told = true; log(m) } }
-local function line(u) { try { return u != null && u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { return false } }
+local function line(u) { try { return u != null && u.general == null && !u.isMercenary && !u.isDead && u.soldiers > 0 } catch (e) { missed(e); return false } }
 local function atHome(f, a) {
     if (a.isNavy || a.inSettlement() != null || a.besiegedSettlement != null || a.besiegedFort != null || a.transportingNavy != null) return false
     return I().ownerId(I().settlementOf(I().region(a.regionId))) == f.id
@@ -87,8 +88,8 @@ local function step(q) {
             local a = f.army(i)
             if (a == null) continue
             try {
-                if (CFG.refill && wanted("refill") && atHome(f, a)) { local r = refill(f, a); men += r[0]; paid += r[1] }
-                if (mine && wanted("honours") && !a.isNavy && names.len() < CFG.namesPerQuarter) names.extend(honour(a))
+                if (CFG.refill && switchedOn("refill") && atHome(f, a)) { local r = refill(f, a); men += r[0]; paid += r[1] }
+                if (mine && switchedOn("honours") && !a.isNavy && names.len() < CFG.namesPerQuarter) names.extend(honour(a))
             } catch (e) { tell("army: " + e) }
         }
         all += men; spent += paid

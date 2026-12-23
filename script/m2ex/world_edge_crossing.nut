@@ -28,9 +28,10 @@
 // Log: "[EDGE]"
 // ============================================================================
 
-local PREFIX = "[EDGE] "
-local function say(m) { println(PREFIX + m) }
 
+let { logger, warner } = require("dlva.lib")
+local PREFIX = "[EDGE] "
+local say = logger(PREFIX)
 local DATA = {
     on = true
     strip = 8
@@ -45,11 +46,7 @@ local DATA = {
 
 local p = { on = DATA.on, dry = DATA.dry, tick = 0, seen = {}, refused = {}, crossed = 0, warned = {} }
 
-local function warn_once(k, m) {
-    if (k in p.warned) return
-    p.warned[k] <- true
-    say(m)
-}
+local warn_once = warner(PREFIX)
 local function reset() {
     p.tick = 0
     p.seen = {}

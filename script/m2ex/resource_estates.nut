@@ -21,6 +21,9 @@
 // Console: sq ::dlva_estates_status()   Log: "[ESTATES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { campaign, catcher, isPlayer, logger, rightMod } = require("dlva.lib")
+local log = logger("[ESTATES] ")
+local missed = catcher("[ESTATES] ")
 local CONFIG = {
     LIVE = false,
     MOD = null,                 // your mod folder name; null runs under any mod
@@ -40,18 +43,12 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[ESTATES] " + m) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function active() { return rightMod(CONFIG.MOD) }
 // forts: "x,y" of the fort = { x, y, rx, ry } with the resource's tile. wait: "rx,ry" = the turn to try again.
 local function store() {
     if (!("dlvaEstates" in ::persistent)) ::persistent.dlvaEstates <- { forts = {}, wait = {} }
     return ::persistent.dlvaEstates
 }
-local function campaign() { return ::Campaign.current() }
 local function has(list, v) { foreach (x in list) if (x == v) return true; return false }
 local WANTED = { ids = null }
 local function wanted(m) {
@@ -132,7 +129,7 @@ local function pays(e, fort) {
     local t = ::stratMap.tile(e.rx, e.ry), m = t == null ? null : t.resource
     if (m != null) out.trade = m.value * CONFIG.INCOME
     local free = 0
-    try { free = campaign().freeUpkeepForts } catch (x) {}
+    try { free = campaign().freeUpkeepForts } catch (x) { missed(x) }
     if (free > 0) return out
     local costs = []
     for (local i = 0; i < a.unitCount; i++) {
@@ -183,7 +180,7 @@ local function man(f) {
 ::events.on("FactionTurnStart", function(ev) {
     if (!active()) return
     local f = null
-    try { f = ev.faction } catch (x) {}
+    try { f = ev.faction } catch (x) { missed(x) }
     if (f == null || f.name == "slave") return
     local sum = 0
     try {

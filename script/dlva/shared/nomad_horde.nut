@@ -48,9 +48,11 @@
 // ============================================================================
 require("dlva.game_core")
 
-local PREFIX = "[HORDE] "
-local function say(m) { println(PREFIX + m) }
 
+let { catcher, far, fname, get, listen, logger, openCampaign, truthy, warner, whole } = require("dlva.lib")
+local PREFIX = "[HORDE] "
+local say = logger(PREFIX)
+local missed = catcher(PREFIX)
 local DATA = {
     rebels = "slave"
     start_dry = true
@@ -85,28 +87,11 @@ foreach (n in DATA.factions) if (!(n in NOT)) FAC[n] <- true
 
 local p = { dry = DATA.start_dry != false, warned = {}, units0 = {}, rec0 = {}, round = null, orders = 0, seen = {} }
 
-local function warn_once(k, m) { if (k in p.warned) return; p.warned[k] <- true; say(m) }
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
+local warn_once = warner(PREFIX)
 local function put(o, k, v) {
     if (o == null) return false
     try { o[k] = v; return true } catch (e) { warn_once("put" + k, "cannot set " + k + ": " + e) }
     return false
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function whole(v) { return num(v, 0.0).tointeger() }
-local function truthy(v) { return v == true || v == 1 }
-local function fname(f) { local v = get(f, "name"); return typeof v == "string" && v.len() > 0 ? v : null }
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    return null
-}
-local function far(x1, y1, x2, y2) {
-    local dx = x1 > x2 ? x1 - x2 : x2 - x1, dy = y1 > y2 ? y1 - y2 : y2 - y1
-    return dx > dy ? dx : dy
 }
 // saved per-faction state: { rebirths, since, horde, expired }
 local function book() {
@@ -139,19 +124,19 @@ local function wanted(f, nm) {
 
 // 1. switches: set on every load, restored to the data-file values when the module is switched to dry run
 local function apply() {
-    local c = camp()
+    local c = openCampaign()
     if (c == null) return
     local on = 0, off = 0
     foreach (u in DATA.flag_units) {
         local t = null
-        try { t = ::units.get(u) } catch (e) {}
+        try { t = ::units.get(u) } catch (e) { missed(e) }
         if (t == null) { warn_once("unit" + u, "unit type not found: " + u); continue }
         if (!(u in p.units0)) p.units0[u] <- truthy(get(t, "canHorde"))
         put(t, "canHorde", p.dry ? p.units0[u] : true)
     }
     foreach (nm, _ in FAC) {
         local f = null
-        try { f = c.factionByName(nm) } catch (e) {}
+        try { f = c.factionByName(nm) } catch (e) { missed(e) }
         local r = record_of(f)
         if (r == null) continue
         if (!(nm in p.rec0)) p.rec0[nm] <- { canHorde = truthy(get(r, "canHorde")) }
@@ -175,17 +160,17 @@ local function kin(f) {
     local n = 0, all = whole(get(f, "characterRecordCount"))
     for (local i = 0; i < all && i < 400; i++) {
         local r = null
-        try { r = f.characterRecord(i) } catch (e) { break }
-        if (r != null && truthy(get(r, "isAlive")) && truthy(get(r, "isFamilyMember")) && !(function() { try { return r.isLeader() } catch (e) { return false } })()) n++
+        try { r = f.characterRecord(i) } catch (e) { missed(e); break }
+        if (r != null && truthy(get(r, "isAlive")) && truthy(get(r, "isFamilyMember")) && !(function() { try { return r.isLeader() } catch (e) { missed(e); return false } })()) n++
     }
     return n
 }
 local function check_family() {
-    local c = camp()
+    local c = openCampaign()
     if (c == null) return
     foreach (nm, _ in FAC) {
         local f = null
-        try { f = c.factionByName(nm) } catch (e) {}
+        try { f = c.factionByName(nm) } catch (e) { missed(e) }
         if (f == null || ::dlvaGame.statusOf(f) >= 2) continue
         if (kin(f) == 0) warn_once("kin" + nm, "WARNING " + nm + ": no family member besides the leader; it may die instead of becoming a horde")
     }
@@ -200,16 +185,16 @@ local RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1
 local function free_tile(s) {
     foreach (d in RING) {
         local x = s.x + d[0], y = s.y + d[1]
-        try { if (::game.isTileFree(x, y) && (s.rid < 0 || ::game.tileRegionId(x, y) == s.rid)) return [x, y] } catch (e) {}
+        try { if (::game.isTileFree(x, y) && (s.rid < 0 || ::game.tileRegionId(x, y) == s.rid)) return [x, y] } catch (e) { missed(e) }
     }
-    foreach (d in RING) { local x = s.x + d[0] * 2, y = s.y + d[1] * 2; try { if (::game.isTileFree(x, y)) return [x, y] } catch (e) {} }
+    foreach (d in RING) { local x = s.x + d[0] * 2, y = s.y + d[1] * 2; try { if (::game.isTileFree(x, y)) return [x, y] } catch (e) { missed(e) } }
     return null
 }
 local function a_name(f) {          // a name from the faction's own records, so it is in its name list
     local n = whole(get(f, "characterRecordCount"))
     for (local i = n - 1; i >= 0 && i >= n - 80; i--) {
         local r = null
-        try { r = f.characterRecord(i) } catch (e) { break }
+        try { r = f.characterRecord(i) } catch (e) { missed(e); break }
         local a = get(r, "shortName")
         if (r != null && truthy(get(r, "isMale")) && typeof a == "string" && a != "") { local b = get(r, "lastName"); return [a, b == null ? "" : b] }
     }
@@ -217,7 +202,7 @@ local function a_name(f) {          // a name from the faction's own records, so
 }
 local function owned_units(f) {
     local own = [], id = get(f, "id")
-    foreach (u in DATA.units) { local t = null; try { t = ::units.get(u) } catch (e) {} try { if (t != null && t.hasOwnership(id)) own.append(u) } catch (e) {} }
+    foreach (u in DATA.units) { local t = null; try { t = ::units.get(u) } catch (e) { missed(e) } try { if (t != null && t.hasOwnership(id)) own.append(u) } catch (e) { missed(e) } }
     return own
 }
 local function fill(army, own, made) {
@@ -231,8 +216,8 @@ local function spawn(f, nm, s, turn) {
     if (s.spawned == s.rebirths || s.x < 0) return
     s.spawned = s.rebirths       // once per horde, even if it fails
     local tile = free_tile(s), who = a_name(f), guard = -1, ctype = 7
-    try { guard = ::units.generalUnit(get(f, "id"), false).index } catch (e) {}
-    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) {}
+    try { guard = ::units.generalUnit(get(f, "id"), false).index } catch (e) { missed(e) }
+    try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
     if (tile == null || who == null || guard < 0) { say("SPAWN failed " + nm + ": no free tile, name or bodyguard"); return }
     if (p.dry) { say("DRY spawn " + nm + ": would raise a horde army at " + tile[0] + "," + tile[1]); return }
     local army = null
@@ -260,7 +245,7 @@ local function target_for(nm, a) {
     try { n = ::stratMap.regionCount() } catch (e) { warn_once("regions", "regions not readable: " + e); return null }
     for (local i = 0; i < n; i++) {
         local r = null
-        try { r = ::stratMap.region(i) } catch (e) { continue }
+        try { r = ::stratMap.region(i) } catch (e) { missed(e); continue }
         local s = get(r, "settlement")
         if (s == null) continue
         local owner = fname(get(s, "owner"))
@@ -279,7 +264,7 @@ main_army = function(f) {
     local top = null, n = whole(get(f, "armyCount"))
     for (local i = 0; i < n; i++) {
         local a = null
-        try { a = f.army(i) } catch (e) { break }
+        try { a = f.army(i) } catch (e) { missed(e); break }
         if (a == null || truthy(get(a, "isNavy")) || get(a, "transportingNavy") != null || get(a, "siege") != null) continue
         local c = get(a, "leader")
         if (c == null || get(a, "inSettlement") != null) continue
@@ -311,7 +296,7 @@ local function nudge(f, nm, turn) {
 
 // 2-3. watch each horde faction at its turn start
 local function on_turn(f) {
-    local c = camp(), nm = fname(f)
+    local c = openCampaign(), nm = fname(f)
     if (c == null || nm == null || !(nm in FAC)) return
     local turn = whole(get(c, "turnNumber")), s = state(nm)
     local horde = truthy(get(f, "isHorde")), towns = whole(get(f, "settlementCount")), status = ::dlvaGame.statusOf(f)
@@ -338,7 +323,6 @@ local function on_turn(f) {
     if (towns == 0) nudge(f, nm, turn)
 }
 
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { say("events.on(" + name + ") failed: " + e) } }
 listen("campaignMapLoaded", function(...) { try { apply(); check_family() } catch (err) { warn_once("apply", "apply: " + err) } })
 listen("unloadCampaign", function(...) { p.seen = {}; p.round = null; p.orders = 0 })
 listen("FactionTurnStart", function(e) {
@@ -358,4 +342,4 @@ getroottable().dlva_horde_list <- function() {
     }
 }
 say("module loaded (v2): dry run " + (p.dry ? "on" : "off") + ", " + FAC.len() + " factions, " + DATA.max_rebirths + " hordes each, " + DATA.max_turns + " turns")
-if (camp() != null) { try { apply(); check_family() } catch (err) { warn_once("apply", "apply: " + err) } }
+if (openCampaign() != null) { try { apply(); check_family() } catch (err) { warn_once("apply", "apply: " + err) } }

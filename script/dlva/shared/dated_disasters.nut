@@ -42,7 +42,10 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { asText, campaign, catcher, counter, factionById, isPlayer, logger, regionByName, rightMod, roll100, townName, townOf } = require("dlva.lib")
 local P = "[SHOCKS] "
+local log = logger(P)
+local missed = catcher(P)
 local LIVE = true
 local MOD = null                          // your mod folder name to run only under it; null runs under any mod
 local PIC = "disaster_earthquake"
@@ -65,15 +68,6 @@ local SHOCKS = [
 local BANDS = [4, 7, 10, 13, 16]
 local PEAK = 60
 
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "null" : v.tostring() } catch (e) { return "?" } }
-local RNG = { f = null, seed = 104729 }
-try { RNG.f = require("math").rand } catch (e) {}
-local function roll100() {
-    if (RNG.f != null) { try { return RNG.f() % 100 } catch (e) {} }
-    RNG.seed = (RNG.seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return (RNG.seed >> 8) % 100
-}
 
 // ---------------------------------------------------------------- state (no nulls in persistent)
 local function store() {
@@ -81,10 +75,8 @@ local function store() {
     try {
         if (!("dlvaShocks" in ::persistent)) ::persistent.dlvaShocks <- {}
         s = ::persistent.dlvaShocks
-    } catch (e) {
-        if (!("dlvaShocksVolatile" in getroottable())) ::dlvaShocksVolatile <- {}
-        s = ::dlvaShocksVolatile
-    }
+    } catch (e) { missed(e); if (!("dlvaShocksVolatile" in getroottable())) ::dlvaShocksVolatile <- {}
+        s = ::dlvaShocksVolatile }
     local def = { lastQ = -1, rolls = {}, done = {}, forced = {}, receipts = {}, asks = {}, history = [] }
     foreach (k, v in def) if (!(k in s)) s[k] <- v
     return s
@@ -97,36 +89,12 @@ local function note(text) {
 }
 
 // ---------------------------------------------------------------- game access
-local function active() { try { return MOD == null || ::game.modName() == MOD } catch (e) { return true } }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
+local function active() { return rightMod(MOD) }
 // the shared turn-counter clock of 01_event_engine
-local function quarterNow() { try { return ::dlvaInc.quarter() } catch (e) { return -1 } }
-local function qLabel(q) { try { return ::dlvaInc.label(q) } catch (e) {} return q < 0 ? "-" : S(q / 4) + "-Q" + S(q % 4 + 1) }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
-local function counter(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { return 0 } }
-local REGIONS = { map = null }
-local function regionByName(name) {
-    if (REGIONS.map == null) {
-        REGIONS.map = {}
-        try {
-            local n = ::stratMap.regionCount()
-            for (local i = 0; i < n; i++) { local r = ::stratMap.region(i); if (r != null) REGIONS.map[r.name] <- i }
-        } catch (e) { log("region scan failed: " + e) }
-    }
-    if (!(name in REGIONS.map)) return null
-    try { return ::stratMap.region(REGIONS.map[name]) } catch (e) { return null }
-}
-local function settlementOf(r) { if (r == null) return null; try { return r.settlement } catch (e) { return null } }
-local function townName(st) { try { return st.displayName } catch (e) {} try { return st.name } catch (e) {} return "?" }
-local function factionById(id) {
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null && f.id == id) return f }
-    } catch (e) {}
-    return null
-}
+local function quarterNow() { try { return ::dlvaInc.quarter() } catch (e) { missed(e); return -1 } }
+local function qLabel(q) { try { return ::dlvaInc.label(q) } catch (e) { missed(e) } return q < 0 ? "-" : asText(q / 4) + "-Q" + asText(q % 4 + 1) }
 local function walls(st) {
-    foreach (c in WALL_CHAINS) { local b = null; try { b = st.buildingOfChain(c) } catch (e) {} if (b != null) return b }
+    foreach (c in WALL_CHAINS) { local b = null; try { b = st.buildingOfChain(c) } catch (e) { missed(e) } if (b != null) return b }
     return null
 }
 local function receipt(key) {
@@ -141,7 +109,7 @@ local function chanceFor(sh, q) {
     local peak = sh.year * 4 + sh.season
     local d = peak - q                     // quarters before the historical quarter
     local step = 1
-    try { step = ::dlvaInc.qpt() } catch (e) {}
+    try { step = ::dlvaInc.qpt() } catch (e) { missed(e) }
     if (d <= 0 && d > -step) return PEAK   // the turn that spans the historical quarter
     if (d < 0 || d > 20) return -1         // outside the window
     local p = BANDS[(20 - d) / 4 < 5 ? (20 - d) / 4 : 4]
@@ -157,7 +125,7 @@ local function strike(sh, q) {
     local owners = {}                       // faction id -> { severe = n, moderate = n, towns = [] }
     local lines = ""
     foreach (ex in sh.exposure) {
-        local r = regionByName(ex[0]), st = settlementOf(r)
+        local r = regionByName(ex[0]), st = townOf(r)
         if (st == null) { log(sh.id + ": exposure region " + ex[0] + " not found"); continue }
         if (!receipt(sh.id + ":" + ex[0])) continue
         local tier = ex[1], b = walls(st)
@@ -165,10 +133,10 @@ local function strike(sh, q) {
         if (b != null) try { if (b.health > hp) b.health = hp } catch (e) { log("wall damage failed: " + e) }
         try { st.population = st.population - st.population * (tier >= 2 ? 5 : 2) / 100 } catch (e) { log("population failed: " + e) }
         try { ::dlvaGame.addUnrest(st, (tier >= 2 ? 2 : 1)) } catch (e) { log("turmoil failed: " + e) }
-        try { if ("dlvaSettlementsDamage" in getroottable()) ::dlvaSettlementsDamage(r.id, sh.title) } catch (e) {}
+        try { if ("dlvaSettlementsDamage" in getroottable()) ::dlvaSettlementsDamage(r.id, sh.title) } catch (e) { missed(e) }
         lines += "\n" + townName(st) + (tier >= 2 ? ": walls broken, many dead" : ": walls cracked, some dead")
         local oid = -1
-        try { oid = st.owner.id } catch (e) {}
+        try { oid = st.owner.id } catch (e) { missed(e) }
         if (oid >= 0) {
             local key = oid.tostring()
             if (!(key in owners)) owners[key] <- { severe = 0, moderate = 0, towns = [] }
@@ -185,7 +153,7 @@ local function strike(sh, q) {
         local f = factionById(key.tointeger())
         if (f == null) continue
         local fname = ""
-        try { fname = f.name } catch (e) {}
+        try { fname = f.name } catch (e) { missed(e) }
         if (fname == "slave") continue
         local cost = REPAIR_COST * o.severe + REPAIR_COST / 2 * o.moderate
         s.asks[sh.id + ":" + key] <- { shock = sh.id, fid = key.tointeger(), cost = cost, towns = o.towns, q = q,
@@ -205,9 +173,9 @@ local function settleAsk(id, a, pay) {
     if (!pay || f == null) { note(id + ": repairs left to the queue"); return }
     try { f.money = f.money - a.cost } catch (e) { log("money failed: " + e); return }
     foreach (rn in a.towns) {
-        local st = settlementOf(regionByName(rn)), b = st == null ? null : walls(st)
+        local st = townOf(regionByName(rn)), b = st == null ? null : walls(st)
         local oid = -1
-        try { oid = st.owner.id } catch (e) {}
+        try { oid = st.owner.id } catch (e) { missed(e) }
         if (b != null && oid == a.fid) try { b.health = 100 } catch (e) { log("repair failed: " + e) }
     }
     note(id + ": " + a.cost + " florins paid, walls repaired")
@@ -219,7 +187,7 @@ local function readChoices() {
     foreach (id, a in s.asks) {
         if (a.stage == "ai") {
             local f = factionById(a.fid), m = 0
-            try { m = f.money } catch (e) {}
+            try { m = f.money } catch (e) { missed(e) }
             settleAsk(id, a, m >= a.cost * 3)
         } else if (a.stage == "asked") {
             if (counter(CHOICE + "_accepted") > a.acc) settleAsk(id, a, true)
@@ -233,11 +201,10 @@ local function quarterly() {
     if (!LIVE || !active()) return
     local c = campaign()
     if (c == null) return
-    try { if (!c.isOpen) return } catch (e) {}
+    try { if (!c.isOpen) return } catch (e) { missed(e) }
     local s = store(), q = quarterNow()
     if (q < 0 || q == s.lastQ) return
     s.lastQ = q
-    REGIONS.map = null
     readChoices()
     if (q > LAST_Q) return
     foreach (sh in SHOCKS) {
@@ -270,7 +237,7 @@ local ticks = 0
 ::dlva_shocks_probe <- function() {
     local s = store(), q = quarterNow()
     log("now " + qLabel(q))
-    foreach (sh in SHOCKS) log("  " + sh.id + (sh.id in s.done ? " struck " + qLabel(s.done[sh.id]) : " pending, chance this quarter " + S(chanceFor(sh, q))))
+    foreach (sh in SHOCKS) log("  " + sh.id + (sh.id in s.done ? " struck " + qLabel(s.done[sh.id]) : " pending, chance this quarter " + asText(chanceFor(sh, q))))
     foreach (id, a in s.asks) log("  ask " + id + " stage " + a.stage + " cost " + a.cost)
     foreach (k, v in s.receipts) log("  receipt " + k + " at " + qLabel(v))
     foreach (h in s.history) log("  " + h)

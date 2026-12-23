@@ -13,15 +13,17 @@
 // Log: "[TYPES]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[TYPES] ")
+local missed = catcher("[TYPES] ")
 local CONFIG = { COPY = "alt+c" }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[TYPES] " + m) } catch (e) {} }
 local NOW = { name = null, copied = null, copy = null }
 local function typeOf(ctx) {
     if (ctx.unit != null) return ctx.unit.type
     local s = null
-    try { s = ::ui.unitScroll() } catch (e) {}
+    try { s = ::ui.unitScroll() } catch (e) { missed(e) }
     if (s == null) return null
     return s.unit != null ? s.unit.type : s.unitType
 }

@@ -34,6 +34,10 @@
 //   No crusade or jihad turning points (Rome has neither).
 // ============================================================================
 require("dlva.game_core")
+let { campaign, catcher, has, logger } = require("dlva.lib")
+local P = "[HISTORY] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
 // ======================================================================== MODDER DATA
@@ -65,23 +69,19 @@ local WINDOWS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local P = "[HISTORY] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("history", { locks = {}, expedition = {}, forced = {} }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 local function slot(w) {
     if (ROME) return null       // Rome has no crusade or jihad: windows of those kinds never open
-    try { return w.kind == "jihad" ? campaign().jihad : campaign().crusade } catch (e) { return null }
+    try { return w.kind == "jihad" ? campaign().jihad : campaign().crusade } catch (e) { missed(e); return null }
 }
 local function Q(p) { return p[0] * 4 + p[1] }
-local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { return null } }
-local function faithName(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
-local function has(arr, v) { foreach (x in arr) if (x == v) return true; return false }
-local function targetRegionName(c) { try { local t = c.target; return t == null ? "" : I().region(t.regionId).name } catch (e) { return "" } }
+local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { missed(e); return null } }
+local function faithName(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { missed(e); return "" } }
+local function targetRegionName(c) { try { local t = c.target; return t == null ? "" : I().region(t.regionId).name } catch (e) { missed(e); return "" } }
 local function setCounters(list) {
     foreach (c in list) {
-        try { ::game.setEventCounter(c[0], c[1]); continue } catch (e) {}
+        try { ::game.setEventCounter(c[0], c[1]); continue } catch (e) { missed(e) }
         try { ::game.runScriptCommand("set_event_counter", c[0] + " " + c[1]) } catch (e) { log("counter " + c[0] + " failed") }
     }
 }
@@ -116,8 +116,8 @@ local function handlers(w) {
         accept = function(d) {
             local fu = w.followUps[d.i], h = I().factionById(d.holder), a = I().factionById(d.ally)
             if ("counters" in fu) setCounters(fu.counters)
-            if (a != null && "allyMoney" in fu) try { a.money = a.money + fu.allyMoney } catch (e) {}
-            if (h != null && "holderMoney" in fu) try { h.money = h.money + fu.holderMoney } catch (e) {}
+            if (a != null && "allyMoney" in fu) try { a.money = a.money + fu.allyMoney } catch (e) { missed(e) }
+            if (h != null && "holderMoney" in fu) try { h.money = h.money + fu.holderMoney } catch (e) { missed(e) }
             I().news(fu.title, I().fname(h) + " grants " + I().fname(a) + " its request at " + d.place + ".", [d.holder, d.ally], d.region)
         },
         decline = function(d) { I().chronicle(I().fname(I().factionById(d.holder)) + " refused the request at " + d.place + ".", d.region) },
@@ -168,7 +168,7 @@ local function stepWindow(w, q) {
         if (hit != null) {
             if (lock(w, hit.id, w.kind + " against " + tn)) {
                 local start = 0
-                try { start = c.startTurn } catch (e) {}
+                try { start = c.startTurn } catch (e) { missed(e) }
                 S.expedition[w.id] <- { route = hit.id, start = start }
                 if ("counters" in hit) setCounters(hit.counters)
                 announce(hit.title, hit.text, -1)
@@ -203,7 +203,7 @@ local function stepWindow(w, q) {
     }
     // the expedition ends when the crusade does
     local ended = false
-    try { ended = c != null && c.target == null } catch (e) {}
+    try { ended = c != null && c.target == null } catch (e) { missed(e) }
     if (ended && I().once(w.id + "_expedition_end")) {
         S.expedition[w.id] <- { ended = true }
         I().chronicle("The " + w.kind + " of " + w.id + " has ended.")

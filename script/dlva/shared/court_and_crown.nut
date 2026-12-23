@@ -38,26 +38,26 @@
 //   and regard go through ::dlvaGame.
 // ============================================================================
 require("dlva.game_core")
+let { atWar, campaign, catcher, logger } = require("dlva.lib")
+local P = "[CROWN] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
-local P = "[CROWN] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 local REGENT_AGE = 16
 local REWARD_COST = 500
 local PATRON_GIFT = 1500
 local function I() { return ::dlvaInc }
 local function st() { return I().store("crown", { regency = {}, commanders = {}, estates = {}, worship = {}, patrons = {} }) }
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { return null } }
-local function atWar(a, b) { local d = dip(a, b); try { return d != null && d.state == 600 } catch (e) { return false } }
-local function leaderRecord(f) { try { local c = f.leader; return c == null ? null : c.record } catch (e) {} try { return f.leader } catch (e) {} return null }
+local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { missed(e); return null } }
+local function leaderRecord(f) { try { local c = f.leader; return c == null ? null : c.record } catch (e) { missed(e) } try { return f.leader } catch (e) { missed(e) } return null }
 // recName() is the internal name: it stays the same, so it is the key kept in saves. shownName() is for messages.
-local function recName(r) { try { return r.fullName } catch (e) { return "?" } }
+local function recName(r) { try { return r.fullName } catch (e) { missed(e); return "?" } }
 local function shownName(r) {
     try {
         local a = r.displayFirstName, b = r.displayLastName
         if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return recName(r).replace("_", " ")
 }
 // A commander named in a card. Medieval II's records carry a script label; Rome's don't, so there he is found by full name.
@@ -65,7 +65,7 @@ local function commander(f, d) {
     try {
         if (!ROME && "label" in d && d.label != "") return f.findCharacterByLabel(d.label)
         for (local i = 0; i < f.characterRecordCount; i++) { local r = f.characterRecord(i); if (r != null && r.fullName == d.name) return r }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return null
 }
 
@@ -74,32 +74,32 @@ local function handlers() {
     I().handle("crown_reward", {
         accept = function(d) {
             local f = I().factionById(d.fid)
-            try { f.money = f.money - REWARD_COST } catch (e) {}
+            try { f.money = f.money - REWARD_COST } catch (e) { missed(e) }
             local r = null
             r = commander(f, d)
-            if (r != null) try { r.loyalty = r.loyalty + 2 } catch (e) {}
+            if (r != null) try { r.loyalty = r.loyalty + 2 } catch (e) { missed(e) }
             I().chronicle(I().fname(f) + " paid " + d.name + " his reward.")
         },
         decline = function(d) {
             local f = I().factionById(d.fid), r = null
             r = commander(f, d)
-            if (r != null) try { if (r.loyalty > 0) r.loyalty = r.loyalty - 1 } catch (e) {}
+            if (r != null) try { if (r.loyalty > 0) r.loyalty = r.loyalty - 1 } catch (e) { missed(e) }
             I().chronicle(I().fname(f) + " refused " + d.name + " his reward; he will remember it.")
         },
-        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > REWARD_COST * 4 } catch (e) { return false } }
+        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > REWARD_COST * 4 } catch (e) { missed(e); return false } }
     })
     I().handle("crown_charter", {
         accept = function(d) {
             local f = I().factionById(d.fid)
-            for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s.taxLevel > 1) s.taxLevel = 1; if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) {} }
+            for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); try { if (s.taxLevel > 1) s.taxLevel = 1; if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) { missed(e) } }
             local pid = I().promise("estate_charter", d.fid, d.fid, I().quarter() + 8, I().fname(f) + " grants its estates a charter: no tax above normal for two years.")
             st().estates[d.fid.tostring()] <- { promise = pid, until = I().quarter() + 8, q = I().quarter() }
         },
         decline = function(d) {
             local f = I().factionById(d.fid), towns = []
             for (local i = 0; i < f.settlementCount; i++) towns.append(f.settlement(i))
-            towns.sort(function(a, b) { local x = 0, y = 0; try { x = a.population; y = b.population } catch (e) {} return y <=> x })
-            for (local i = 0; i < towns.len() && i < 3; i++) try { ::dlvaGame.addUnrest(towns[i], 2) } catch (e) {}
+            towns.sort(function(a, b) { local x = 0, y = 0; try { x = a.population; y = b.population } catch (e) { missed(e) } return y <=> x })
+            for (local i = 0; i < towns.len() && i < 3; i++) try { ::dlvaGame.addUnrest(towns[i], 2) } catch (e) { missed(e) }
             st().estates[d.fid.tostring()] <- { promise = "", until = I().quarter() + 8, q = I().quarter() }
             I().chronicle(I().fname(f) + " rejected the estates' demands. Its largest towns are in uproar.")
         },
@@ -109,14 +109,14 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { if (!ROME) s.ownerConversionRate = s.ownerConversionRate * 0.5; if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) {}
+            try { if (!ROME) s.ownerConversionRate = s.ownerConversionRate * 0.5; if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) { missed(e) }
             st().worship[d.region.tostring()] <- { policy = "rights", q = I().quarter(), fid = d.fid }
             I().chronicle("Local worship rights were granted at " + I().townName(s) + ".", d.region)
         },
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { if (!ROME) s.ownerConversionRate = s.ownerConversionRate * 1.5; ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+            try { if (!ROME) s.ownerConversionRate = s.ownerConversionRate * 1.5; ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             st().worship[d.region.tostring()] <- { policy = "enforced", q = I().quarter(), fid = d.fid }
             I().chronicle("The ruler's faith is enforced at " + I().townName(s) + ".", d.region)
         },
@@ -125,8 +125,8 @@ local function handlers() {
     I().handle("crown_patron", {
         accept = function(d) {
             local f = I().factionById(d.fid), pt = I().factionById(d.patron)
-            try { f.money = f.money + PATRON_GIFT } catch (e) {}
-            try { pt.money = pt.money - PATRON_GIFT } catch (e) {}
+            try { f.money = f.money + PATRON_GIFT } catch (e) { missed(e) }
+            try { pt.money = pt.money - PATRON_GIFT } catch (e) { missed(e) }
             local pid = I().promise("patron_war", d.fid, d.patron, I().quarter() + 8, I().fname(pt) + " pays " + PATRON_GIFT + " florins; " + I().fname(f) + " keeps fighting " + I().fname(I().factionById(d.enemy)) + " for two years.")
             st().patrons[pid] <- { fid = d.fid, enemy = d.enemy }
         },
@@ -141,21 +141,21 @@ local function step(q) {
     foreach (f in I().factions()) {
         if (!I().alive(f)) continue
         local fk = f.id.tostring(), fnm = ""
-        try { fnm = f.name } catch (e) {}
+        try { fnm = f.name } catch (e) { missed(e) }
         if (fnm == "slave") continue
         // 7: regency
         local lr = leaderRecord(f)
         if (lr != null) {
             local age = 99
-            try { age = lr.age } catch (e) {}
+            try { age = lr.age } catch (e) { missed(e) }
             local rg = fk in S.regency ? S.regency[fk] : null
             if (age < REGENT_AGE && rg == null) {
                 local best = null, bestCmd = -1
                 for (local i = 0; i < f.characterCount; i++) {
                     local c = f.character(i), r = null
-                    try { r = c.record } catch (e) {}
+                    try { r = c.record } catch (e) { missed(e) }
                     if (r == null || r == lr) continue
-                    try { if (r.isMale && !r.isChild && r.age >= REGENT_AGE && r.command > bestCmd) { best = r; bestCmd = r.command } } catch (e) {}
+                    try { if (r.isMale && !r.isChild && r.age >= REGENT_AGE && r.command > bestCmd) { best = r; bestCmd = r.command } } catch (e) { missed(e) }
                 }
                 local gname = best == null ? "the council" : recName(best)
                 S.regency[fk] <- { ruler = recName(lr), guardian = gname, q = q }
@@ -164,7 +164,7 @@ local function step(q) {
                 local over = age >= REGENT_AGE || recName(lr) != rg.ruler
                 if (!over && rg.guardian != "the council") {
                     local alive = false
-                    for (local i = 0; i < f.characterCount; i++) { try { if (recName(f.character(i).record) == rg.guardian) alive = true } catch (e) {} }
+                    for (local i = 0; i < f.characterCount; i++) { try { if (recName(f.character(i).record) == rg.guardian) alive = true } catch (e) { missed(e) } }
                     if (!alive) { I().news("The regent is gone", rg.guardian.replace("_", " ") + " no longer guards the young ruler of " + I().fname(f) + "; the council governs.", [f.id]); rg.guardian = "the council" }
                 }
                 if (over) { I().news("The regency ends", shownName(lr) + " now rules " + I().fname(f) + " in his own name.", [f.id]); S.regency.$rawdelete(fk) }
@@ -174,16 +174,16 @@ local function step(q) {
         if (I().isPlayer(f)) {
             for (local i = 0; i < f.characterCount; i++) {
                 local c = f.character(i), r = null
-                try { r = c.record } catch (e) {}
+                try { r = c.record } catch (e) { missed(e) }
                 if (r == null || r == lr) continue
                 local cmd = 0, loy = 10, hasArmy = false
-                try { cmd = r.command; loy = r.loyalty; hasArmy = c.army != null } catch (e) {}
+                try { cmd = r.command; loy = r.loyalty; hasArmy = c.army != null } catch (e) { missed(e) }
                 if (!hasArmy || cmd < 5 || loy > 3) continue
                 local nm = recName(r)
                 if (nm in S.commanders && q - S.commanders[nm] < 8) continue
                 S.commanders[nm] <- q
                 local lbl = ""
-                if (!ROME) try { lbl = r.label; if (lbl == null || lbl == "") { lbl = "dlva_cmd_" + q + "_" + i; r.label = lbl } } catch (e) { lbl = "" }
+                if (!ROME) try { lbl = r.label; if (lbl == null || lbl == "") { lbl = "dlva_cmd_" + q + "_" + i; r.label = lbl } } catch (e) { missed(e); lbl = "" }
                 I().ask("crown_reward", f.id, "A commander asks for his reward",
                     shownName(r) + " has led your armies well and says the reward he was promised is overdue.\n\nAccept: pay " + REWARD_COST + " florins (loyalty +2).\nDecline: refuse (loyalty -1).",
                     { fid = f.id, label = lbl, name = nm })
@@ -194,12 +194,12 @@ local function step(q) {
         if (!(fk in S.estates) || q >= S.estates[fk].until) {
             if (fk in S.estates && S.estates[fk].promise != "") {
                 local hard = 0
-                for (local i = 0; i < f.settlementCount; i++) try { if (f.settlement(i).taxLevel > 1) hard++ } catch (e) {}
+                for (local i = 0; i < f.settlementCount; i++) try { if (f.settlement(i).taxLevel > 1) hard++ } catch (e) { missed(e) }
                 I().settlePromise(S.estates[fk].promise, hard == 0)
                 S.estates.$rawdelete(fk)
             } else if (fk in S.estates) S.estates.$rawdelete(fk)
             local n = f.settlementCount, hard = 0, low = 0
-            for (local i = 0; i < n; i++) { local s = f.settlement(i); try { if (s.taxLevel >= 2) hard++; if (s.publicOrderLastTurn < 70) low++ } catch (e) {} }
+            for (local i = 0; i < n; i++) { local s = f.settlement(i); try { if (s.taxLevel >= 2) hard++; if (s.publicOrderLastTurn < 70) low++ } catch (e) { missed(e) } }
             if (n >= 4 && hard * 2 >= n && low * 3 >= n && I().once("estates:" + fk + ":" + (q / 8))) {
                 I().ask("crown_charter", f.id, "The estates present their grievances",
                     "Nobles, clergy and towns of " + I().fname(f) + " protest the heavy taxes and demand a charter.\n\nAccept: grant it (no tax above normal for two years).\nDecline: reject it (uproar in your three largest towns).",
@@ -208,17 +208,17 @@ local function step(q) {
         } else if (S.estates[fk].promise != "") {
             // A broken charter is broken the moment taxes rise.
             local hard = 0
-            for (local i = 0; i < f.settlementCount; i++) try { if (f.settlement(i).taxLevel > 1) hard++ } catch (e) {}
+            for (local i = 0; i < f.settlementCount; i++) try { if (f.settlement(i).taxLevel > 1) hard++ } catch (e) { missed(e) }
             if (hard > 0) { I().settlePromise(S.estates[fk].promise, false); S.estates[fk].promise = ""; I().news("The charter is broken", I().fname(f) + " has raised taxes despite its charter.", [f.id]) }
         }
         // 12: worship (one town per faction per year)
         if (I().once("worship:" + fk + ":" + (q / 4))) {
             local rel = -1
-            try { rel = ::dlvaGame.beliefIndex(::dlvaGame.faithOf(f)) } catch (e) {}     // needs beliefs (descr_beliefs.txt)
+            try { rel = ::dlvaGame.beliefIndex(::dlvaGame.faithOf(f)) } catch (e) { missed(e) }     // needs beliefs (descr_beliefs.txt)
             if (rel >= 0) {
                 for (local i = 0; i < f.settlementCount; i++) {
                     local s = f.settlement(i), share = 1.0, rk = ""
-                    try { share = s.religion(rel); rk = s.regionId.tostring() } catch (e) {}
+                    try { share = s.religion(rel); rk = s.regionId.tostring() } catch (e) { missed(e) }
                     if (share == null || share >= 0.5 || rk in S.worship) continue
                     I().ask("crown_worship", f.id, "Local worship at " + I().townName(s),
                         "Most people of " + I().townName(s) + " do not share your faith. Their clergy ask to keep their own worship.\n\nAccept: grant local rights (calmer" + (ROME ? "" : ", slower conversion") + ").\nDecline: enforce your faith (" + (ROME ? "" : "faster conversion, ") + "unrest).",
@@ -233,18 +233,18 @@ local function step(q) {
         foreach (e in I().factions()) {
             if (!I().alive(e) || e.id == p.id || !atWar(p.id, e.id)) continue
             local stats = null
-            try { stats = p.battleStatsVs(e.id) } catch (x) {}
+            try { stats = p.battleStatsVs(e.id) } catch (x) { missed(x) }
             if (stats == null) continue
             local lost = 0, won = 0
-            try { lost = stats.battlesLost; won = stats.battlesWon } catch (x) {}
+            try { lost = stats.battlesLost; won = stats.battlesWon } catch (x) { missed(x) }
             if (lost <= won || lost < 2) continue
             if (!I().once("patron:" + p.id + ":" + e.id + ":" + (q / 8))) continue
             local best = null, bestStanding = 0.3
             foreach (c in I().factions()) {
                 if (!I().alive(c) || c.id == p.id || c.id == e.id) continue
                 local same = false, sd = 0.0, nb = false
-                try { same = ::dlvaGame.sameFaith(c, p); sd = ::dlvaGame.regard(c, p); nb = c.isNeighbourFaction(p) } catch (x) {}
-                if (same && nb && sd != null && sd > bestStanding && !atWar(c.id, p.id)) { local m = 0; try { m = c.money } catch (x) {} if (m > PATRON_GIFT * 3) { best = c; bestStanding = sd } }
+                try { same = ::dlvaGame.sameFaith(c, p); sd = ::dlvaGame.regard(c, p); nb = c.isNeighbourFaction(p) } catch (x) { missed(x) }
+                if (same && nb && sd != null && sd > bestStanding && !atWar(c.id, p.id)) { local m = 0; try { m = c.money } catch (x) { missed(x) } if (m > PATRON_GIFT * 3) { best = c; bestStanding = sd } }
             }
             if (best != null) {
                 I().ask("crown_patron", p.id, "A patron offers support",

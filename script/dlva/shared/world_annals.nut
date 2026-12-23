@@ -28,6 +28,9 @@
 require("dlva.game_core")
 
 // ======================================================================== MODDER DATA
+let { catcher, factionByName, faithOf, logger } = require("dlva.lib")
+local log = logger("[ANNALS] ")
+local missed = catcher("[ANNALS] ")
 local CONFIG = {
     GRACE = 2,          // years a row may wait for its map test before it lapses
     PER_TURN = 1,       // notices from this script in one turn (the event engine's own cap also applies)
@@ -54,15 +57,12 @@ local ROWS = [
 // ==================================================================== END MODDER DATA
 
 local function I() { return ::dlvaInc }
-local function log(m) { try { println("[ANNALS] " + m) } catch (e) {} }
-local function wanted() { try { return ::dlvaOptionOn("annals") } catch (e) { return true } }
+local function wanted() { try { return ::dlvaOptionOn("annals") } catch (e) { missed(e); return true } }
 local function st() { return I().store("annals", { done = {}, firstYear = -1, shownQ = -1, shownN = 0, lapsed = 0, written = 0 }) }
 local function rowKey(i, r) { return r.y + ":" + i }
-local function byName(n) { foreach (f in I().factions()) if (f.name == n) return f; return null }
-local function faithOf(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
-local function holder(region) { try { return I().settlementOf(I().region(region)).owner } catch (e) { return null } }
+local function holder(region) { try { return I().settlementOf(I().region(region)).owner } catch (e) { missed(e); return null } }
 local function ok(r) {
-    if ("alive" in r) foreach (n in r.alive) { local f = byName(n); if (f == null || !I().alive(f)) return false }
+    if ("alive" in r) foreach (n in r.alive) { local f = factionByName(n); if (f == null || !I().alive(f)) return false }
     if ("own" in r) {
         local h = holder(r.own[0]), hit = false
         if (h != null) foreach (n in r.own[1]) if (h.name == n) hit = true
@@ -78,7 +78,7 @@ local function ok(r) {
 local function placeOf(r) {
     local k = ("own" in r) ? r.own[0] : (("ownFaith" in r) ? r.ownFaith[0] : null)
     if (k == null) return -1
-    try { return I().region(k).id } catch (e) { return -1 }
+    try { return I().region(k).id } catch (e) { missed(e); return -1 }
 }
 local function mine(r, p) { if (!("about" in r)) return false; foreach (n in r.about) if (n == p.name) return true; return false }
 local function step(q) {

@@ -34,60 +34,60 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { catcher, fname, logger, sameRecord, turnNow } = require("dlva.lib")
 local P = "[HEIR] "
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function nameOf(r) { try { return r.fullName } catch (e) { return "?" } }
-local function fname(f) { try { return f.name } catch (e) { return "" } }
+local log = logger(P)
+local missed = catcher(P)
+local function nameOf(r) { try { return r.fullName } catch (e) { missed(e); return "?" } }
 
 local function lives(r) {
     if (r == null) return false
-    try { if (!r.isAlive || !r.isMale || r.isChild) return false } catch (e) { return false }
+    try { if (!r.isAlive || !r.isMale || r.isChild) return false } catch (e) { missed(e); return false }
     local c = null
-    try { c = r.character } catch (e) {}
+    try { c = r.character } catch (e) { missed(e) }
     if (c == null) return false
-    try { if (c.markedForDeath) return false } catch (e) {}
+    try { if (c.markedForDeath) return false } catch (e) { missed(e) }
     return true
 }
 // A leader or heir may be off the map (captive, travelling), so only death counts against him.
 local function holds(r) {
     if (r == null) return false
-    try { if (!r.isAlive) return false } catch (e) { return false }
+    try { if (!r.isAlive) return false } catch (e) { missed(e); return false }
     local c = null
-    try { c = r.character } catch (e) {}
-    if (c != null) try { if (c.markedForDeath) return false } catch (e) {}
+    try { c = r.character } catch (e) { missed(e) }
+    if (c != null) try { if (c.markedForDeath) return false } catch (e) { missed(e) }
     return true
 }
-local function same(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
 local function isNamed(c) {
-    try { return c.isGeneral() && c.typeName.tolower().indexof("named") != null } catch (e) { return false }
+    try { return c.isGeneral() && c.typeName.tolower().indexof("named") != null } catch (e) { missed(e); return false }
 }
 // The engine refuses a leader or heir who is not a family member (and logs an error).
-local function family(r) { try { return r.isFamilyMember ? true : false } catch (e) { return false } }
+local function family(r) { try { return r.isFamilyMember ? true : false } catch (e) { missed(e); return false } }
 // Son 4, grandson 3, brother 2, nephew or son-in-law 1, anyone else 0.
 local function kin(r, L) {
     if (L == null) return 0
     local p = null, g = null, lp = null
-    try { p = r.parent } catch (e) {}
-    if (same(p, L)) return 4
-    try { if (p != null) g = p.parent } catch (e) {}
-    if (same(g, L)) return 3
-    try { lp = L.parent } catch (e) {}
-    if (same(p, lp)) return 2
-    if (same(g, lp)) return 1
-    try { if (r.spouse != null && same(r.spouse.parent, L)) return 1 } catch (e) {}
+    try { p = r.parent } catch (e) { missed(e) }
+    if (sameRecord(p, L)) return 4
+    try { if (p != null) g = p.parent } catch (e) { missed(e) }
+    if (sameRecord(g, L)) return 3
+    try { lp = L.parent } catch (e) { missed(e) }
+    if (sameRecord(p, lp)) return 2
+    if (sameRecord(g, lp)) return 1
+    try { if (r.spouse != null && sameRecord(r.spouse.parent, L)) return 1 } catch (e) { missed(e) }
     return 0
 }
 local function best(f, L, skip) {
     local out = null, top = -100000, n = 0
-    try { n = f.characterCount } catch (e) {}
+    try { n = f.characterCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local c = null, r = null
-        try { c = f.character(i) } catch (e) {}
+        try { c = f.character(i) } catch (e) { missed(e) }
         if (c == null || !isNamed(c)) continue
-        try { r = c.record } catch (e) {}
-        if (!lives(r) || !family(r) || same(r, skip)) continue
+        try { r = c.record } catch (e) { missed(e) }
+        if (!lives(r) || !family(r) || sameRecord(r, skip)) continue
         local age = 99
-        try { age = r.age } catch (e) {}
+        try { age = r.age } catch (e) { missed(e) }
         if (age < 16) continue
         local gap = age > 35 ? age - 35 : 35 - age
         local score = kin(r, L) * 1000 - gap
@@ -104,7 +104,7 @@ local function memory() {
     try {
         if (!("dlvaKinsmen" in ::persistent)) ::persistent.dlvaKinsmen <- {}
         return ::persistent.dlvaKinsmen
-    } catch (e) { return VOLATILE }
+    } catch (e) { missed(e); return VOLATILE }
 }
 // The heirs this script named itself, so that a relative who comes of age can take an outsider's place.
 local OURS = {}
@@ -112,72 +112,71 @@ local function named() {
     try {
         if (!("dlvaNamedHeirs" in ::persistent)) ::persistent.dlvaNamedHeirs <- {}
         return ::persistent.dlvaNamedHeirs
-    } catch (e) { return OURS }
+    } catch (e) { missed(e); return OURS }
 }
-local function turnNow() { try { return ::Campaign.current().turnNumber } catch (e) { return 0 } }
 
 local function hasSuccessor(f, L) {
     local n = 0
-    try { n = f.characterCount } catch (e) {}
+    try { n = f.characterCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local c = null, r = null
-        try { c = f.character(i) } catch (e) {}
+        try { c = f.character(i) } catch (e) { missed(e) }
         if (c == null || !isNamed(c)) continue
-        try { r = c.record } catch (e) {}
-        if (!lives(r) || !family(r) || same(r, L)) continue
-        try { if (r.age >= 16 && r.age < KINSMAN.tooOld) return true } catch (e) {}
+        try { r = c.record } catch (e) { missed(e) }
+        if (!lives(r) || !family(r) || sameRecord(r, L)) continue
+        try { if (r.age >= 16 && r.age < KINSMAN.tooOld) return true } catch (e) { missed(e) }
     }
     return false
 }
 local function hasGrowingSon(L) {
     local n = 0
-    try { n = L.childCount } catch (e) {}
+    try { n = L.childCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         try {
             local k = L.child(i)
             if (k != null && k.isAlive && k.isMale && k.age >= KINSMAN.waitForSonFrom) return true
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     return false
 }
 // A first name the realm already uses, so the game knows how to write it.
 local function firstName(f, L) {
     local pool = [], n = 0
-    try { n = f.characterRecordCount } catch (e) {}
+    try { n = f.characterRecordCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         try {
             local r = f.characterRecord(i)
             if (r != null && r.isMale && r.shortName != "" && r.shortName != L.shortName && pool.indexof(r.shortName) == null) pool.append(r.shortName)
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     if (pool.len() > 0) return pool[turnNow() % pool.len()]
-    try { return L.shortName } catch (e) { return "" }
+    try { return L.shortName } catch (e) { missed(e); return "" }
 }
 local function bodyguardOf(L) {
-    try { return ::units.indexOf(L.character.bodyguard.type.name) } catch (e) { return -1 }
+    try { return ::units.indexOf(L.character.bodyguard.type.name) } catch (e) { missed(e); return -1 }
 }
 local function callKinsman(f, L) {
     if (!KINSMAN.on || L == null) return null
     local n = fname(f), age = 0
-    try { age = L.age } catch (e) { return null }
+    try { age = L.age } catch (e) { missed(e); return null }
     if (age < KINSMAN.leaderAge || hasSuccessor(f, L)) return null
     if (age < KINSMAN.lastChance && hasGrowingSon(L)) return null
     local mem = memory(), now = turnNow()
     if ((n in mem) && now >= mem[n] && now - mem[n] < KINSMAN.pauseTurns) return null
     local cap = null, unit = bodyguardOf(L), first = firstName(f, L), last = ""
-    try { cap = f.capital } catch (e) {}
-    try { last = L.lastName } catch (e) {}
+    try { cap = f.capital } catch (e) { missed(e) }
+    try { last = L.lastName } catch (e) { missed(e) }
     if (cap == null || unit < 0 || first == "") { log(n + ": no young kinsman, capital, bodyguard or name missing"); return null }
     local x = 0, y = 0, kind = null
     try { x = cap.tileX; y = cap.tileY; kind = ::Enum.CharacterType.namedCharacter } catch (e) { log(n + ": kinsman: " + e); return null }
     local army = null
     foreach (d in AROUND) {
         if (army != null) break
-        try { if (!::game.isTileFree(x + d[0], y + d[1])) continue } catch (e) {}
+        try { if (!::game.isTileFree(x + d[0], y + d[1])) continue } catch (e) { missed(e) }
         try { army = f.spawnArmy(first, last, kind, "", "", x + d[0], y + d[1], KINSMAN.age, true, -1, unit, 1, 0, 0, -1) } catch (e) { log(n + ": spawnArmy failed: " + e); return null }
     }
     local r = null
-    try { r = army.leader.record } catch (e) {}
+    try { r = army.leader.record } catch (e) { missed(e) }
     if (r == null) { log(n + ": no room for a young kinsman near the capital"); return null }
     mem[n] <- now
     log(n + ": " + nameOf(L) + " (" + age + ") had nobody to follow him, " + nameOf(r) + " joins the court")
@@ -188,10 +187,10 @@ local function callKinsman(f, L) {
 local function check(f) {
     local n = fname(f)
     if (n == "" || n == "slave" || n == "papal_states") return
-    try { if (!::dlvaGame.isAlive(f) || f.settlementCount < 1) return } catch (e) { return }
+    try { if (!::dlvaGame.isAlive(f) || f.settlementCount < 1) return } catch (e) { missed(e); return }
     local L = null, H = null
-    try { L = f.leader } catch (e) {}
-    try { H = f.heir } catch (e) {}
+    try { L = f.leader } catch (e) { missed(e) }
+    try { H = f.heir } catch (e) { missed(e) }
     if (!holds(L)) {
         local pick = lives(H) && family(H) ? H : best(f, L, null)
         if (pick == null) { log(n + ": no leader and no grown family member left"); return }
@@ -201,12 +200,12 @@ local function check(f) {
         if (!ok) return
         L = pick
         H = null
-        try { H = f.heir } catch (e) {}
+        try { H = f.heir } catch (e) { missed(e) }
     }
     callKinsman(f, L)
     local next = best(f, L, L)
     if (next == null) return
-    if (holds(H) && !same(H, L)) {
+    if (holds(H) && !sameRecord(H, L)) {
         local mine = named()
         if (!(n in mine) || mine[n] != nameOf(H) || kin(H, L) > 0 || kin(next, L) == 0) return
         log(n + ": " + nameOf(next) + " is of the ruler's blood and replaces " + nameOf(H))
@@ -216,19 +215,19 @@ local function check(f) {
 
 ::events.on("FactionTurnStart", function(e) {
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f != null) try { check(f) } catch (x) { log("turn: " + x) }
 })
 ::dlva_succession_probe <- function() {
     local n = 0
-    try { n = ::game.factionCount() } catch (e) {}
+    try { n = ::game.factionCount() } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local f = null
-        try { f = ::game.faction(i) } catch (e) {}
+        try { f = ::game.faction(i) } catch (e) { missed(e) }
         if (f == null) continue
         local L = null, H = null
-        try { L = f.leader } catch (e) {}
-        try { H = f.heir } catch (e) {}
+        try { L = f.leader } catch (e) { missed(e) }
+        try { H = f.heir } catch (e) { missed(e) }
         if (holds(L) && !holds(H)) log(fname(f) + ": " + nameOf(L) + " has no heir, best lord " + nameOf(best(f, L, L)))
     }
 }

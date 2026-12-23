@@ -20,6 +20,7 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { has, isPlayer, rightMod } = require("dlva.lib")
 local CONFIG = {
     LIVE = false,              // false: dry run, log only
     MOD = null,   // your mod folder name; null runs under any mod
@@ -53,12 +54,7 @@ local RESERVES = [
 // ==================================================================== END MODDER DATA
 
 local function log(s) { try { println("[RESERVES] " + s) } catch (e) {} }
-local function active() {
-    if (CONFIG.MOD == null) return true
-    try { return ::game.modName() == CONFIG.MOD } catch (e) { return false }
-}
-local function has(arr, v) { foreach (x in arr) if (x == v) return true; return false }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function active() { return rightMod(CONFIG.MOD) }
 local function settlementAt(x, y) {
     try { local t = ::stratMap.tile(x, y); return t == null ? null : t.settlement } catch (e) { return null }
 }

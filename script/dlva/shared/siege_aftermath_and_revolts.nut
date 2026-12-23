@@ -32,8 +32,10 @@
 // ============================================================================
 require("dlva.game_core")
 
+let { catcher, logger } = require("dlva.lib")
 local P = "[SETTLE] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local WALL_CHAINS = ["core_building", "castle"]
 local REPAIR_COST = 300
 local DAMAGE_LIMIT = 3, DAMAGE_WINDOW = 20, FIELD_REPAIR_COST = 800
@@ -45,14 +47,14 @@ local function st() {
     return I().store("settlements", { towns = {}, markets = {}, damage = {}, impaired = {}, revolts = {}, billets = {} })
 }
 local function walls(s) {
-    foreach (c in WALL_CHAINS) { local b = null; try { b = s.buildingOfChain(c) } catch (e) {} if (b != null) return b }
+    foreach (c in WALL_CHAINS) { local b = null; try { b = s.buildingOfChain(c) } catch (e) { missed(e) } if (b != null) return b }
     return null
 }
 // An engine that records how a town changed hands (Settlement.lastHandoverReason) tells a garrison that
 // gave up (3: siege_surrender, or starved out) from a storm. Older engines have no such field: false.
-local function gaveUp(s) { try { return s.lastHandoverReason == 3 } catch (e) { return false } }
-local function isRebel(s) { try { return s.owner.name == "slave" } catch (e) { return false } }
-local function regionKey(r) { try { return r.id.tostring() } catch (e) { return "-1" } }
+local function gaveUp(s) { try { return s.lastHandoverReason == 3 } catch (e) { missed(e); return false } }
+local function isRebel(s) { try { return s.owner.name == "slave" } catch (e) { missed(e); return false } }
+local function regionKey(r) { try { return r.id.tostring() } catch (e) { missed(e); return "-1" } }
 
 // Lets dated_disasters (or any module) report damage: ::dlvaSettlementsDamage(regionId, why)
 ::dlvaSettlementsDamage <- function(regionId, why) {
@@ -70,25 +72,25 @@ local function handlers() {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region)), f = I().factionById(d.fid)
             if (s == null || f == null || I().ownerId(s) != d.fid) return
-            try { f.money = f.money - REPAIR_COST } catch (e) {}
+            try { f.money = f.money - REPAIR_COST } catch (e) { missed(e) }
             local b = walls(s)
-            if (b != null) try { b.health = 100 } catch (e) {}
-            try { if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) {}
+            if (b != null) try { b.health = 100 } catch (e) { missed(e) }
+            try { if (::dlvaGame.unrestOf(s) > 0) ::dlvaGame.addUnrest(s, -1) } catch (e) { missed(e) }
             I().chronicle(I().fname(f) + " paid for urgent repairs at " + I().townName(s) + ".", d.region)
         },
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+            try { ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             I().chronicle("The garrison of " + I().townName(s) + " was given emergency powers; the townsfolk resent it.", d.region)
         },
-        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > REPAIR_COST * 4 } catch (e) { return false } }
+        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > REPAIR_COST * 4 } catch (e) { missed(e); return false } }
     })
     I().handle("settle_market", {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.tradeBlocked = false; s.taxLevel = 0 } catch (e) {}
+            try { s.tradeBlocked = false; s.taxLevel = 0 } catch (e) { missed(e) }
             st().markets[d.region.tostring()] <- { until = I().quarter() + 2, relief = true, fid = d.fid }
             I().chronicle("Dues relief reopened the market of " + I().townName(s) + " for two seasons of low taxes.", d.region)
         },
@@ -103,21 +105,21 @@ local function handlers() {
         accept = function(d) {
             local r = I().region(d.region), f = I().factionById(d.fid)
             if (r == null || f == null) return
-            try { f.money = f.money - FIELD_REPAIR_COST } catch (e) {}
+            try { f.money = f.money - FIELD_REPAIR_COST } catch (e) { missed(e) }
             local k = d.region.tostring(), im = st().impaired
-            if (k in im) { try { r.farmingLevel = im[k].farming } catch (e) {} im.$rawdelete(k) }
+            if (k in im) { try { r.farmingLevel = im[k].farming } catch (e) { missed(e) } im.$rawdelete(k) }
             st().damage[k] <- []
             I().chronicle("Fields, ditches and bridges around " + I().townName(I().settlementOf(r)) + " were repaired.", d.region)
         },
         decline = function(d) {},
-        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > FIELD_REPAIR_COST * 3 } catch (e) { return false } }
+        ai = function(d) { local f = I().factionById(d.fid); try { return f.money > FIELD_REPAIR_COST * 3 } catch (e) { missed(e); return false } }
     })
     // ------------------------------------------------------------ 25
     I().handle("settle_revolt", {
         accept = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { s.taxLevel = 0 } catch (e) {}
+            try { s.taxLevel = 0 } catch (e) { missed(e) }
             local rv = st().revolts, k = d.region.tostring()
             if (k in rv) { rv[k].stage = "pause"; rv[k].until = I().quarter() + 4 }
             I().promise("revolt_terms", d.fid, d.fid, I().quarter() + 4, "Low taxes for a year at " + I().townName(s) + " to end the rising.")
@@ -126,7 +128,7 @@ local function handlers() {
         decline = function(d) {
             local s = I().settlementOf(I().region(d.region))
             if (s == null || I().ownerId(s) != d.fid) return
-            try { ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+            try { ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             local rv = st().revolts, k = d.region.tostring()
             if (k in rv) rv[k].stage = "suppressed"
             I().chronicle("The rising at " + I().townName(s) + " was put down by force.", d.region)
@@ -137,13 +139,13 @@ local function handlers() {
     I().handle("settle_billets", {
         accept = function(d) {
             local f = I().factionById(d.fid)
-            try { f.money = f.money - BILLET_COST * d.armies } catch (e) {}
+            try { f.money = f.money - BILLET_COST * d.armies } catch (e) { missed(e) }
             I().chronicle(I().fname(f) + " paid winter billets for " + d.armies + " armies.")
         },
         decline = function(d) {
             foreach (rid in d.regions) {
                 local s = I().settlementOf(I().region(rid))
-                if (s != null && I().ownerId(s) == d.fid) try { ::dlvaGame.addUnrest(s, 1) } catch (e) {}
+                if (s != null && I().ownerId(s) == d.fid) try { ::dlvaGame.addUnrest(s, 1) } catch (e) { missed(e) }
             }
             I().chronicle("Troops took winter quarters without pay; the towns they lodged in are angry.")
         },
@@ -159,8 +161,8 @@ local function step(q) {
         if (s == null) continue
         local k = regionKey(r), rid = r.id
         local own = I().ownerId(s), sieged = 0, order = 100
-        try { sieged = s.siegeCount } catch (e) {}
-        try { order = s.publicOrderLastTurn } catch (e) {}
+        try { sieged = s.siegeCount } catch (e) { missed(e) }
+        try { order = s.publicOrderLastTurn } catch (e) { missed(e) }
         if (!(k in S.towns)) { S.towns[k] <- { o = own, sg = sieged, low = 0 }; continue }
         local t = S.towns[k]
         // 21: capture or relief
@@ -177,7 +179,7 @@ local function step(q) {
                     ::dlvaSettlementsDamage(rid, "taken by force")
                 }
                 // 17: market shut for the season
-                try { s.tradeBlocked = true } catch (e) {}
+                try { s.tradeBlocked = true } catch (e) { missed(e) }
                 S.markets[k] <- { until = q + 1, relief = false, fid = own }
                 I().ask("settle_market", own, "Reopen the market?",
                     "The merchants of " + I().townName(s) + " will not return without guarantees.\n\nAccept: grant dues relief (low taxes for two seasons) and reopen now.\nDecline: keep the market shut for a season.",
@@ -197,9 +199,9 @@ local function step(q) {
         if (k in S.markets) {
             local m = S.markets[k]
             if (q >= m.until || own != m.fid) {
-                if (!m.relief) try { s.tradeBlocked = false } catch (e) {}
+                if (!m.relief) try { s.tradeBlocked = false } catch (e) { missed(e) }
                 S.markets.$rawdelete(k)
-            } else if (!m.relief) try { s.tradeBlocked = true } catch (e) {}
+            } else if (!m.relief) try { s.tradeBlocked = true } catch (e) { missed(e) }
         }
         // 23: lasting damage
         if (k in S.damage) {
@@ -208,9 +210,9 @@ local function step(q) {
             S.damage[k] = recent
             if (recent.len() >= DAMAGE_LIMIT && !(k in S.impaired)) {
                 local fl = 0
-                try { fl = r.farmingLevel } catch (e) {}
+                try { fl = r.farmingLevel } catch (e) { missed(e) }
                 S.impaired[k] <- { farming = fl, q = q }
-                try { if (fl > 0) r.farmingLevel = fl - 1 } catch (e) {}
+                try { if (fl > 0) r.farmingLevel = fl - 1 } catch (e) { missed(e) }
                 I().news("Lasting damage", "Repeated war and disaster have wrecked the fields and bridges around " + I().townName(s) + ". Farming suffers until they are repaired.", [own], rid)
             }
         }
@@ -234,10 +236,10 @@ local function step(q) {
             local rv = S.revolts[k]
             if (rv.stage == "pause" && q >= rv.until) {
                 local kept = true
-                try { kept = s.taxLevel <= 1 } catch (e) {}
+                try { kept = s.taxLevel <= 1 } catch (e) { missed(e) }
                 foreach (pid in I().promisesOf("revolt_terms")) { local pr = I().promiseData(pid); if (pr != null && pr.debtor == rv.fid) I().settlePromise(pid, kept) }
                 if (kept) { I().chronicle("The rising at " + I().townName(s) + " has ended on its terms.", rid); S.revolts.$rawdelete(k) }
-                else { rv.stage = "mobilized"; try { ::dlvaGame.addUnrest(s, 2) } catch (e) {} I().news("The rising resumes", "Taxes rose again at " + I().townName(s) + " and the rising has resumed.", [own], rid) }
+                else { rv.stage = "mobilized"; try { ::dlvaGame.addUnrest(s, 2) } catch (e) { missed(e) } I().news("The rising resumes", "Taxes rose again at " + I().townName(s) + " and the rising has resumed.", [own], rid) }
             } else if (rv.stage == "suppressed" && order >= LOW_ORDER) S.revolts.$rawdelete(k)
         }
         t.o = own; t.sg = sieged
@@ -252,8 +254,8 @@ local function step(q) {
                     local a = p.army(i)
                     if (a == null) continue
                     local isGarrison = false, ok = false
-                    try { isGarrison = a.isNavy || a.leader == null || a.inSettlement() != null || a.inFort() != null } catch (e) { isGarrison = true }
-                    try { local tile = ::stratMap.tile(a.tileX, a.tileY); ok = tile != null && tile.settlement == null && I().region(a.regionId) != null && I().ownerId(I().settlementOf(I().region(a.regionId))) == p.id } catch (e) {}
+                    try { isGarrison = a.isNavy || a.leader == null || a.inSettlement() != null || a.inFort() != null } catch (e) { missed(e); isGarrison = true }
+                    try { local tile = ::stratMap.tile(a.tileX, a.tileY); ok = tile != null && tile.settlement == null && I().region(a.regionId) != null && I().ownerId(I().settlementOf(I().region(a.regionId))) == p.id } catch (e) { missed(e) }
                     if (!isGarrison && ok) { n++; rids.append(a.regionId) }
                 }
             } catch (e) { log("army scan failed: " + e) }

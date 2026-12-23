@@ -27,6 +27,9 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[WAVES] ")
+local missed = catcher("[WAVES] ")
 local WAVES = [
     { id = "cathars", faith = "heretic", year = 1140, years = 100, perYear = 0.02, cap = 0.35, capOwned = 0.8,
       ownerFaiths = ["catholic", "heretic"], regions = ["Toulouse_Province", "Marseille_Province"],
@@ -44,20 +47,19 @@ local MISSIONS = [
 ]
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[WAVES] " + m) } catch (e) {} }
 local function I() { return ::dlvaInc }
 local function st() { return I().store("faithwaves", { started = {}, lastQ = -1, held = {}, mixed = {}, told = {} }) }
 local function town(rn) { return I().settlementOf(I().region(rn)) }
-local function ownerOf(s) { try { return s.owner } catch (e) { return null } }
-local function faithName(f) { try { return ::game.religionName(f.religionId).tolower() } catch (e) { return "" } }
-local function relId(name) { try { local v = ::game.religionId(name); return v == null ? -1 : v } catch (e) { return -1 } }
-local function share(s, id) { try { local v = s.religion(id); return v == null ? null : v.tofloat() } catch (e) { return null } }
+local function ownerOf(s) { try { return s.owner } catch (e) { missed(e); return null } }
+local function faithName(f) { try { return ::game.religionName(f.religionId).tolower() } catch (e) { missed(e); return "" } }
+local function relId(name) { try { local v = ::game.religionId(name); return v == null ? -1 : v } catch (e) { missed(e); return -1 } }
+local function share(s, id) { try { local v = s.religion(id); return v == null ? null : v.tofloat() } catch (e) { missed(e); return null } }
 local function setShare(s, id, v) { try { return s.setReligion(id, v > 1.0 ? 1.0 : v) } catch (e) { log("setReligion failed: " + e) } return false }
-local function counterOn(name) { try { local v = ::game.eventCounter(name); return v != null && v > 0 } catch (e) { return false } }
+local function counterOn(name) { try { local v = ::game.eventCounter(name); return v != null && v > 0 } catch (e) { missed(e); return false } }
 local function fill(t, f) { local i = t.indexof("{faction}"); return i == null ? t : t.slice(0, i) + I().fname(f) + t.slice(i + 9) }
 local function adopt(f, faith) {
     local ok = false
-    try { ok = ::game.runScriptCommand("set_religion", f.name + " " + faith) } catch (e) {}
+    try { ok = ::game.runScriptCommand("set_religion", f.name + " " + faith) } catch (e) { missed(e) }
     if (!ok) { try { f.religionId = ::game.religionId(faith); ok = true } catch (e) { log("adopt failed: " + e) } }
     return ok
 }
@@ -112,7 +114,7 @@ local function mission(m, q, years) {
         if (!(key in S.held) || S.held[key][0] != o.name) { S.held[key] <- [o.name, q]; continue }
         if (q - S.held[key][1] < m.afterYears * 4 || m.ownerFaiths.indexof(faithName(o)) == null) continue
         local id = -1
-        try { id = o.religionId } catch (e) { continue }
+        try { id = o.religionId } catch (e) { missed(e); continue }
         local v = share(s, id)
         if (v == null || v >= m.cap) continue
         local nv = v + m.perYear * years

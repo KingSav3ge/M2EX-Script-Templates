@@ -15,6 +15,8 @@
 //
 // Console: sq ::dlva_family_names_run(true) runs it again.   Log: "[FAMNAMES]".
 // ============================================================================
+let { logger } = require("dlva.lib")
+local log = logger("[FAMNAMES] ")
 local NAMES = [
     ["england", "Robert", 24, "Curthose"],
     ["hre", "Henry", 22, "Salier"],
@@ -22,7 +24,6 @@ local NAMES = [
     // Add your own rows in the same shape.
 ]
 
-local function log(m) { println("[FAMNAMES] " + m) }
 local function plain(s) { return s == null ? "" : " ".join(s.tostring().split("_")).strip().tolower() }
 
 local function find(f, first, age) {

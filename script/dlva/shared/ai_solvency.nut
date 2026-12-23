@@ -29,6 +29,9 @@
 //   CFG.standDown false so troops are not stood down twice. The debt write-off stays here either way.
 // Console: sq ::dlva_solvency_status()   Log: "[SOLVENCY]".
 // ============================================================================
+let { catcher, logger, switchedOn } = require("dlva.lib")
+local log = logger("[SOLVENCY] ")
+local missed = catcher("[SOLVENCY] ")
 local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     standDown = true,   // false: only write debt off; leave disbanding to the engine (ai_disband_when_broke)
@@ -43,18 +46,16 @@ local IN = ["farmingIncome", "taxesIncome", "tradeIncome", "miningIncome", "king
             "diplomacyIncome", "lootingIncome", "missionIncome", "constructionIncome"]
 local OUT = ["upkeepExpense", "wagesExpense", "tributesExpense", "diplomacyExpense", "entertainmentExpense", "disasterExpense"]
 local function I() { return ::dlvaInc }
-local function wanted(id) { try { return ::dlvaOptionOn(id) } catch (e) { return true } }
-local function log(m) { try { println("[SOLVENCY] " + m) } catch (e) {} }
 local function st() { return I().store("solvency", { cut = 0, forgiven = 0, last = "" }) }
 local told = false
 local function tell(m) { if (!told) { told = true; log(m) } }
-local function num(t, k) { try { local v = t[k]; return v == null ? 0 : v.tointeger() } catch (e) { return 0 } }
+local function num(t, k) { try { local v = t[k]; return v == null ? 0 : v.tointeger() } catch (e) { missed(e); return 0 } }
 
 // Last full turn's books: [net, upkeep]. Falls back to this turn's net income.
 local function books(f) {
     local e = null
     try { e = f.economyAt(1) } catch (err) { tell("economyAt: " + err) }
-    if (e == null) { try { return [f.netIncome, 0] } catch (err) { return [0, 0] } }
+    if (e == null) { try { return [f.netIncome, 0] } catch (err) { missed(err); return [0, 0] } }
     local net = 0
     foreach (k in IN) net += num(e, k)
     foreach (k in OUT) net -= num(e, k)
@@ -68,22 +69,22 @@ local function home(f, a) {
         return I().ownerId(I().settlementOf(I().region(a.regionId))) == f.id
     } catch (e) { tell("army: " + e); return false }
 }
-local function spare(u) { try { return u != null && u.general == null && !u.isDead && u.soldiers > 0 } catch (e) { return false } }
+local function spare(u) { try { return u != null && u.general == null && !u.isDead && u.soldiers > 0 } catch (e) { missed(e); return false } }
 // Every unit the realm could stand down, with its sort key.
 local function candidates(f) {
     local out = [], total = 0
     for (local i = 0; i < f.armyCount; i++) {
         local a = f.army(i)
         if (a == null) continue
-        try { total += a.unitCount } catch (e) {}
+        try { total += a.unitCount } catch (e) { missed(e) }
         if (!home(f, a)) continue
         local list = []
         for (local j = 0; j < a.unitCount; j++) {
             local u = a.unit(j)
             if (!spare(u)) continue
             local merc = false, cost = 0
-            try { merc = u.isMercenary } catch (e) {}
-            try { cost = u.type.recruitCost } catch (e) {}
+            try { merc = u.isMercenary } catch (e) { missed(e) }
+            try { cost = u.type.recruitCost } catch (e) { missed(e) }
             list.append({ u = u, key = (merc ? 0 : 100000) + u.experience * 10000 - cost })
         }
         list.sort(@(x, y) x.key <=> y.key)
@@ -124,7 +125,7 @@ local function settle(f) {
     return done
 }
 local function step(q) {
-    if ((MOD != null && ::game.modName() != MOD) || !wanted("ai_solvency")) return
+    if ((MOD != null && ::game.modName() != MOD) || !switchedOn("ai_solvency")) return
     local S = st(), all = 0, realms = 0, debts = []
     foreach (f in I().factions()) {
         if (f.name == "slave" || I().isPlayer(f) || !I().alive(f)) continue

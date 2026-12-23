@@ -24,8 +24,10 @@
 // Console: sq ::dlva_offices_probe("england")   Log: "[OFFICES]".
 // ============================================================================
 
+let { ancillary, campaign, catcher, fname, living, logger, sameRecord, traitLevel } = require("dlva.lib")
 local P = "[OFFICES] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+local log = logger(P)
+local missed = catcher(P)
 local LIMIT = 20
 local OFFICES = ["commander", "marshal", "admiral"]
 local GROUPS = ["latin", "nordic", "central", "rus", "greek", "muslim", "maghreb", "turkic", "steppe", "mexica"]
@@ -43,56 +45,50 @@ local FACTION_GROUP = {
     // Add your own rows in the same shape.
 }
 
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
-local function fname(f) { try { return f.name } catch (e) { return "" } }
 // Asking the engine for an ancillary the mod doesn't have writes an error to the log each time, so list the names once.
 local NAMES = null
 local function known(name) {
     if (NAMES == null) {
         NAMES = {}
-        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { missed(e); NAMES = {} }
     }
     return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
 }
-local function rec(key) { try { return known(key) ? ::vnv.ancillary(key) : null } catch (e) { return null } }
-local function alive(r) { try { return r != null && r.isAlive } catch (e) { return false } }
-local function sameRec(a, b) { try { return a != null && b != null && a.index == b.index && a.fullName == b.fullName } catch (e) { return false } }
 local function key(o, g) { return "dlva_office_" + o + "_" + g }
 
 local function candidates(f) {
     local gens = [], adms = []
     local n = 0
-    try { n = f.characterCount } catch (e) {}
+    try { n = f.characterCount } catch (e) { missed(e) }
     for (local i = 0; i < n; i++) {
         local c = null
-        try { c = f.character(i) } catch (e) {}
+        try { c = f.character(i) } catch (e) { missed(e) }
         if (c == null) continue
         local r = null
-        try { r = c.record } catch (e) {}
-        if (!alive(r)) continue
+        try { r = c.record } catch (e) { missed(e) }
+        if (!living(r)) continue
         local child = false
-        try { child = r.isChild } catch (e) {}
+        try { child = r.isChild } catch (e) { missed(e) }
         if (child) continue
         local t = ""
-        try { t = c.typeName } catch (e) {}
+        try { t = c.typeName } catch (e) { missed(e) }
         if (t == "admiral") { adms.append(r); continue }
         local g = false
-        try { g = c.isGeneral() } catch (e) {}
+        try { g = c.isGeneral() } catch (e) { missed(e) }
         if (!g) continue
         local top = false
-        try { top = r.isLeader() || r.isHeir() } catch (e) {}
+        try { top = r.isLeader() || r.isHeir() } catch (e) { missed(e) }
         if (!top) gens.append(r)
     }
     return [gens, adms]
 }
 // Proven commanders are preferred (+1, and +1 per level of GoodCommander). A lord known better as an administrator
 // is passed over (-3) unless nobody else is fit.
-local function tl(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { return 0 } }
 local function score(r, naval) {
     local s = 0
-    try { s = naval ? r.navalCommand : r.command } catch (e) {}
+    try { s = naval ? r.navalCommand : r.command } catch (e) { missed(e) }
     if (naval) return s
-    local general = tl(r, "GoodCommander"), governor = tl(r, "GoodAdministrator")
+    local general = traitLevel(r, "GoodCommander"), governor = traitLevel(r, "GoodAdministrator")
     if (general > 0) s += 1 + general
     if (governor > general) s -= 3
     return s
@@ -101,10 +97,10 @@ local function best(list, naval, taken) {
     local b = null, bs = -999
     foreach (r in list) {
         local skip = false
-        foreach (t in taken) if (sameRec(r, t)) skip = true
+        foreach (t in taken) if (sameRecord(r, t)) skip = true
         if (skip) continue
         local cnt = 0
-        try { cnt = r.ancillaryCount } catch (e) {}
+        try { cnt = r.ancillaryCount } catch (e) { missed(e) }
         if (cnt >= LIMIT) continue
         local s = score(r, naval)
         if (s > bs) { b = r; bs = s }
@@ -121,31 +117,31 @@ local function factionTurn(f) {
         // descr_strat name) for this group's office, on the same holder
         local k = key(o, g)
         foreach (og in GROUPS) {
-            if (og == g || rec(key(o, og)) == null) continue
+            if (og == g || ancillary(key(o, og)) == null) continue
             local h = null
-            try { h = f.findAncillaryHolder(key(o, og)) } catch (e) {}
+            try { h = f.findAncillaryHolder(key(o, og)) } catch (e) { missed(e) }
             if (h == null) continue
-            try { h.removeAncillary(rec(key(o, og))) } catch (e) {}
+            try { h.removeAncillary(ancillary(key(o, og))) } catch (e) { missed(e) }
             local cur = null
-            if (rec(k) != null) try { cur = f.findAncillaryHolder(k) } catch (e) {}
-            if (alive(h) && cur == null && rec(k) != null) try { h.addAncillary(k) } catch (e) {}
+            if (ancillary(k) != null) try { cur = f.findAncillaryHolder(k) } catch (e) { missed(e) }
+            if (living(h) && cur == null && ancillary(k) != null) try { h.addAncillary(k) } catch (e) { missed(e) }
         }
-        if (rec(k) == null) continue
+        if (ancillary(k) == null) continue
         local h = null
-        try { h = f.findAncillaryHolder(k) } catch (e) {}
-        if (alive(h)) { holders[o] <- h; continue }
-        if (h != null) try { h.removeAncillary(rec(k)) } catch (e) {}
+        try { h = f.findAncillaryHolder(k) } catch (e) { missed(e) }
+        if (living(h)) { holders[o] <- h; continue }
+        if (h != null) try { h.removeAncillary(ancillary(k)) } catch (e) { missed(e) }
         if (cand == null) cand = candidates(f)
         local taken = []
         foreach (x, v in holders) taken.append(v)
         local pick = best(o == "admiral" ? cand[1] : cand[0], o == "admiral", taken)
-        if (pick != null) { local ok = false; try { ok = pick.addAncillary(k) } catch (e) {} if (ok) holders[o] <- pick }
+        if (pick != null) { local ok = false; try { ok = pick.addAncillary(k) } catch (e) { missed(e) } if (ok) holders[o] <- pick }
     }
 }
 
 ::events.on("FactionTurnStart", function(e) {
     local f = null
-    try { f = e.faction } catch (x) {}
+    try { f = e.faction } catch (x) { missed(x) }
     if (f != null) try { factionTurn(f) } catch (x) { log("turn: " + x) }
 })
 ::dlva_offices_probe <- function(name) {
@@ -153,9 +149,9 @@ local function factionTurn(f) {
     local f = c.factionByName(name); if (f == null || !(name in FACTION_GROUP)) { log("no faction " + name); return }
     foreach (o in OFFICES) {
         local k = key(o, FACTION_GROUP[name]), h = null
-        try { h = f.findAncillaryHolder(k) } catch (e) {}
-        local a = rec(k)
-        try { log(o + ": " + (a == null ? k : a.displayName) + " -> " + (h == null ? "vacant" : h.fullName)) } catch (e) {}
+        try { h = f.findAncillaryHolder(k) } catch (e) { missed(e) }
+        local a = ancillary(k)
+        try { log(o + ": " + (a == null ? k : a.displayName) + " -> " + (h == null ? "vacant" : h.fullName)) } catch (e) { missed(e) }
     }
 }
 log("loaded")

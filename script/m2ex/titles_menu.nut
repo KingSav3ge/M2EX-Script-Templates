@@ -16,6 +16,9 @@
 // Console: sq ::dlva_titles_menu()   Log: "[TITLEMENU]".
 // ============================================================================
 // ======================================================================== MODDER DATA
+let { catcher, logger } = require("dlva.lib")
+local log = logger("[TITLEMENU] ")
+local missed = catcher("[TITLEMENU] ")
 local CONFIG = {
     KEY = "shift+g",
     TYPES = ["relic"],              // lower case
@@ -24,7 +27,6 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[TITLEMENU] " + m) } catch (e) {} }
 local function K() { return ::dlvaUI.kit }
 local function isTown(name) { return CONFIG.TOWN != null && name.indexof(CONFIG.TOWN) == 0 }
 local function isTitle(a) { return isTown(a.name) || CONFIG.TYPES.indexof(a.type.tolower()) != null }
@@ -50,7 +52,7 @@ local NAMES = null
 local function known(name) {
     if (NAMES == null) {
         NAMES = {}
-        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { NAMES = {} }
+        try { for (local i = 0; i < ::vnv.ancillaryCount(); i++) NAMES[::vnv.ancillaryAt(i).name] <- true } catch (e) { missed(e); NAMES = {} }
     }
     return NAMES.len() == 0 || name in NAMES       // no list on this build: ask the engine as before
 }
@@ -93,7 +95,7 @@ local function give(a, by, who) {
 local view = { who = null, note = "" }
 local function look(f) {
     local c = null
-    try { c = ::ui.cardManager().selectedCharacter } catch (e) {}
+    try { c = ::ui.cardManager().selectedCharacter } catch (e) { missed(e) }
     if (!isLord(c) || c.faction.id != f.id) return
     if (view.who == null || !view.who.valid || view.who.index != c.record.index) view.note = ""
     view.who = c.record

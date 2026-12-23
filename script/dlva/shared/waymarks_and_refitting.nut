@@ -41,10 +41,12 @@
 //   another faith (belief, else culture).
 // ============================================================================
 require("dlva.game_core")
+let { catcher, isPlayer, logger } = require("dlva.lib")
+local P = "[WAY] "
+local log = logger(P)
+local missed = catcher(P)
 local ROME = ::dlvaGame.port == "romans"
 
-local P = "[WAY] "
-local function log(m) { try { println(P + m) } catch (e) {} }
 
 local CFG = {
     refit = 0.10,                       // share of full strength given back each quarter
@@ -67,14 +69,13 @@ local function regions() {
     try { local n = ::stratMap.regionCount(); for (local i = 0; i < n; i++) { local r = ::stratMap.region(i); if (r != null) out.append(r) } } catch (e) { log("region scan: " + e) }
     return out
 }
-local function seatOf(r) { try { return r.settlement } catch (e) { return null } }
-local function ownerOf(r) { local s = seatOf(r); if (s == null) return null; try { return s.owner } catch (e) { return null } }
+local function seatOf(r) { try { return r.settlement } catch (e) { missed(e); return null } }
+local function ownerOf(r) { local s = seatOf(r); if (s == null) return null; try { return s.owner } catch (e) { missed(e); return null } }
 local function setTag(r, tag, on) {
-    try { if (r.hasHiddenResource(tag) != on) return r.setHiddenResource(tag, on) ? 1 : -1 } catch (e) { return -1 }
+    try { if (r.hasHiddenResource(tag) != on) return r.setHiddenResource(tag, on) ? 1 : -1 } catch (e) { missed(e); return -1 }
     return 0
 }
-local function levelOf(s, chain) { try { local b = s.buildingOfChain(chain); return b == null ? "" : b.levelName } catch (e) { return "" } }
-local function isPlayer(f) { try { return f.isPlayerControlled == 1 || f.isPlayerControlled == true } catch (e) { return false } }
+local function levelOf(s, chain) { try { local b = s.buildingOfChain(chain); return b == null ? "" : b.levelName } catch (e) { missed(e); return "" } }
 
 // ---------------------------------------------------------------- 1. tags
 local LAST = { pass = 0, pilgrim = 0, march = 0, failed = 0, missing = "" }
@@ -89,7 +90,7 @@ local function bordersOtherFaith(r) {
             local p = ownerOf(q.region)
             if (p != null && p.name != "slave" && p.id != o.id && !::dlvaGame.sameFaith(p, o)) return true
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return false
 }
 local function tagRegions() {
@@ -97,7 +98,7 @@ local function tagRegions() {
     LAST.pass = 0; LAST.pilgrim = 0; LAST.march = 0; LAST.failed = 0; LAST.missing = ""
     foreach (r in regions()) {
         local nm = null
-        try { nm = r.name } catch (e) { continue }
+        try { nm = r.name } catch (e) { missed(e); continue }
         seen[nm] <- true
         local pass = PASSES.indexof(nm) != null, pilgrim = PILGRIM.indexof(nm) != null, march = bordersOtherFaith(r)
         if (pass) LAST.pass++
@@ -113,7 +114,7 @@ local function tagRegions() {
 // ---------------------------------------------------------------- 2. dated works
 local function datedWorks() {
     local y = 0
-    try { y = ::Campaign.current().year.tointeger() } catch (e) { return }
+    try { y = ::Campaign.current().year.tointeger() } catch (e) { missed(e); return }
     foreach (d in DATED) if (y >= d[1]) {
         try { local v = ::game.eventCounter(d[0]); if (v == null || v == 0) { ::game.setEventCounter(d[0], 1); log(d[0] + " open") } } catch (e) { log("counter " + d[0] + ": " + e) }
     }
@@ -122,14 +123,14 @@ local function datedWorks() {
 // ---------------------------------------------------------------- 3. watch range
 local function watch(f) {
     local n = 0
-    try { n = f.settlementCount } catch (e) { return }
+    try { n = f.settlementCount } catch (e) { missed(e); return }
     for (local i = 0; i < n; i++) try {
         local s = f.settlement(i), lv = levelOf(s, CFG.frontier)
         if (!(lv in CFG.watch)) continue
         local d = CFG.watch[lv], cx = s.tileX, cy = s.tileY
         for (local dy = -d; dy <= d; dy++) for (local dx = -d; dx <= d; dx++)
-            if (dx * dx + dy * dy <= d * d) try { f.revealTile(cx + dx, cy + dy) } catch (e) {}
-    } catch (e) {}
+            if (dx * dx + dy * dy <= d * d) try { f.revealTile(cx + dx, cy + dy) } catch (e) { missed(e) }
+    } catch (e) { missed(e) }
 }
 
 // ---------------------------------------------------------------- 4. regional refitting
@@ -138,7 +139,7 @@ local function raisable(s) {
     // unit record indexes this town can raise: one entry per active recruit line
     local out = {}
     if (ROME) {      // Rome has no recruit lines: take what the town can recruit now
-        foreach (t in ::dlvaGame.recruitableTypes(s)) try { out[t.index] <- true } catch (e) {}
+        foreach (t in ::dlvaGame.recruitableTypes(s)) try { out[t.index] <- true } catch (e) { missed(e) }
         return out
     }
     try {
@@ -154,7 +155,7 @@ local function raisable(s) {
             }
             out[t[KEY.k]] <- true
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return out
 }
 local function townRefits(rid, f) {
@@ -165,7 +166,7 @@ local function townRefits(rid, f) {
 }
 local function refit(f) {
     local men = 0, cache = {}, n = 0
-    try { if (f.name == "slave") return 0; n = f.armyCount } catch (e) { return 0 }
+    try { if (f.name == "slave") return 0; n = f.armyCount } catch (e) { missed(e); return 0 }
     for (local i = 0; i < n; i++) try {
         local a = f.army(i)
         if (a == null || a.isNavy || a.transportingNavy != null || a.siege != null || a.besiegedSettlement != null) continue
@@ -184,7 +185,7 @@ local function refit(f) {
             u.soldiers = now + more
             men += more
         }
-    } catch (e) {}
+    } catch (e) { missed(e) }
     return men
 }
 
