@@ -301,7 +301,7 @@ local function carryOut(p) {
             local at = null
             try {
                 local port = r.dock == null ? null : townOf(r.dock).port, d = port == null ? null : port.dockX()
-                if (d != null) at = "x" in d ? { x = d.x, y = d.y } : { x = port.x, y = port.y }
+                if (d != null) at = { x = d?.xCoord ?? d?.x ?? port.x, y = d?.yCoord ?? d?.y ?? port.y }   // the dock's fields are xCoord and yCoord
             } catch (e) { log("dock: " + e) }
             bring(c, at == null ? { x = c.x, y = c.y, town = "the sea" } : { x = at.x, y = at.y, town = r.dock.town }, null)
         }

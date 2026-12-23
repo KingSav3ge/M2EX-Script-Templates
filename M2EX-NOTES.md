@@ -70,7 +70,11 @@ What I've learned writing scripts for M2EX. If I've got something wrong, tell me
 - AI: hooks `aiTurn`, `calculateLtgd` (long-term goals: `attitudeTowards(id)`), `setProductionControllers`
   (`setRecruitBias`, `setBuildBias`). `set_ai_personality` only reached faction ids 0-30 in testing;
   `Faction.aiLabel` switches a faction's entry in descr_campaign_ai_db and gets past that.
-- Masks like `neighbourFactionMask` hold 32 bits; use per-id calls (`isNeighbourFaction(id)`) past id 31.
+- Masks like `neighbourFactionMask` hold 32 bits; use `isNeighbourFaction(faction)`, which takes the
+  Faction itself and not its id, past id 31.
+- `Army.blockadePort` on a port without a dock crashes the game. A coastal town without a port building is one:
+  check that `Port.level` is not `::Enum.PortLevel.fishingVillage` first.
+- `Port.dockX()` gives the dock's place as `{ xCoord, yCoord }`; the documentation calls the fields `x` and `y`.
 - Don't guess at names. My older scripts tried several spellings in a row and hid the errors, and two features never
   worked because of it. Look the member up in the API file, call it once, and log what you catch
   (`script/dlva/errors.nut`).
@@ -132,6 +136,9 @@ A `Settlement` has `tileX`/`tileY`; `x`/`y` belong to characters, forts and port
 - In the classic UI the daRg scene only runs while something holds it: `hud.keepScene(true)` in
   ui/main.nut (docs/ui_main_patch.md).
 - Native UI cannot be created by script, only read and repositioned.
+- `UiElement.close()` on the battle report (`post_battle_scroll`) shuts it without the work its seal does, and the turn
+  never goes on. Press the seal instead: the report's child without a name, with `press()`.
+- `campaignTick` stands still while a diplomacy or battle screen waits for the player. A panel's own frame still runs.
 
 ## 6. Data-file switches you may need
 

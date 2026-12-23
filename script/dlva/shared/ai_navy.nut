@@ -144,17 +144,24 @@ local function pick_prey(nm, fl) {
     }
     return top
 }
+// Port.dockX gives { xCoord, yCoord }; the documentation calls them x and y, so both are read
+local function dock_of(pt) {
+    local d = null
+    try { d = pt.dockX() } catch (e) { missed(e) }
+    if (d == null) return null
+    local x = d?.xCoord ?? d?.x, y = d?.yCoord ?? d?.y
+    return x == null || y == null ? null : { x = whole(x), y = whole(y) }
+}
 local function pick_home(f, fl) {
     local top = null, n = whole(get(f, "portCount"))
     for (local i = 0; i < n; i++) {
         local pt = null
         try { pt = f.port(i) } catch (e) { warn_once("fport", "own ports not readable: " + e); break }
         if (pt == null || !has_dock(pt)) continue
-        local dk = null
-        try { dk = pt.dockX() } catch (e) { missed(e) }
+        local dk = dock_of(pt)
         if (dk == null) continue
-        local d = far(fl.x, fl.y, whole(dk.x), whole(dk.y))
-        if (top == null || d < top.d) top = { x = whole(dk.x), y = whole(dk.y), d = d, town = get(get(pt, "settlement"), "name") }
+        local d = far(fl.x, fl.y, dk.x, dk.y)
+        if (top == null || d < top.d) top = { x = dk.x, y = dk.y, d = d, town = get(get(pt, "settlement"), "name") }
     }
     return top
 }
