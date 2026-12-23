@@ -31,7 +31,7 @@
 //                generals standing in the zone (not leaders or heirs) defect.
 //   Either way the new realm gets a general with an army beside its first city,
 //   its display name, and a popup for the player if the player is involved.
-// Console: sq ::dlva_break_status()   sq ::dlva_break_force("usa")
+// Console: sq ::dlva_break_status()   sq ::dlva_break_force("new_spain")
 // Log lines start with "[BREAK]". Save state: ::persistent.dlvaBreak.
 // ============================================================================
 require("dlva.game_core")
@@ -56,31 +56,27 @@ local function dlvaRnd() {
 }
 local function log(m) { try { println(P + m) } catch (e) {} }
 local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
-local CFG = { startYear = 1180, turnsPerYear = DLVA_TPY, eventPicture = "points", generalAge = 35 }
+local CFG = { turnsPerYear = DLVA_TPY, eventPicture = "points", generalAge = 35 }
 
-// ---------------------------------------------------------------- data (generated)
-local NATIVE = {abenaki_communities = true, ancestral_anishinaabe_communities = true, ancestral_innu_communities = true, ancestral_pawnee_communities = true, ancestral_pueblo_communities = true, ancestral_wichita_communities = true, apachean = true, caddo_communities = true, cahokia = true, cajamarca = true, chichimeca = true, chimor = true, cholula = true, cihuatan = true, cree_communities = true, culhuacan = true, cundiboyacense_communities = true, etowah = true, iroquoian_communities = true, marajoara_chiefdoms = true, mayans = true, mayapan = true, mexica = true, mikmaq_communities = true, miskito = true, mixtec = true, moundville = true, norse_greenland = true, northern_plains_communities = true, ottawa_valley_communities = true, santarem = true, sierra_nevada_communities = true, sinu_san_jorge_chiefdoms = true, taino_chiefdoms = true, tarascans = true, timucua_communities = true, tlaxcalans = true, tututepec = true, upper_mississippi_communities = true, utes = true, wanka = true, zapotecs = true}
+// ---------------------------------------------------------------- data
+// Factions native to the zones: their towns never count as colonies.
+local NATIVE = { aztecs = true }
+// Row: id, faction (a dormant slot: list it in descr_strat as dead_until_resurrected), name, kind ("colony" = the largest holder
+// makes it a vassal state; "revolt" = every holder loses the zone and is at war), minYear, minHeld (regions of the zone one
+// crown must hold), chance (percent a turn), aiOnly (true: never from the player), units (the first is the general's
+// bodyguard), general, desc, tiles ([x from, x to, y from, y to] of the zone, for the lords who go over), regions, and names
+// (what the new realm is called, by the crown it came from; "*" = any other).
+// The examples use the stock map's New World and two stock factions that the grand campaign leaves out.
 local BREAKAWAYS = [
-    {
-        id = "new_spain",
-        faction = "new_spain",
-        name = "Viceroyalty of New Spain",
-        kind = "colony",
-        minYear = 1450,
-        minHeld = 4,
-        chance = 100,
-        aiOnly = false,
-        units = ["NE Late Bodyguard", "Conquistadores", "Arquebusiers", "Pike Militia", "Town Militia"],
-        general = "Antonio de Mendoza",
-        desc = "The conquered lands of Mexico are organised as a colony, ruled in the crown's name.",
-        tiles = [[712, 1010, 470, 802], [1009, 1166, 470, 610]],
-        regions = ["Aguateca_Witz_province", "Amaxac_Tlalli_province", "Chiapan_Milli_province", "Cuauh_Milli_province", "DLVA8_Assiniboine_Interior_North_District_Region", "DLVA8_Lanai_Region", "El_Meco_Luum_province", "Guaxabana_Wilds_province", "Hohokam_Bikeyand_province", "Holmul_Kax_province", "Huehuetoca_Milli_province", "Humaya_Riverlands_province", "Kohunlich_Peten_province", "Kwakina_Bikeyand_province", "Laguna_Bikeyand_province", "Los_Reyes_Jurhihiiti_province", "Malinaltenanco_Milli_province", "Manitou_Bikeyand_province", "Matlat_Milli_province", "Moncaes_region", "Nantan_Bikeyand_province", "Naranjo_Peten_province", "Ocuillan_Milli_province", "Oraibi_Bikeyand_province", "Pecos_Wilds_Bikeyand_province", "Picuris_Bikeyand_province", "Quirigua_Ha_province", "Region_315_province", "Region_319_province", "Region_349_province", "Region_400_province", "Region_469_province", "Region_472_province", "Region_481_province", "Region_604_province", "Region_640_province", "Region_784_province", "Sahuayo_Cutzani_province", "Santo_Domingo_Bikeyand_province", "Taos_Bikeyand_province", "Teotlal_Milli_province", "Tepecuacuilco_Milli_province", "Tetzco_Milli_province", "Tilantongo_Milli_province", "Tlahuic_Milli_province", "Tononto_Bikeyand_province", "Totonac_Milli_province", "Tshisgaye_Bikeyand_province", "Xaltocan_Milli_province", "Xilotepec_Milli_province", "Xixime_Canyons_province"],
-        names = {["castile"] = "Viceroyalty of New Spain", ["leon"] = "Viceroyalty of New Spain", ["aragon"] = "Viceroyalty of New Spain", ["portugal"] = "Portuguese Mexico", ["england"] = "British Mexico", ["france"] = "New France in Mexico", ["*"] = "Colony of Mexico"},
-    },
-    { id = "peru", faction = "peru", name = "Viceroyalty of Peru", kind = "colony", minYear = 1450, minHeld = 3, chance = 100, aiOnly = false, units = ["NE Late Bodyguard", "Conquistadores", "Arquebusiers", "Pike Militia", "Town Militia"], general = "Francisco Pizarro", desc = "The Andean conquests are organised as a colony, governed from the coast.",
-      tiles = [[1222, 1492, -208, 175]],
-      regions = ["Chimor_Province", "DLVA8_Huallaga_Basin_Region", "DLVA8_Huallaga_Basin_West_District_Region", "DLVA8_Javari_Basin_Region", "DLVA8_Jurua_Basin_Region", "DLVA8_Jutai_Basin_Region", "DLVA8_Lower_Negro_Region", "DLVA8_Lower_Purus_Region", "DLVA8_Ucayali_Basin_Region", "DLVA8_Upper_Solimoes_Region"],
-      names = {["castile"] = "Viceroyalty of Peru", ["leon"] = "Viceroyalty of Peru", ["aragon"] = "Viceroyalty of Peru", ["portugal"] = "Portuguese Peru", ["england"] = "British Peru", ["*"] = "Colony of Peru"} },
+    { id = "new_spain", faction = "normans", name = "Viceroyalty of New Spain", kind = "colony", minYear = 1500, minHeld = 2, chance = 100, aiOnly = false,
+      units = ["NE Bodyguard", "Sergeant Spearmen", "Sergeant Spearmen", "Archer Militia", "Town Militia"], general = "Robert",
+      desc = "The conquered lands of Mexico are organised as a colony, ruled in the crown's name.",
+      tiles = [[0, 12, 105, 155]], regions = ["Tenochtitlan_Province", "Tlaxcala_Province", "Cholula_Province"],
+      names = { spain = "Viceroyalty of New Spain", portugal = "Portuguese Mexico", england = "British Mexico", france = "New France in Mexico", ["*"] = "Colony of Mexico" } },
+    { id = "free_america", faction = "saxons", name = "Free Colonies of America", kind = "revolt", minYear = 1515, minHeld = 1, chance = 5, aiOnly = false,
+      units = ["Saxon Bodyguard", "Theigns", "Peasant Spearmen", "Peasant Archers", "Peasant Archers"], general = "Edmund",
+      desc = "The settlers across the ocean will pay no more taxes to a king they have never seen.",
+      tiles = [[13, 30, 150, 190]], regions = ["North_America", "Caribbean_Isles"], names = {} },
     // Add your own rows in the same shape.
 ]
 
@@ -107,7 +103,10 @@ local function turnNo() {
     try { return ::Campaign.current().turnNumber } catch (e) {}
     return 0
 }
-local function yearNow() { return CFG.startYear + turnNo() / CFG.turnsPerYear }
+local function yearNow() {
+    try { return ::Campaign.current().year.tointeger() } catch (e) { log("year: " + e) }
+    return 0
+}
 local function factions() {
     local out = []
     try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) {}

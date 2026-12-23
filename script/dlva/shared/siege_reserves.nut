@@ -22,7 +22,7 @@
 // ======================================================================== MODDER DATA
 local CONFIG = {
     LIVE = false,              // false: dry run, log only
-    MOD = "YOUR_MOD_FOLDER",   // your mod folder name; null runs under any mod
+    MOD = null,   // your mod folder name; null runs under any mod
     CAP = 3,                   // reserves raised per siege at most
     MAX_UNITS = 20,            // a stack never goes over this
     PLAYER = true,             // the player's towns raise reserves

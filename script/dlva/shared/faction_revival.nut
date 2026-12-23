@@ -17,12 +17,11 @@
 //     A card offers to restore it for a price: the town is handed back, a new lord
 //     and a small army appear, and the realm returns as an ally.
 //   Exile:   a dead realm may rise by itself when its old capital is held by a
-//     restless: rebel held, in turmoil, or of low order under another faith. It must not
+//     restless lord: rebel held, in turmoil, or of low order under another faith. It must not
 //     be besieged or be a capital. At most one exile returns per quarter.
 //   Limits:  each realm returns once, never sooner than CFG.waitQuarters after its fall.
-// HOMES: faction = [old capital region, field units...]; generated from descr_strat
-// and export_descr_buildings. Realms that start without land are not listed.
-// Console: sq ::dlva_revival_status()   sq ::dlva_revival_force("leon")   Log: "[REVIVE]".
+// HOMES: faction = [old capital region, field units...]. The rows are the stock campaign's realms.
+// Console: sq ::dlva_revival_status()   sq ::dlva_revival_force("portugal")   Log: "[REVIVE]".
 //
 // ON ROME
 //   Untested in game: a revival writes Faction.status, which REX's API allows. A refused write is undone.
@@ -32,8 +31,23 @@ require("dlva.game_core")
 local ROME = ::dlvaGame.port == "romans"
 local CFG = { price = 8000, purse = 5000, waitQuarters = 8, askEvery = 8, exilePct = 2, turmoil = 4, order = 80, lordAge = 28 }
 local HOMES = {
-    antioch = ["Antioch_Province", "Sergeant Spearmen", "Sergeant Spearmen", "Sergeant Spearmen", "Sergeant Spearmen", "Peasant Archers", "Peasant Archers", "Seljuk Auxiliary", "Seljuk Auxiliary"],
-    aragon = ["Zaragoza_Province", "Swordsmen Militia", "Swordsmen Militia", "Swordsmen Militia", "Swordsmen Militia", "DLVA aragon Crossbow Militia", "DLVA aragon Crossbow Militia", "Merchant Cavalry Militia", "Merchant Cavalry Militia"]
+    england = ["London_Province", "Peasant Archers", "Peasant Archers", "Levy Spearmen", "Levy Spearmen", "Mailed Knights"]
+    scotland = ["Edinburgh_Province", "Highland Archers", "Highland Archers", "Highlanders", "Highlanders", "Border Horse"]
+    france = ["Paris_Province", "Peasant Archers", "Peasant Archers", "Sergeant Spearmen", "Sergeant Spearmen", "Mailed Knights"]
+    hre = ["Frankfurt_Province", "Peasant Crossbowmen", "Peasant Crossbowmen", "Sergeant Spearmen", "Sergeant Spearmen", "Mailed Knights"]
+    spain = ["Leon_Province", "Javelinmen", "Javelinmen", "Spear Militia", "Spear Militia", "Jinetes"]
+    portugal = ["Lisbon_Province", "Lusitanian Javelinmen", "Lusitanian Javelinmen", "Spear Militia", "Spear Militia", "Jinetes"]
+    milan = ["Milan_Province", "Peasant Crossbowmen", "Peasant Crossbowmen", "Italian Spear Militia", "Italian Spear Militia", "Italian Cavalry Militia"]
+    venice = ["Venice_Province", "Peasant Crossbowmen", "Peasant Crossbowmen", "Italian Spear Militia", "Italian Spear Militia", "Italian Cavalry Militia"]
+    sicily = ["Palermo_Province", "S Peasant Archers", "S Peasant Archers", "Italian Spear Militia", "Italian Spear Militia", "Mailed Knights"]
+    denmark = ["Arhus_Province", "Norse Archers", "Norse Archers", "Viking Raiders", "Viking Raiders", "Scouts"]
+    hungary = ["Budapest_Province", "Bosnian Archers", "Bosnian Archers", "EE Spear Militia", "EE Spear Militia", "Magyar Cavalry"]
+    poland = ["Cracow_Province", "EE Peasant Archers", "EE Peasant Archers", "EE Spear Militia", "EE Spear Militia", "Polish Nobles"]
+    russia = ["Novgorod_Province", "EE Peasant Archers", "EE Peasant Archers", "EE Spear Militia", "EE Spear Militia", "Kazaks"]
+    byzantium = ["Constantinople_Province", "Trebizond Archers", "Trebizond Archers", "Byzantine Spearmen", "Byzantine Spearmen", "Byzantine Cavalry"]
+    turks = ["Iconium_Province", "Turkish Javelinmen", "Turkish Javelinmen", "ME Spear Militia", "ME Spear Militia", "Turkomans"]
+    egypt = ["Cairo_Province", "Desert Archers", "Desert Archers", "ME Spear Militia", "ME Spear Militia", "Arab Cavalry"]
+    moors = ["Marrakesh_Province", "Desert Archers", "Desert Archers", "Berber Spearmen", "Berber Spearmen", "Arab Cavalry"]
     // Add your own rows in the same shape.
 }
 local function I() { return ::dlvaInc }
@@ -42,8 +56,9 @@ local function log(m) { try { println("[REVIVE] " + m) } catch (e) {} }
 local function st() { return I().store("revival", { fell = {}, asked = {}, back = {} }) }
 local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
 local function dead(f) { try { return f != null && f.settlementCount == 0 && f.characterCount == 0 } catch (e) { return false } }
-local MUSLIM = { islam = true, shia = true, ibadi = true }
-local CHRISTIAN = { catholic = true, orthodox = true, oriental = true, nestorian = true, protestant = true }
+// Faiths that count as kindred. Add your own religions; a faith in neither group is kin only to itself.
+local MUSLIM = { islam = true }
+local CHRISTIAN = { catholic = true, orthodox = true }
 local function kin(f) {
     local n = ""
     try { n = ::dlvaGame.faithOf(f) } catch (e) {}

@@ -65,17 +65,28 @@ local LIMIT = 20             // ancillaries one character can hold (set by settl
 
 // key, name, kind, from year, death year, faith of the courts, price, regions, who
 local PEOPLE = [
-    { key = "langton", name = "Stephen Langton", kind = "jurist", year = 1185, until = 1228, faith = "latin", price = 2500, regions = ["Ile_de_France_Province", "Kent_Province", "London_Province"],
+    { key = "anselm", name = "Anselm of Canterbury", kind = "scholar", year = 1081, until = 1109, faith = "latin", price = 2500, regions = ["Caen_Province", "London_Province", "Milan_Province"],
+      who = "abbot of Bec, who means to prove by reason alone what others only believe" },
+    { key = "averroes", name = "Ibn Rushd", kind = "physician", year = 1160, until = 1198, faith = "muslim", price = 3000, regions = ["Cordoba_Province", "Marrakesh_Province", "Granada_Province"],
+      who = "judge and physician of Cordoba, who has read all of Aristotle and explains him line by line" },
+    { key = "jazari", name = "Ismail al-Jazari", kind = "builder", year = 1180, until = 1206, faith = "muslim", price = 3500, regions = ["Mosul_Province", "Edessa_Province", "Baghdad_Province"],
+      who = "chief engineer on the upper Tigris, maker of water clocks, pumps and mechanical servants" },
+    { key = "langton", name = "Stephen Langton", kind = "jurist", year = 1185, until = 1228, faith = "latin", price = 2500, regions = ["Paris_Province", "London_Province"],
       who = "master of the Paris schools, who teaches that kings too are under the law" },
-    { key = "jazari", name = "Ismail al-Jazari", kind = "builder", year = 1180, until = 1206, faith = "muslim", price = 3500, regions = ["Diyarbakir_Province", "Mosul_Province"],
-      who = "chief engineer at Amid, maker of water clocks, pumps and mechanical servants" }
+    { key = "loria", name = "Roger of Lauria", kind = "admiral", year = 1275, until = 1305, faith = "latin", price = 3500, regions = ["Palermo_Province", "Naples_Province", "Zaragoza_Province"],
+      who = "a captain of galleys who has never lost a battle at sea" },
+    { key = "giotto", name = "Giotto di Bondone", kind = "builder", year = 1296, until = 1337, faith = "latin", price = 3000, regions = ["Florence_Province", "Roman_Province", "Naples_Province"],
+      who = "a shepherd's son whose painted people seem to breathe, and who is as good with a tower as with a wall" },
+    { key = "rublev", name = "Andrei Rublev", kind = "mystic", year = 1390, until = 1430, faith = "eastern", price = 2500, regions = ["Moscow_Province", "Novgorod_Province", "Constantinople_Province"],
+      who = "a monk who paints icons in silence, and before whose work the quarrelsome fall quiet" },
     // Add your own rows in the same shape.
 ]
 
+// The groups used in "faith" above, by your religion names (descr_religions; on Rome a belief or a culture).
 local FAITHS = {
-    latin = ["catholic", "protestant"],
-    eastern = ["orthodox", "oriental", "nestorian"],
-    muslim = ["islam", "shia", "ibadi"]
+    latin = ["catholic"],
+    eastern = ["orthodox"],
+    muslim = ["islam"]
 }
 local KINDS = {
     poet = { noun = "poet", gives = "The ruler gains popularity and chivalry.", leaves = "Realms of your faith will think better of you." },

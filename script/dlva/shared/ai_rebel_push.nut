@@ -21,7 +21,7 @@
 //   2. Army: the strongest idle land army in the field (from ai_activity_log), never the faction leader or
 //      heir, never a crusade, never a stack that is a town's garrison.
 //   3. Target: the weakest rebel town in a region that borders one of the faction's own, within DATA.max_tiles,
-//      not besieged, not marked wasteland. The army needs DATA.ratio times the garrison's strength.
+//      not besieged, not marked with DATA.skip_resource. The army needs DATA.ratio times the garrison's strength.
 //   4. One push at a time, then DATA.cooldown turns of rest. Large realms push less often.
 //   5. At most one order per faction per turn (help or push), and at most DATA.max_orders live orders in one round.
 //      Only armies outside every town and fort are used, so no garrison is ever drawn down.
@@ -47,7 +47,7 @@ local DATA = {
     rebels = "slave"
     start_dry = true      // true: log only until you switch it on
     max_orders = 20       // live orders per round, all factions together
-    skip_resource = "wasteland"
+    skip_resource = ""       // a hidden resource that marks land not worth taking, or "" for none
     ruler_state = "dlva_reigns_state"
     ruler_field = "temp"
     ratio = 1.5
@@ -126,7 +126,7 @@ local function rebel_neighbours(f, towns) {
             local nr = region(id), t = get(nr, "settlement")
             if (t == null || !is_rebel(t) || whole(get(t, "siegeCount")) > 0) continue
             local waste = false
-            try { waste = nr.hasHiddenResource(DATA.skip_resource) } catch (e) {}
+            try { waste = DATA.skip_resource != "" && nr.hasHiddenResource(DATA.skip_resource) } catch (e) {}
             if (waste) continue
             local g = get(t, "army")
             out.append({ id = id, s = t, name = get(t, "name"), units = whole(get(g, "unitCount")), strength = whole(get(g, "strength")),

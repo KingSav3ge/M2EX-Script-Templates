@@ -6,8 +6,8 @@
 // them into acclimatisation traits and Hard Country / Familiar Ground modifiers. Idea from EB II.
 //
 // SETTINGS
-//   CLIME map (climate name -> clime), LABEL/ACCLIM trait names, NATIVE culture climes, FACTION_CULTURE.
-//   The matching EDCT traits/triggers live in your traits file (see edct-edb-patterns).
+//   CLIME map (climate name -> clime), LABEL/ACCLIM trait names, NATIVE (culture -> climes), FACTION_NATIVE.
+//   The traits and triggers it needs are ready to paste: data/script_traits (README there).
 //
 // climes - campaigning lords feel the land they fight in (idea from Europa
 // Barbarorum II's region-label traits).
@@ -29,13 +29,11 @@ local CLIME = { sandy_desert = "arid", rocky_desert = "arid", semi_arid = "arid"
                 temperate_coniferous_forest = "cold", highland = "mountain", alpine = "mountain", tropical = "tropical" }
 local LABEL = { arid = "DLVA_Clime_Arid", steppe = "DLVA_Clime_Steppe", cold = "DLVA_Clime_Cold", mountain = "DLVA_Clime_Mountain", tropical = "DLVA_Clime_Tropical" }
 local ACCLIM = { arid = "DLVA_Acclim_Desert", steppe = "DLVA_Acclim_Steppe", cold = "DLVA_Acclim_Cold", mountain = "DLVA_Acclim_Mountain", tropical = "DLVA_Acclim_Tropical" }
-local NATIVE = { middle_eastern = ["arid"], north_african = ["arid"], east_african = ["arid", "tropical"], african = ["tropical", "arid"],
-                 steppe = ["steppe", "arid"], northern_european = ["cold"], eastern_european = ["cold", "steppe"], mesoamerican = ["tropical", "mountain"] }
-local FACTION_CULTURE = {
-    england = "northern_european",
-    france = "northern_european",
-    // Add your own rows in the same shape.
-}
+// Which climes a culture is born to (descr_cultures names; Rome's cultures are listed after Medieval II's).
+local NATIVE = { middle_eastern = ["arid"], northern_european = ["cold"], eastern_european = ["cold", "steppe"], greek = ["arid"], mesoamerican = ["tropical", "mountain"],
+                 egyptian = ["arid"], carthaginian = ["arid"], parthian = ["steppe", "arid"], barbarian = ["cold"], nomad = ["steppe", "cold"] }
+// Factions whose culture says the wrong thing, for example a steppe people that uses the middle_eastern culture.
+local FACTION_NATIVE = { mongols = ["steppe", "cold"], timurids = ["steppe", "arid"], russia = ["cold", "steppe"] }
 local NAMES = {}
 
 local function climateName(i) {
@@ -70,7 +68,11 @@ local function setTrait(r, t, want) {
 local function factionTurn(f) {
     local fn = ""
     try { fn = f.name } catch (e) {}
-    local native = (fn in FACTION_CULTURE && FACTION_CULTURE[fn] in NATIVE) ? NATIVE[FACTION_CULTURE[fn]] : []
+    local native = []
+    try {
+        local cu = ::game.cultureName(f.cultureId).tolower()
+        native = fn in FACTION_NATIVE ? FACTION_NATIVE[fn] : (cu in NATIVE ? NATIVE[cu] : [])
+    } catch (e) { log("culture of " + fn + ": " + e) }
     local n = 0
     try { n = f.characterCount } catch (e) {}
     for (local i = 0; i < n; i++) {

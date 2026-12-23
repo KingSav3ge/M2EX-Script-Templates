@@ -7,8 +7,8 @@
 //
 // SETTINGS
 //   Title words per culture/faith/size, EDAN records dlva_title_<settlement>, dlva_ruler_<faction>,
-//   dlva_heir_<faction>. Pictures: one per title size and people, plus ARMS for places with their own.
-//   The your_*.tga names are placeholders: no pictures come with this pack.
+//   dlva_heir_<faction>. PICTURES (by group) and ARMS (by place) are optional; no pictures
+//   come with this pack.
 //
 // NEEDS
 //   ::dlvaGame (dlva/game_core.nut)
@@ -21,8 +21,8 @@
 //    settlement, even when he rides out; he loses it when the settlement falls.
 //  - The title's name follows the culture and faith of the faction in charge and
 //    the size of the settlement: Lord / Count / Duke of Paris, Castellan of a
-//    castle, Emir of Aleppo, Archon of Nicaea, Knyaz of Novgorod, Bek of Sarai,
-//    Tlatoani of Texcoco, Curaca of Chan Chan ... The record is shared, but a
+//    castle, Emir of Cairo, Doux of Nicaea, Knyaz of Novgorod, Tlatoani of
+//    Tenochtitlan ... The record is shared, but a
 //    settlement's title has one holder at a time, so renaming it is safe. Names
 //    are in-memory only and re-applied every load (nothing is written to files).
 //  - Ruler and heir titles (dlva_ruler_<faction>, dlva_heir_<faction>, fixed
@@ -41,73 +41,35 @@ local ROME = ::dlvaGame.port == "romans"
 local P = "[TITLES] "
 local function log(m) { try { println(P + m) } catch (e) {} }
 local LIMIT = 20
-local RELIGIONS = ["catholic", "orthodox", "islam", "judaism", "pagan", "heretic", "shia", "oriental",
-                   "tengriism", "spirit", "sun", "protestant", "african", "ibadi", "nestorian", "hinduism", "buddhism"]
+local RELIGIONS = ["catholic", "orthodox", "islam", "pagan", "heretic"]     // in descr_religions order; used when a build gives no names
 
-// [village/town, large town/city, large city/huge city], image
+// [village/town, large town/city, large city/huge city]
 local T = {
-    latin      = [["Lord", "Count", "Duke"], ["your_latin_1.tga", "your_latin_2.tga", "your_latin_3.tga"]],
-    nordic     = [["Lord", "Jarl", "Jarl"], ["your_nordic_1.tga", "your_nordic_2.tga", "your_nordic_3.tga"]],
-    central    = [["Lord", "Castellan", "Voivode"], ["your_central_1.tga", "your_central_2.tga", "your_central_3.tga"]],
-    south_slav = [["Zupan", "Zupan", "Knez"], ["your_south_slav_1.tga", "your_south_slav_2.tga", "your_south_slav_3.tga"]],
-    rus        = [["Boyar", "Voivode", "Knyaz"], ["your_rus_1.tga", "your_rus_2.tga", "your_rus_3.tga"]],
-    greek      = [["Archon", "Kephale", "Doux"], ["your_greek_1.tga", "your_greek_2.tga", "your_greek_3.tga"]],
-    caucasus   = [["Aznauri", "Eristavi", "Eristavi"], ["your_caucasus_1.tga", "your_caucasus_2.tga", "your_caucasus_3.tga"]],
-    armenian   = [["Paron", "Ishkhan", "Ishkhan"], ["your_armenian_1.tga", "your_armenian_2.tga", "your_armenian_3.tga"]],
-    nubian     = [["Lord", "Eparch", "Eparch"], ["your_nubian_1.tga", "your_nubian_2.tga", "your_nubian_3.tga"]],
-    ethiopian  = [["Shum", "Ras", "Ras"], ["your_ethiopian_1.tga", "your_ethiopian_2.tga", "your_ethiopian_3.tga"]],
-    muslim     = [["Shaykh", "Wali", "Emir"], ["your_muslim_1.tga", "your_muslim_2.tga", "your_muslim_3.tga"]],
-    indian     = [["Thakur", "Samanta", "Mahamandaleshvara"], ["your_indian_1.tga", "your_indian_2.tga", "your_indian_3.tga"]],
-    maghreb    = [["Qaid", "Wali", "Emir"], ["your_maghreb_1.tga", "your_maghreb_2.tga", "your_maghreb_3.tga"]],
-    turkic     = [["Bek", "Bek", "Emir"], ["your_turkic_1.tga", "your_turkic_2.tga", "your_turkic_3.tga"]],
-    steppe     = [["Noyan", "Bek", "Khan"], ["your_steppe_1.tga", "your_steppe_2.tga", "your_steppe_3.tga"]],
-    baltic     = [["Elder", "Kunigas", "Kunigas"], ["your_baltic_1.tga", "your_baltic_2.tga", "your_baltic_3.tga"]],
-    sahel      = [["Dugutigi", "Farin", "Farba"], ["your_sahel_1.tga", "your_sahel_2.tga", "your_sahel_3.tga"]],
-    african    = [["Chief", "Chief", "Lord"], ["your_african_1.tga", "your_african_2.tga", "your_african_3.tga"]],
-    mexica     = [["Calpixqui", "Tlatoani", "Tlatoani"], ["your_mexica_1.tga", "your_mexica_2.tga", "your_mexica_3.tga"]],
-    maya       = [["Batab", "Batab", "Halach Uinic"], ["your_maya_1.tga", "your_maya_2.tga", "your_maya_3.tga"]],
-    andes      = [["Curaca", "Curaca", "Apu"], ["your_andes_1.tga", "your_andes_2.tga", "your_andes_3.tga"]],
-    cacique    = [["Cacique", "Cacique", "Cacique"], ["your_cacique_1.tga", "your_cacique_2.tga", "your_cacique_3.tga"]],
-    native     = [["Chief", "Chief", "Sachem"], ["your_native_1.tga", "your_native_2.tga", "your_native_3.tga"]],
-    mound      = [["Chief", "Mico", "Great Sun"], ["your_mound_1.tga", "your_mound_2.tga", "your_mound_3.tga"]],
+    latin      = ["Lord", "Count", "Duke"],
+    nordic     = ["Lord", "Jarl", "Jarl"],
+    central    = ["Lord", "Castellan", "Voivode"],
+    rus        = ["Boyar", "Voivode", "Knyaz"],
+    greek      = ["Archon", "Kephale", "Doux"],
+    muslim     = ["Shaykh", "Wali", "Emir"],
+    maghreb    = ["Qaid", "Wali", "Emir"],
+    turkic     = ["Bek", "Bek", "Emir"],
+    steppe     = ["Noyan", "Bek", "Khan"],
+    mexica     = ["Calpixqui", "Tlatoani", "Tlatoani"],
 }
 // Arms of a place, shown while a realm of one of these groups holds it.
 local ARMS = {
-    ["Adrianople"] = "your_arms_adrianople.tga",
-    ["Ajaccio"] = "your_arms_ajaccio.tga",
-    // Add your own rows in the same shape.
+    // ["London"] = "arms_london.tga",
 }
-local ARMS_GROUPS = ["latin", "nordic", "central", "south_slav", "rus", "greek", "caucasus", "armenian"]
+// Pictures by group and size, in data/ui/ancillaries, in the same order as the words. A group with no row keeps the
+// picture its ancillary records name.
+local PICTURES = {
+    // latin = ["lord_1.tga", "lord_2.tga", "lord_3.tga"],
+}
+local ARMS_GROUPS = ["latin", "nordic", "central", "rus", "greek"]
+// Realms whose group the culture and faith rule in groupOf() would get wrong.
 local BY_FACTION = {
-    denmark = "nordic", norway = "nordic", sweden = "nordic", iceland = "nordic", kalmar_union = "nordic",
-    serbia = "south_slav", duklja = "south_slav", bosnia = "south_slav",
-    georgia = "caucasus", alania = "caucasus", cilicia = "armenian",
-    makuria = "nubian", zagwe = "ethiopian",
-    mayans = "maya", mayapan = "maya", cihuatan = "maya",
-    wanka = "andes", cajamarca = "andes", chimor = "andes",
-    cahokia = "mound", caddo_communities = "mound",
-    rum = "turkic",
-    karaman = "turkic",
-    khwarezm = "turkic",
-    saltuqids = "turkic",
-    mengujekids = "turkic",
-    inalids = "turkic",
-    kerman_seljuks = "turkic",
-    persians = "turkic",
-    ahmadilis = "turkic",
-    salghurids = "turkic",
-    zengids_aleppo = "turkic",
-    zengids_mosul = "turkic",
-    sinjar = "turkic",
-    ahlatshahs = "turkic",
-    bulgaria = "south_slav",
-    cundiboyacense_communities = "cacique",
-    guayabo_communities = "cacique",
-    ife = "african",
-    benin = "african",
-    igbo_ukwu_communities = "african",
-    upemba_communities = "african",
-    ntusi_communities = "african",
+    denmark = "nordic", moors = "maghreb", turks = "turkic", mongols = "steppe", timurids = "steppe",
+    // Add your own rows in the same shape.
 }
 
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
@@ -129,31 +91,20 @@ local function groupOf(f) {
     local n = fname(f)
     if (n in BY_FACTION) return BY_FACTION[n]
     local c = cultureOf(f), r = faithOf(f)
-    if (r == "islam" || r == "shia" || r == "ibadi") {
-        if (c == "steppe") return "turkic"
-        if (c == "north_african") return "maghreb"
-        if (c == "african") return "sahel"
-        return "muslim"
-    }
-    if (r == "hinduism") return "indian"
-    if (c == "steppe") return "steppe"
-    if (c == "african") return "sahel"
-    if (c == "east_african") return r == "oriental" ? "ethiopian" : "african"
-    if (c == "greek") return (r == "orthodox") ? "greek" : (r == "oriental" ? "armenian" : "latin")
-    if (c == "eastern_european") return r == "orthodox" ? "rus" : (r == "pagan" ? "baltic" : "central")
-    if (c == "middle_eastern") return (r == "orthodox" || r == "oriental" || r == "nestorian") ? "armenian" : "latin"
-    if (c == "mesoamerican") return r == "spirit" ? "cacique" : "mexica"
-    if (c == "nativeindian") return "native"
+    if (r == "islam") return "muslim"
+    if (c == "greek") return r == "orthodox" ? "greek" : "latin"
+    if (c == "eastern_european") return r == "orthodox" ? "rus" : "central"
+    if (c == "mesoamerican") return "mexica"
     return "latin"
 }
 local function tier(s) { local l = 0; try { l = s.level } catch (e) {} return l >= 4 ? 2 : (l >= 2 ? 1 : 0) }
 local function sname(s) { try { local d = s.displayName; if (d != null && d != "") return d } catch (e) {} try { return s.name } catch (e) { return "?" } }
 local function titleWord(f, s) {
-    local g = groupOf(f), t = tier(s), w = T[g][0][t]
+    local g = groupOf(f), t = tier(s), w = T[g][t]
     local castle = false
     try { castle = s.isCastle } catch (e) {}
     if (!ROME && castle && g == "latin" && t < 2) w = "Castellan"
-    local img = T[g][1][t], d = sname(s)
+    local img = g in PICTURES ? PICTURES[g][t] : null, d = sname(s)
     if (d in ARMS && ARMS_GROUPS.indexof(g) != null) img = ARMS[d]
     return [w, img]
 }
@@ -185,7 +136,7 @@ local function rename(s) {
     if (a == null) return
     local w = titleWord(f, s), n = sname(s)
     try { a.displayName = w[0] + " of " + n } catch (e) {}
-    try { a.imagePath = "data/ui/ancillaries/" + w[1] } catch (e) {}
+    if (w[1] != null) try { a.imagePath = "data/ui/ancillaries/" + w[1] } catch (e) { log("picture " + w[1] + ": " + e) }
     try { a.description = "The " + w[0] + " of " + n + " holds the settlement and its lands in his liege's name, answering for its rents, its justice and its walls." } catch (e) {}
 }
 local function renameAll() {

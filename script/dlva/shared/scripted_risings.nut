@@ -22,8 +22,9 @@
 //     second = { who = [first, last, age], units = [...] }   (optional)
 //     war = true (declare war on the old lord unless he is a rebel), friends = ["faction", ...]
 //     title, text   (text may use {town}, {lord} and {list} for every town taken)
-//   The example is NOT in the stock 1080 campaign, which has no realm waiting to rise: it is written for a
-//   mod that adds a landless "bulgaria" and a "Tarnovo_Province" region. Base-game unit names are used.
+//   The example uses only stock names. The "saxons" faction is in the stock descr_sm_factions but not in the
+//   grand campaign, so add it to your descr_strat (dead_until_resurrected, no settlements) to see it rise.
+//   A name in "leader" must be in that faction's list in descr_names.txt.
 //
 // NEEDS
 //   ::dlvaGame (dlva/game_core.nut)
@@ -38,14 +39,15 @@ local ROME = ::dlvaGame.port == "romans"
 
 // ======================================================================== MODDER DATA
 local RISINGS = [
-    { id = "asen", faction = "bulgaria", home = "Tarnovo_Province", also = ["Varna_Province"],
-      from = [1185, 3], until = [1189, 3], retryPct = 25, purse = 6000, faith = "orthodox",
-      lords = ["byzantium", "slave"],
-      leader = ["Petar", "Asen", 35], army = ["Spear Militia", "Spear Militia", "Javelinmen", "Peasant Archers", "Peasant Archers"],
-      second = { who = ["Ivan", "Asen", 30], units = ["Javelinmen", "Peasant Archers"] },
-      war = true, friends = ["cumans"],
-      title = "The Asen rising",
-      text = "The brothers Petar and Ivan Asen have raised the Bulgarians and Vlachs against {lord}. {list} now answer to them, and Bulgaria has a tsar again." },
+    { id = "north_1085", faction = "saxons", home = "York_Province", also = ["Nottingham_Province"],
+      from = [1085, 1], until = [1095, 3], retryPct = 25, purse = 5000,
+      lords = ["england", "slave"],
+      leader = ["Harold", "Godwinson", 34], army = ["Theigns", "Theigns", "Peasant Spearmen", "Peasant Spearmen", "Peasant Archers"],
+      second = { who = ["Edmund", "Becker", 40], units = ["English Huscarls", "Peasant Archers"] },
+      war = true, friends = ["scotland", "denmark"],
+      title = "The North rises",
+      text = "The English of the North have risen against {lord} and set up the son of Harold Godwinson as king. {list} now answer to him." },
+    // Add your own rows in the same shape.
 ]
 // ==================================================================== END MODDER DATA
 
@@ -170,7 +172,7 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-// Console: sq ::dlva_risings_status()     sq ::dlva_rising_force("asen")   (throwaway saves only)
+// Console: sq ::dlva_risings_status()     sq ::dlva_rising_force("north_1085")   (throwaway saves only)
 ::dlva_risings_status <- function() {
     local out = ""
     foreach (r in RISINGS) {

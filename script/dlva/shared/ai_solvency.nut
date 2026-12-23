@@ -29,7 +29,7 @@
 //   CFG.standDown false so troops are not stood down twice. The debt write-off stays here either way.
 // Console: sq ::dlva_solvency_status()   Log: "[SOLVENCY]".
 // ============================================================================
-local MOD = "YOUR_MOD_FOLDER"
+local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     standDown = true,   // false: only write debt off; leave disbanding to the engine (ai_disband_when_broke)
     floor = -2000,      // act only below this treasury
@@ -124,7 +124,7 @@ local function settle(f) {
     return done
 }
 local function step(q) {
-    if (::game.modName() != MOD || !wanted("ai_solvency")) return
+    if ((MOD != null && ::game.modName() != MOD) || !wanted("ai_solvency")) return
     local S = st(), all = 0, realms = 0, debts = []
     foreach (f in I().factions()) {
         if (f.name == "slave" || I().isPlayer(f) || !I().alive(f)) continue

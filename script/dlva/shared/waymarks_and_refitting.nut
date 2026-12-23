@@ -26,7 +26,7 @@
 //    The three names must be on the hidden_resources line of
 //    export_descr_buildings.txt.
 // 2. Dated works. Sets event counters from a given year, for buildings whose
-//    craft did not exist in 1180.
+//    craft did not exist at the start.
 // 3. Watch range. The human player's frontier posts show the land around.
 // 4. Regional refitting. A worn unit standing in its own realm's region, where
 //    the town has a way station or frontier fort, gets some men back each
@@ -48,44 +48,18 @@ local function log(m) { try { println(P + m) } catch (e) {} }
 
 local CFG = {
     refit = 0.10,                       // share of full strength given back each quarter
-    watch = { dlva_march_post = 8, dlva_march_fort = 14, dlva_pass_post = 8, dlva_pass_fort = 14 },   // tiles
-    marchesAt1180 = 152,                // borders counted on the 1180 start map; only compared in the log
-    frontier = "frontier_post", way = "waystation",
-    refitLevels = ["dlva_post_station", "dlva_pilgrim_hospice", "dlva_monastery_hospice", "dlva_pilgrim_ribat", "dlva_shrine_camp", "dlva_great_caravanserai", "dlva_tambo", "dlva_march_fort", "dlva_pass_fort"],
+    // The buildings below are stock ones, so the script works as it is. Put your own way stations and frontier forts here.
+    frontier = "core_castle_building",  // the chain whose levels watch the land around, and how far (tiles)
+    watch = { castle = 6, fortress = 9, citadel = 12 },
+    way = "taverns",                    // the chain that takes in worn units
+    refitLevels = ["tavern", "coaching_house", "pleasure_palace", "castle", "fortress", "citadel"],   // levels of either chain that refit
 }
 
 // ---------------------------------------------------------------- data
-local PASSES = [
-    "Chur_Province", "Trent_Province", "Turin_Province", "Sisteron_Province", "Nice_Province", "Zurich_Province",
-    "Salzburg_Province", "Klagenfurt_Province", "Pamplona_Province", "Huesca_Province", "Barcelona_Province", "Derbent_Province",
-    "Tbilisi_Province", "Sukhumi_Province", "Kutaisi_Province", "Telavi_Province", "Sofia_Province", "Nis_Province",
-    "Plovdiv_Province", "Tarnovo_Province", "Ohrid_Province", "Ras_Province", "Lamia_Province", "Alba_Iulia_Province",
-    "Cluj_Province", "Suceava_Province", "Trencin_Province", "Craiova_Province", "Anazarbus_Province", "Kermanshah_Province",
-    "Hamadan_Province", "Herat_Province",
-    "Tyrol_Province", "Viennois_Province",
-    "Sozopolis_Province",
-]
-local PILGRIM = [
-    "Kent_Province", "London_Province", "Corunna_Province", "Nemetobriga_Province", "Leon_Province", "Burgos_Province",
-    "Pamplona_Province", "Huesca_Province", "Gascony_Province", "Poitou_Province", "Toulouse_Province", "Auvergne_Province",
-    "Nivernais_Province", "Languedoc_Province", "Ile_de_France_Province", "Lyonnais_Province", "Turin_Province", "Pisa_Province",
-    "Siena_Province", "Rome_Province", "Iguvium_Province", "Benevento_Province", "Bari_Province", "Brindisi_Province",
-    "Venice_Province", "Trier_Province", "Jerusalem_Province", "Acre_Province", "Antioch_Province", "Constantinople_Province",
-    "Thessalonica_Province", "Raithu_Province", "Oviedo_Province", "Segida_Province", "New_Province10", "Saintonge_Province",
-    "Agde_Province", "Coimbra_Province", "Braga_Province", "England_Province", "Hampshire_Province", "Norfolk_Province",
-    "Cheruscium_Province", "DLVA8_EA_Northern_Scandinavia_09_Region", "Hedmark_Province", "Uppland_Province", "Asciburgium_Province", "New_Province20",
-    "Chur_Province", "Passau_Province", "Coridorgis_Province", "Gyor_Province", "Belgrade_Province", "Nis_Province",
-    "Sofia_Province", "Plovdiv_Province", "Adrianople_Province", "Sidon_Province", "Tripolis_Syria_Province", "Amathous_Province",
-    "Rhodes_Province", "Vicus_Venedae_Province", "Novgorod_Province", "Tbilisi_Province", "Olane_Province", "Lalibela_Province",
-    "Axum_Province", "Mecca_Province", "Medina_Province", "Damascus_Province", "Karak_Province", "Tabuk_Province",
-    "Al_Ula_Province", "Cairo_Province", "Suez_Province", "Thebes_Egypt_Province", "Alexandria_Province", "Barce_Province",
-    "Tripoli_Africa_Province", "Kairouan_Province", "Volubilis_Province", "Baghdad_Province", "Hilla_Province", "Salma_Province",
-    "Hamadan_Province", "Kermanshah_Province", "Ray1_Province", "Zabid_Province", "Sanaa_Province", "Taif_Province",
-    "Suakin_Province", "Tus_Province", "Qom_Province", "Nishapur_Province", "Nigira_Province", "DLVA8_EA_Upper_Guinea_02_Region",
-    "DLVA8R_Ife_Core_Region",
-    "Somerset_Province", "Deheubarth_Province", "Galloway_Province", "Artois_Province", "Liege_Province", "Tyrol_Province", "Vienna_Province", "Orleanais_Province", "Labourd_Province", "Cantabria_Province",
-]
-local DATED = [["dlva_gw_cloth", 1200], ["dlva_gw_press", 1460], ["dlva_gw_physic", 1545]]
+local PASSES = ["Innsbruck_Province", "Bern_Province", "Milan_Province", "Pamplona_Province", "Sofia_Province", "Bran_Province", "Yerevan_Province"]
+local PILGRIM = ["London_Province", "Paris_Province", "Toulouse_Province", "Leon_Province", "Pamplona_Province", "Roman_Province", "Venice_Province", "Constantinople_Province", "Antioch_Province", "Acre_Province", "Jerusalem_Province", "Cairo_Province", "Baghdad_Province"]
+// [event counter, first year]: set to 1 from that year on, for "event_counter <name> 1" conditions in your buildings and units.
+local DATED = [["dlva_gw_cloth", 1200], ["dlva_gw_press", 1460], ["dlva_gw_physic", 1500]]
 
 // ---------------------------------------------------------------- helpers
 local function regions() {
@@ -140,7 +114,6 @@ local function tagRegions() {
 local function datedWorks() {
     local y = 0
     try { y = ::Campaign.current().year.tointeger() } catch (e) { return }
-    if (y < 1000) y += 1180             // the campaign counts years from 0 = 1180
     foreach (d in DATED) if (y >= d[1]) {
         try { local v = ::game.eventCounter(d[0]); if (v == null || v == 0) { ::game.setEventCounter(d[0], 1); log(d[0] + " open") } } catch (e) { log("counter " + d[0] + ": " + e) }
     }
@@ -227,7 +200,7 @@ local function quarterly(q) {
 local BOOT = { done = false, tagged = false }
 local function boot() {
     if (!BOOT.done && ("dlvaInc" in getroottable())) { BOOT.done = true; ::dlvaInc.onQuarter(quarterly); log("registered") }
-    if (BOOT.done && !BOOT.tagged && regions().len() > 0) { BOOT.tagged = true; tagRegions(); datedWorks(); log("first run: marches " + LAST.march + " (1180 start map: " + CFG.marchesAt1180 + "), passes " + LAST.pass + "/" + PASSES.len() + ", pilgrim regions " + LAST.pilgrim + "/" + PILGRIM.len() + ", tags refused " + LAST.failed) }   // tags are not saved: set them again on load
+    if (BOOT.done && !BOOT.tagged && regions().len() > 0) { BOOT.tagged = true; tagRegions(); datedWorks(); log("first run: marches " + LAST.march + " " + ", passes " + LAST.pass + "/" + PASSES.len() + ", pilgrim regions " + LAST.pilgrim + "/" + PILGRIM.len() + ", tags refused " + LAST.failed) }   // tags are not saved: set them again on load
 }
 try { boot() } catch (e) { log("boot: " + e) }
 ::events.on("GameReloaded", function(...) { BOOT.tagged = false })

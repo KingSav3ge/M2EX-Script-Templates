@@ -12,11 +12,11 @@
 //   ::dlvaGame (dlva/game_core.nut)
 //   ::dlvaSettlementsDamage, ::dlvaShocksVolatile, ::persistent.dlvaShocks
 //
-// Dated disasters that strike one place. The example entry: the Levant
-// earthquake of 20 May 1202. Later dated shocks are new rows in SHOCKS.
+// Dated disasters that strike one place. The examples are the Aleppo earthquake of 1138 and the
+// Levant earthquake of 1202, on the stock map. A shock before your start date never fires.
 //
-// Clock: the engine's own (Campaign.year / season; winter Q1, spring Q2,
-// summer Q3, autumn Q4). Turn 0 = 1180-Q3. One check per quarter.
+// Clock: the event engine's quarters (season 0 winter, 1 spring, 2 summer, 3 autumn), counted from
+// the campaign's own start year. One check per quarter.
 //
 // Occurrence : the window opens 20 quarters before
 // the historical quarter. Per-quarter chance 4%, 7%, 10%, 13%, 16% for each
@@ -44,7 +44,7 @@ require("dlva.game_core")
 
 local P = "[SHOCKS] "
 local LIVE = true
-local MOD = "YOUR_MOD_FOLDER"
+local MOD = null                          // your mod folder name to run only under it; null runs under any mod
 local PIC = "disaster_earthquake"
 local CHOICE = "disaster_earthquake"      // choice counter key: disaster_earthquake_accepted / _declined
 local REPAIR_COST = 400
@@ -52,14 +52,15 @@ local LAST_Q = 1699 * 4 + 3               // no new authored occurrence after 16
 local WALL_CHAINS = ["core_building", "castle"]
 
 local SHOCKS = [
-    { id = "levant_1202", year = 1202, season = 1,   // 20 May 1202 = spring = Q2
+    { id = "syria_1138", year = 1138, season = 3,    // 11 October 1138 = autumn
+      title = "The earth shakes in Syria",
+      body = "A terrible earthquake strikes the north of Syria. Whole quarters of Aleppo lie in ruins, and the towers of the frontier castles are down.",
+      exposure = [["Aleppo_Province", 2], ["Edessa_Province", 1], ["Antioch_Province", 1]] },
+    { id = "levant_1202", year = 1202, season = 1,   // 20 May 1202 = spring
       title = "The earth shakes in the Levant",
       body = "A great earthquake runs along the Jordan rift from Syria to Palestine. Walls and towers fall in the coastal cities and the inland towns.",
-      exposure = [
-        ["Acre_Province", 2], ["Sidon_Province", 2], ["Tripolis_Syria_Province", 2], ["Tartus_Province", 2],
-        ["Damascus_Province", 2], ["Hama_Province", 2],
-        ["Homs_Province", 1], ["Jerusalem_Province", 1]   // Nablus area
-      ] }
+      exposure = [["Acre_Province", 2], ["Damascus_Province", 2], ["Jerusalem_Province", 1], ["Antioch_Province", 1]] },
+    // Add your own rows in the same shape.
 ]
 local BANDS = [4, 7, 10, 13, 16]
 local PEAK = 60
@@ -96,7 +97,7 @@ local function note(text) {
 }
 
 // ---------------------------------------------------------------- game access
-local function active() { try { return ::game.modName() == MOD } catch (e) { return true } }
+local function active() { try { return MOD == null || ::game.modName() == MOD } catch (e) { return true } }
 local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 // the shared turn-counter clock of 01_event_engine
 local function quarterNow() { try { return ::dlvaInc.quarter() } catch (e) { return -1 } }

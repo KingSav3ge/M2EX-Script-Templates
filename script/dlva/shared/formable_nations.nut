@@ -30,7 +30,7 @@
 // Each formable forms once per campaign.
 //
 // Console: sq ::dlva_form_status()            progress of the player's faction
-//          sq ::dlva_form_force("spain", "castile")
+//          sq ::dlva_form_force("spain_united", "spain")
 //          sq ::dlva_form_probe()             API check, logged
 // Other modules show formed names through ::dlva_form_name(factionId).
 // Log lines start with "[FORM]". Save state: ::persistent.dlvaForm.
@@ -50,10 +50,28 @@ local function log(m) { try { println(P + m) } catch (e) {} }
 local function S(v) { try { return v == null ? "" : v.tostring() } catch (e) { return "" } }
 local CFG = { eventPicture = "points", minTurn = T4(4) }   // nothing forms in the first year (start-map ownership never counts)
 
-// ---------------------------------------------------------------- data (generated)
+// ---------------------------------------------------------------- data
+// Row: id, name (the realm's new name), short, formers (factions that may form it; "@id" = whoever formed that row; "*" = anyone),
+// after (a row that must be formed first, or ""), groups (every region in every group must be held), absorb (factions whose
+// last towns join, if they hold absorbMax or fewer), money (grant), desc (the notice).
 local FORMABLES = [
-    { id = "leon_y_castilla", name = "Crown of Leon and Castile", short = "Leon y Castilla", formers = ["castile", "leon"], after = "", groups = [{ label = "Leon", regions = ["Leon_Province", "Oviedo_Province", "Nemetobriga_Province", "Corunna_Province"] }, { label = "Castile", regions = ["Toledo_Province", "Ciudad_Real_Province", "Soria_Province", "Segida_Province", "Burgos_Province"] }], absorb = ["castile", "leon"], absorbMax = 6, money = 5000, desc = "The crowns of Leon and Castile are joined under one king, as they were for good in 1230." },
-    { id = "spain", name = "Kingdom of Spain", short = "Spain", formers = ["@leon_y_castilla"], after = "leon_y_castilla", groups = [{ label = "Navarre", regions = ["Pamplona_Province", "Vitoria_Province"] }, { label = "Andalusia", regions = ["Seville_Province", "Cordoba_Province", "Jaen_Province", "Granada_Province", "Malaga_Province", "Almeria_Province", "Cartagena_Province"] }, { label = "Aragon", regions = ["Zaragoza_Province", "Huesca_Province", "Barcelona_Province", "Teruel_Province"] }], absorb = ["navarre", "aragon"], absorbMax = 6, money = 10000, desc = "From the Pyrenees to Granada the Iberian crowns answer to one monarch: the Kingdom of Spain is born." },
+    { id = "spain_united", name = "Kingdom of Spain", short = "Spain", formers = ["spain"], after = "",
+      groups = [{ label = "Leon and Castile", regions = ["Leon_Province", "Toledo_Province"] },
+                { label = "Aragon", regions = ["Zaragoza_Province", "Valencia_Province"] },
+                { label = "Andalusia", regions = ["Cordoba_Province", "Granada_Province"] }],
+      absorb = [], absorbMax = 0, money = 5000,
+      desc = "From the Ebro to Granada the Christian crowns answer to one monarch: the Kingdom of Spain is born." },
+    { id = "iberian_union", name = "Iberian Union", short = "Iberia", formers = ["spain", "portugal", "@spain_united"], after = "",
+      groups = [{ label = "Spain", regions = ["Leon_Province", "Toledo_Province"] },
+                { label = "Portugal", regions = ["Lisbon_Province", "Pamplona_Province"] }],
+      absorb = ["spain", "portugal"], absorbMax = 4, money = 8000,
+      desc = "The crowns of Spain and Portugal rest on one head, and the whole peninsula has one king." },
+    { id = "great_britain", name = "Kingdom of Great Britain", short = "Britain", formers = ["england", "scotland"], after = "",
+      groups = [{ label = "England", regions = ["London_Province", "Nottingham_Province", "York_Province"] },
+                { label = "Wales", regions = ["Caernarvon_Province"] },
+                { label = "Scotland", regions = ["Edinburgh_Province", "Inverness_Province"] }],
+      absorb = ["england", "scotland"], absorbMax = 3, money = 8000,
+      desc = "England, Wales and Scotland are joined under one crown, centuries before anyone thought it possible." },
     // Add your own rows in the same shape.
 ]
 

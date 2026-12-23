@@ -45,29 +45,248 @@ local PREFIX = "[ARMIES] "
 local function am_log(m) { println(PREFIX + m) }
 
 local DATA = {
-    "castle_only":[4,2,6,8,9,14,26,22,23],   // indices into units
-    "eras":[{"from":1180,"name":"early","to":1250},{"from":1250,"name":"high","to":1400},{"from":1400,"name":"late","to":1699}],
+    "eras":[{"from":0,"name":"early","to":1250},{"from":1250,"name":"high","to":1400},{"from":1400,"name":"late","to":9999}],
+    // One entry per realm. type: its behaviour (a word of type_groups), play and play2: how it likes to fight (words of w_play),
+    // nav: 0 to 1, how much it cares for ships, t: its armies. An army:
+    //   id, kind ("core" = the army it builds towards, "quick" = relief and raiding parties, "naval" = fleets),
+    //   purpose ("field", "shock", "missile", "siege", "defence", "raid", "relief", "levy" or "naval"),
+    //   from and to (years), where ("castle" or "city": the towns that can raise it; "" = either), weight (0 to 1),
+    //   units = [[export_descr_unit type, how many, role]], start = true (optional: leads until settings.start_until)
+    //   roles: "spear", "melee_inf", "missile_inf", "gunpowder", "light_cav", "shock_cav", "missile_cav", "siege", "naval"
+    // When a town cannot raise a unit, another of the same role from the realm's own armies takes its place.
     "factions":{
-        "abbasids":{"nav":0.05,"play":"heavy_infantry","play2":"raider_cavalry","type":"prestige_caliphate","t":[
-            ["field_early_core",0,1180,1250,0,0.604,[[0,2,1,[1]],[1,1,1,[0]],[2,3,2,[3,4]],[4,2,2,[3,2]],[3,2,2,[2,4]],[5,3,3,[6,7,8]],[6,2,3,[5,7,8]],[9,3,6,[10]],[10,1,5,[11]]],[1,0.737,0.474,0]],
-            ["relief_early_quick",1,1180,1250,6,0.6,[[0,2,1,[1]],[5,2,3,[6,7,8]],[9,2,6,[10]],[10,1,5,[11]],[11,1,7,[10]]],[1,0.75,0.75,0]],
-            ["naval_early",2,1180,1250,8,0.5,[[12,4,9,[]]],[0,0.0,0.0,0]],
-            ["field_early_core_start_castle",0,1180,1250,0,0.8,[[2,5,2,[4]],[4,5,2,[2]],[13,3,3,[8]],[8,2,3,[13]],[11,4,7,[]]],[1,1.0,0.0,1]],
+        "england": { "type": "dynastic_empire", "play": "missile_line", "play2": "heavy_infantry", "nav": 0.6, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Levy Spearmen", 5, "spear"], ["Billmen", 3, "melee_inf"], ["Longbowmen", 5, "missile_inf"], ["Hobilars", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Swordsmen", 4, "spear"], ["Heavy Billmen", 4, "melee_inf"], ["Yeoman Archers", 5, "missile_inf"], ["Hobilars", 3, "light_cav"], ["English Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Archer Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Levy Spearmen", 5, "spear"], ["Billmen", 3, "melee_inf"], ["Longbowmen", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Archer Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Longbowmen", 3, "missile_inf"], ["Hobilars", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
         ]},
-        "england":{"nav":0.65,"play":"missile_line","play2":"heavy_infantry","type":"dynastic_empire","t":[
-            ["field_early_core",0,1180,1250,0,0.628,[[14,2,1,[15,16,17]],[16,2,1,[15,14,17]],[18,2,2,[19]],[19,1,2,[18]],[20,3,3,[21,22]],[21,3,3,[20,22]],[22,2,3,[20,21]],[23,2,6,[24,25]],[24,1,6,[23,25]],[26,1,5,[23,24]]],[1,0.526,0.474,0]],
-            ["missile_early_core",0,1180,1250,2,0.808,[[22,3,3,[20,21]],[23,3,6,[24,25]],[14,2,1,[15,16,17]],[16,2,1,[15,14,17]],[18,2,2,[19]],[19,1,2,[18]],[20,3,3,[21,22]],[21,2,3,[20,22]],[26,1,5,[23,24]]],[1,0.632,0.368,0]],
-            ["siege_early_core",0,1180,1250,3,0.414,[[27,3,8,[]],[14,2,1,[15,16,17]],[16,2,1,[15,14,17]],[18,3,2,[19]],[19,2,2,[18]],[20,3,3,[21,22]],[21,2,3,[20,22]],[23,2,6,[24,25]]],[1,0.526,0.526,0]],
-            ["relief_early_quick",1,1180,1250,6,0.6,[[14,2,1,[15,16,17]],[20,2,3,[21,22]],[23,2,6,[24,25]],[26,2,5,[23,24]]],[1,1.0,0.25,0]],
+        "scotland": { "type": "highland_defender", "play": "infantry_wall", "play2": "skirmish", "nav": 0.3, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Highland Pikemen", 5, "spear"], ["Highlanders", 3, "melee_inf"], ["Highland Archers", 5, "missile_inf"], ["Border Horse", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Noble Pikemen", 4, "spear"], ["Highland Nobles", 4, "melee_inf"], ["Noble Highland Archers", 5, "missile_inf"], ["Border Horse", 3, "light_cav"], ["Feudal Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Highland Pikemen", 5, "spear"], ["Highlanders", 3, "melee_inf"], ["Highland Archers", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Highland Archers", 3, "missile_inf"], ["Border Horse", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "france": { "type": "ascendant_monarchy", "play": "heavy_shock", "play2": "missile_line", "nav": 0.4, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Sergeant Spearmen", 5, "spear"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Sergeants", 4, "spear"], ["Voulgier", 4, "melee_inf"], ["Crossbowmen", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Noble Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Sergeant Spearmen", 5, "spear"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Peasant Crossbowmen", 3, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "hre": { "type": "imperial_overlord", "play": "heavy_infantry", "play2": "heavy_shock", "nav": 0.25, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Sergeant Spearmen", 5, "spear"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Sergeants", 4, "spear"], ["Zweihander", 4, "melee_inf"], ["Pavise Crossbowmen", 5, "missile_inf"], ["Mounted Crossbowmen", 3, "missile_cav"], ["Imperial Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Sergeant Spearmen", 5, "spear"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Peasant Crossbowmen", 3, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "spain": { "type": "reconquista_crown", "play": "skirmish", "play2": "heavy_shock", "nav": 0.4, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Javelinmen", 5, "missile_inf"], ["Jinetes", 3, "missile_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Sword and Buckler Men", 4, "melee_inf"], ["Pavise Crossbowmen", 5, "missile_inf"], ["Jinetes", 3, "missile_cav"], ["Chivalric Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Javelinmen", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Javelinmen", 3, "missile_inf"], ["Jinetes", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "portugal": { "type": "reconquista_crown", "play": "skirmish", "play2": "naval", "nav": 0.5, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Lusitanian Javelinmen", 5, "missile_inf"], ["Jinetes", 3, "missile_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Aventuros", 4, "spear"], ["Pavise Crossbowmen", 5, "missile_inf"], ["Jinetes", 3, "missile_cav"], ["Portuguese Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Lusitanian Javelinmen", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Lusitanian Javelinmen", 3, "missile_inf"], ["Jinetes", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "milan": { "type": "communal_league", "play": "missile_line", "play2": "infantry_wall", "nav": 0.5, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Sergeant Spearmen", 5, "spear"], ["Genoese Crossbowmen", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Sergeants", 4, "spear"], ["Genoese Crossbowmen", 5, "missile_inf"], ["Mounted Crossbowmen", 3, "missile_cav"], ["Italian MAA", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Italian Spear Militia", 6, "spear"], ["Italian Militia", 3, "melee_inf"], ["Genoese Crossbow Militia", 6, "missile_inf"], ["Italian Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Sergeant Spearmen", 5, "spear"], ["Genoese Crossbowmen", 5, "missile_inf"], ["Italian Spear Militia", 4, "spear"], ["Italian Militia", 2, "melee_inf"], ["Genoese Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Italian Spear Militia", 3, "spear"], ["Genoese Crossbowmen", 3, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["galley", 4, "naval"]] },
+        ]},
+        "venice": { "type": "maritime_republic", "play": "naval", "play2": "infantry_wall", "nav": 0.8, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Sergeant Spearmen", 5, "spear"], ["Venetian Heavy Infantry", 3, "melee_inf"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Mailed Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Sergeants", 4, "spear"], ["Venetian Heavy Infantry", 4, "melee_inf"], ["Venetian Archers", 5, "missile_inf"], ["Mounted Crossbowmen", 3, "missile_cav"], ["Italian MAA", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Italian Spear Militia", 6, "spear"], ["Italian Militia", 3, "melee_inf"], ["Pavise Crossbow Militia", 6, "missile_inf"], ["Italian Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Sergeant Spearmen", 5, "spear"], ["Venetian Heavy Infantry", 3, "melee_inf"], ["Peasant Crossbowmen", 5, "missile_inf"], ["Italian Spear Militia", 4, "spear"], ["Italian Militia", 2, "melee_inf"], ["Pavise Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Italian Spear Militia", 3, "spear"], ["Peasant Crossbowmen", 3, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["galley", 4, "naval"]] },
+        ]},
+        "sicily": { "type": "norman_sea_power", "play": "heavy_shock", "play2": "naval", "nav": 0.6, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Sergeant Spearmen", 5, "spear"], ["Sicilian Muslim Archers", 5, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"], ["Norman Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Armored Sergeants", 4, "spear"], ["Sword and Buckler Men", 4, "melee_inf"], ["Pavise Crossbowmen", 5, "missile_inf"], ["Mounted Crossbowmen", 3, "missile_cav"], ["Chivalric Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Italian Spear Militia", 6, "spear"], ["Italian Militia", 3, "melee_inf"], ["Pavise Crossbow Militia", 6, "missile_inf"], ["Italian Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Sergeant Spearmen", 5, "spear"], ["Sicilian Muslim Archers", 5, "missile_inf"], ["Italian Spear Militia", 4, "spear"], ["Italian Militia", 2, "melee_inf"], ["Pavise Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Italian Spear Militia", 3, "spear"], ["Sicilian Muslim Archers", 3, "missile_inf"], ["Mounted Sergeants", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["galley", 4, "naval"]] },
+        ]},
+        "denmark": { "type": "opportunist", "play": "heavy_infantry", "play2": "naval", "nav": 0.6, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Viking Raiders", 3, "melee_inf"], ["Norse Archers", 5, "missile_inf"], ["Scouts", 3, "light_cav"], ["Huscarls", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Norse Axemen", 4, "melee_inf"], ["Norse Archers", 5, "missile_inf"], ["Scouts", 3, "light_cav"], ["Chivalric Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["Spear Militia", 6, "spear"], ["Town Militia", 3, "melee_inf"], ["Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["NE Catapult", 2, "siege"], ["Viking Raiders", 3, "melee_inf"], ["Norse Archers", 5, "missile_inf"], ["Spear Militia", 4, "spear"], ["Town Militia", 2, "melee_inf"], ["Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["Spear Militia", 3, "spear"], ["Norse Archers", 3, "missile_inf"], ["Scouts", 3, "light_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["longboat", 4, "naval"]] },
+        ]},
+        "hungary": { "type": "ascendant_monarchy", "play": "horse_archer_mix", "play2": "heavy_infantry", "nav": 0.2, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Slav Levies", 3, "melee_inf"], ["Bosnian Archers", 5, "missile_inf"], ["Magyar Cavalry", 3, "missile_cav"], ["Feudal Knights", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Pavise Spearmen", 4, "spear"], ["Croat Axemen", 4, "melee_inf"], ["Bosnian Archers", 5, "missile_inf"], ["Hungarian Nobles", 3, "missile_cav"], ["E Chivalric Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["EE Spear Militia", 6, "spear"], ["EE Town Militia", 3, "melee_inf"], ["Pavise Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["EE Spear Militia", 3, "spear"], ["Bosnian Archers", 3, "missile_inf"], ["Magyar Cavalry", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "poland": { "type": "golden_age_kingdom", "play": "horse_archer_mix", "play2": "heavy_shock", "nav": 0.2, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["EE Spearmen", 5, "spear"], ["Woodsmen", 3, "melee_inf"], ["EE Peasant Archers", 5, "missile_inf"], ["Polish Nobles", 3, "missile_cav"], ["Polish Retainers", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["EE Spearmen", 4, "spear"], ["Woodsmen", 4, "melee_inf"], ["Lithuanian Archers", 5, "missile_inf"], ["Polish Nobles", 3, "missile_cav"], ["Polish Knights", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["EE Spear Militia", 6, "spear"], ["EE Town Militia", 3, "melee_inf"], ["EE Crossbow Militia", 6, "missile_inf"], ["Merchant Cavalry Militia", 2, "shock_cav"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["EE Spear Militia", 3, "spear"], ["EE Peasant Archers", 3, "missile_inf"], ["Polish Nobles", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["cog", 4, "naval"]] },
+        ]},
+        "russia": { "type": "divided_realm", "play": "horse_archer_mix", "play2": "missile_line", "nav": 0.25, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["EE Spearmen", 5, "spear"], ["Woodsmen", 3, "melee_inf"], ["EE Peasant Archers", 5, "missile_inf"], ["Kazaks", 3, "missile_cav"], ["Druzhina", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["EE Spearmen", 4, "spear"], ["Dismounted Druchima", 4, "melee_inf"], ["Dismounted Dvor", 5, "missile_inf"], ["Boyar Sons", 3, "missile_cav"], ["Druzhina", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["EE Spear Militia", 6, "spear"], ["EE Archer Militia", 6, "missile_inf"], ["EE Cavalry Militia", 2, "shock_cav"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["EE Spear Militia", 3, "spear"], ["EE Peasant Archers", 3, "missile_inf"], ["Kazaks", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["ladya", 4, "naval"]] },
+        ]},
+        "byzantium": { "type": "embattled_empire", "play": "horse_archer_mix", "play2": "infantry_wall", "nav": 0.5, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Byzantine Spearmen", 5, "spear"], ["Trebizond Archers", 5, "missile_inf"], ["Byzantine Cavalry", 3, "missile_cav"], ["Byzantine Lancers", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Byzantine Spearmen", 4, "spear"], ["Dismounted Latinkon", 4, "melee_inf"], ["Byzantine Guard Archers", 5, "missile_inf"], ["Vardariotai", 3, "missile_cav"], ["Latinkon", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["SE Spear Militia", 6, "spear"], ["Byzantine Infantry", 3, "melee_inf"], ["S Archer Militia", 6, "missile_inf"], ["Greek Militia Cavalry", 2, "shock_cav"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["SE Spear Militia", 3, "spear"], ["Trebizond Archers", 3, "missile_inf"], ["Byzantine Cavalry", 3, "missile_cav"]] },
+        ]},
+        "turks": { "type": "frontier_sultanate", "play": "horse_archer_mix", "play2": "raider_cavalry", "nav": 0.25, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Azabs", 3, "melee_inf"], ["Turkish Archers", 5, "missile_inf"], ["Turkomans", 3, "missile_cav"], ["Sipahis", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Dismounted Sipahi Lancers", 4, "spear"], ["Azabs", 4, "melee_inf"], ["Ottoman Infantry", 5, "missile_inf"], ["Turkish Horse Archers", 3, "missile_cav"], ["Sipahi Lancers", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["ME Spear Militia", 6, "spear"], ["Saracen Militia", 3, "melee_inf"], ["Janissary Archers", 6, "missile_inf"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["ME Catapult", 2, "siege"], ["Azabs", 3, "melee_inf"], ["Turkish Archers", 5, "missile_inf"], ["ME Spear Militia", 4, "spear"], ["Saracen Militia", 2, "melee_inf"], ["Janissary Archers", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["ME Spear Militia", 3, "spear"], ["Turkish Archers", 3, "missile_inf"], ["Turkomans", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["war galley", 4, "naval"]] },
+        ]},
+        "egypt": { "type": "prestige_caliphate", "play": "horse_archer_mix", "play2": "skirmish", "nav": 0.4, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Nubian Spearmen", 5, "spear"], ["Desert Archers", 5, "missile_inf"], ["Mamluk Archers", 3, "missile_cav"], ["Arab Cavalry", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Dismounted Arab Cavalry", 4, "spear"], ["Nubian Archers", 5, "missile_inf"], ["Mamluk Archers", 3, "missile_cav"], ["Mamluks", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["ME Spear Militia", 6, "spear"], ["Tabardariyya", 3, "melee_inf"], ["ME Archer Militia", 6, "missile_inf"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["ME Catapult", 2, "siege"], ["Nubian Spearmen", 5, "spear"], ["Desert Archers", 5, "missile_inf"], ["ME Spear Militia", 4, "spear"], ["Tabardariyya", 2, "melee_inf"], ["ME Archer Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["ME Spear Militia", 3, "spear"], ["Desert Archers", 3, "missile_inf"], ["Mamluk Archers", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["war galley", 4, "naval"]] },
+        ]},
+        "moors": { "type": "frontier_sultanate", "play": "skirmish", "play2": "raider_cavalry", "nav": 0.45, "t": [
+            { id = "castle_field", kind = "core", purpose = "field", from = 1080, to = 1250, where = "castle", weight = 1.0,
+              units = [["Berber Spearmen", 5, "spear"], ["Desert Archers", 5, "missile_inf"], ["Granadine Jinetes", 3, "missile_cav"], ["Arab Cavalry", 3, "shock_cav"]] },
+            { id = "castle_late", kind = "core", purpose = "shock", from = 1250, to = 9999, where = "castle", weight = 0.9,
+              units = [["Lamtuna Spearmen", 4, "spear"], ["Dismounted Christian Guard", 4, "melee_inf"], ["Desert Archers", 5, "missile_inf"], ["Granadine Jinetes", 3, "missile_cav"], ["Granadine Lancers", 4, "shock_cav"]] },
+            { id = "city_levy", kind = "core", purpose = "defence", from = 1080, to = 9999, where = "city", weight = 0.7,
+              units = [["ME Spear Militia", 6, "spear"], ["Urban Militia", 3, "melee_inf"], ["ME Crossbow Militia", 6, "missile_inf"]] },
+            { id = "siege", kind = "core", purpose = "siege", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["ME Catapult", 2, "siege"], ["Berber Spearmen", 5, "spear"], ["Desert Archers", 5, "missile_inf"], ["ME Spear Militia", 4, "spear"], ["Urban Militia", 2, "melee_inf"], ["ME Crossbow Militia", 3, "missile_inf"]] },
+            { id = "relief", kind = "quick", purpose = "relief", from = 1080, to = 9999, where = "", weight = 0.6,
+              units = [["ME Spear Militia", 3, "spear"], ["Desert Archers", 3, "missile_inf"], ["Granadine Jinetes", 3, "missile_cav"]] },
+            { id = "fleet", kind = "naval", purpose = "naval", from = 1080, to = 9999, where = "", weight = 0.5,
+              units = [["war galley", 4, "naval"]] },
         ]},
         // Add your own rows in the same shape.
     },
-    "kinds":["core","quick","naval"],
-    "purposes":["field","shock","missile","siege","defence","raid","relief","levy","naval"],
-    "roles":["general","spear","melee_inf","missile_inf","gunpowder","light_cav","shock_cav","missile_cav","siege","naval"],
-    "settings":{"bias_strength":0.5,"current_era_bonus":1.25,"dry_run":true,"enabled":true,"floor_frac":0.4,"levy_below":8,"log_every":5,"max_queue_depth":2,"max_queue_faction":2,"min_gap":0.05,"min_mix":0.1,"nav_bias":1.0,"nav_core":4.0,"nav_dry_refill":10,"nav_escort_max":4,"nav_frac":0.35,"nav_hold":0.5,"nav_log_every":10,"nav_max":24,"nav_per_port":1.0,"nav_port_from":0.35,"nav_port_share":0.35,"nav_reserve_cut":0.5,"nav_runway":20,"nav_save":4,"nav_stack":12,"nav_war":1.4,"naval_reserve_mult":1.5,"old_era_factor":0.5,"quick_weight":0.6,"raid_cap":0.2,"raid_chance":0.12,"reserve_floor":800,"reserve_frac":0.35,"spend_frac":0.25,"start_bonus":1.5,"start_until":1200,"stick_turns":8,"fleets_dry":true,"nav_cap_power":2,"nav_cap_small":1,"nav_cap_turns":5,"nav_money_floor":1000,"nav_power_from":0.6},
+    "settings":{"bias_strength":0.5,"current_era_bonus":1.25,"dry_run":true,"enabled":true,"floor_frac":0.4,"levy_below":8,"log_every":5,"max_queue_depth":2,"max_queue_faction":2,"min_gap":0.05,"min_mix":0.1,"nav_bias":1.0,"nav_core":4.0,"nav_dry_refill":10,"nav_escort_max":4,"nav_frac":0.35,"nav_hold":0.5,"nav_log_every":10,"nav_max":24,"nav_per_port":1.0,"nav_port_from":0.35,"nav_port_share":0.35,"nav_reserve_cut":0.5,"nav_runway":20,"nav_save":4,"nav_stack":12,"nav_war":1.4,"naval_reserve_mult":1.5,"old_era_factor":0.5,"quick_weight":0.6,"raid_cap":0.2,"raid_chance":0.12,"reserve_floor":800,"reserve_frac":0.35,"spend_frac":0.25,"start_bonus":1.5,"start_until":1100,"stick_turns":8,"fleets_dry":true,"nav_cap_power":2,"nav_cap_small":1,"nav_cap_turns":5,"nav_money_floor":1000,"nav_power_from":0.6},
     "type_groups":{"commune":["communal_league","expanding_commune"],"crusading":["papal_arbiter","crusader_state","reconquista_crown","baltic_crusader","golden_age_kingdom"],"imperial":["imperial_overlord","embattled_empire","dynastic_empire","ascendant_monarchy"],"jihad":["jihad_sultanate","reformist_caliphate","frontier_sultanate"],"restive":["restive_vassal","opportunist"],"sea":["maritime_republic","trade_republic","norman_sea_power"],"small":["client_survivor","imperial_fief","successor_remnant","community","highland_defender","inward_realm","divided_realm"],"steppe":["steppe_raider","steppe_horde","tribute_state","frontier_sultanate"]},
-    "units":["DLVA abbasids Saracen Militia","ME Spear Militia","Muslim Swordsmen","Hashishim","ME Peasants","Kurdish Javelinmen","Desert Archers","ME Archer Militia","ME Peasant Archers","Ghulams","Arab Cavalry","Desert Cavalry","dhow","Naffatun","Levy Spearmen","Templar Sergeant","Spear Militia","Town Militia","Dismounted Knights Hospitaller","Canons of the Holy Sepulcher","Longbowmen","Archer Militia","DLVA england Peasant Archers","DLVA england Mailed Knights","Demi Lancers","Merchant Cavalry Militia","Hobilars","NE Ballista"],   // One short codemore removed
     "w_era":{"crusade":{"shock":1.2,"siege":1.1},"fear":{"defence":1.3,"relief":1.2},"iron":{"field":1.2,"siege":1.2},"jihad":{"field":1.2},"kings":{"field":1.1,"shock":1.1},"peace":{"defence":1.2,"levy":1.1},"sea":{"naval":1.3},"steppe":{"missile":1.2,"raid":1.3},"treachery":{"raid":1.2,"relief":1.1}},
     "w_group":{"commune":{"defence":1.4,"missile":1.2,"relief":1.2,"shock":0.8},"crusading":{"field":1.2,"shock":1.4,"siege":1.2},"imperial":{"defence":1.1,"field":1.3,"siege":1.3},"jihad":{"field":1.3,"raid":1.1,"shock":1.2,"siege":1.2},"restive":{"field":1.1,"raid":1.3},"sea":{"defence":1.2,"missile":1.1,"naval":1.5,"siege":0.8},"small":{"defence":1.5,"levy":1.2,"naval":0.8,"relief":1.3,"shock":0.8,"siege":0.6},"steppe":{"defence":0.7,"missile":1.3,"raid":1.6,"shock":1.1,"siege":0.6}},
     "w_play":{"elite_core":{"field":1.2,"levy":0.7,"shock":1.3},"gunpowder":{"missile":1.3,"siege":1.2},"heavy_infantry":{"field":1.3,"siege":1.1},"heavy_shock":{"field":1.1,"shock":1.4},"horde":{"raid":1.5,"shock":1.2,"siege":0.7},"horse_archer_mix":{"field":1.2,"missile":1.2,"raid":1.3},"infantry_wall":{"defence":1.3,"field":1.2},"levy_host":{"defence":1.2,"levy":1.4},"missile_line":{"defence":1.1,"field":1.2,"missile":1.3},"naval":{"naval":1.5},"raider_cavalry":{"raid":1.5,"relief":1.2},"siege_train":{"siege":1.4},"skirmish":{"missile":1.2,"raid":1.3,"relief":1.1}},
@@ -77,33 +296,21 @@ local DATA = {
 }
 
 local S = DATA.settings
-// DATA is compact: unit names are indices into DATA.units, roles into DATA.roles, kinds and purposes likewise.
-// Each template row: [id, kind, from, to, purpose, weight, [[unit, count, role, [fallback units]], ...]]
-local function expand_templates() {
-    local name_role = {}
-    foreach (nm, fd in DATA.factions) {
-        local out = []
-        foreach (row in fd.t) {
-            local slots = []
-            foreach (sl in row[6]) {
-                local fb = []
-                foreach (x in sl[3]) fb.append(DATA.units[x])
-                local role = DATA.roles[sl[2]]
-                slots.append({ type = DATA.units[sl[0]], count = sl[1], role = role, fb = fb })
-                name_role[DATA.units[sl[0]]] <- role
-            }
-            // row[7] = [settlement type 0 either / 1 castle / 2 city, castle cover, city cover, start template 0/1]
-            local st = row.len() > 7 ? row[7] : [0, 1.0, 1.0, 0]
-            out.append({ id = row[0], kind = DATA.kinds[row[1]], from = row[2], to = row[3], purpose = DATA.purposes[row[4]],
-                         weight = row[5], slots = slots, stype = st[0], cc = st[1], cy = st[2], start = st[3] == 1 })
-        }
-        fd.templates <- out
+local NAME_ROLE = {}                       // unit type -> role, from the armies above
+local CASTLE_ONLY = {}                     // units named only in castle armies
+foreach (nm, fd in DATA.factions) {
+    local byRole = {}
+    foreach (a in fd.t) foreach (u in a.units) {
+        NAME_ROLE[u[0]] <- u[2]
+        if (!(u[2] in byRole)) byRole[u[2]] <- []
+        if (byRole[u[2]].indexof(u[0]) == null) byRole[u[2]].append(u[0])
+        if (a.where == "castle") { if (!(u[0] in CASTLE_ONLY)) CASTLE_ONLY[u[0]] <- true }
+        else if (a.where == "city") CASTLE_ONLY[u[0]] <- false
     }
-    return name_role
+    fd.templates <- fd.t.map(@(a) { id = a.id, kind = a.kind, from = a.from, to = a.to, purpose = a.purpose, weight = a.weight,
+        slots = a.units.map(@(u) { type = u[0], count = u[1], role = u[2], fb = byRole[u[2]].filter(@(x) x != u[0]) }),
+        cc = a.where == "city" ? 0.2 : 1.0, cy = a.where == "castle" ? 0.2 : 1.0, start = ("start" in a) && a.start })
 }
-local NAME_ROLE = expand_templates()
-local CASTLE_ONLY = {}                     // units the EDB offers only at castle levels
-foreach (x in ("castle_only" in DATA ? DATA.castle_only : [])) CASTLE_ONLY[DATA.units[x]] <- true
 local am = { ready = false, warned = {}, active = {}, since = {}, role_of = {}, era_at = {}, skip_at = {}, fund = {}, fleet = {}, opts = {}, vships = {}, vport = {}, nskip_at = {}, nlog_at = {}, dry = S.dry_run, fdry = "fleets_dry" in S ? S.fleets_dry : S.dry_run, shipt = {}, bias_ok = null, cls = null }
 
 // ---------------------------------------------------------------- helpers (same patterns as ai_personalities)
@@ -143,7 +350,7 @@ local function turn_now() {
     foreach (k in ["turnNumber", "currentTurn", "turn"]) { local v = get(c, k); if (v != null) return num(v, 0.0).tointeger() }
     return 0
 }
-local function year_now() { local c = camp(); return num(get(c, "year"), 1180.0).tointeger() }
+local function year_now() { local c = camp(); return num(get(c, "year"), 1080.0).tointeger() }
 local function era_name(y) {
     foreach (e in DATA.eras) if (y >= e.from && y < e.to) return e.name
     return DATA.eras[DATA.eras.len() - 1].name
@@ -403,7 +610,7 @@ local function option_for(s, tp, role, st) {
     local byName = {}, anyRole = null
     foreach (o in options_of(s)) {
         local t = o.type, r = role_of_type(o.type), tn = o.name
-        if (tn != null && tn in CASTLE_ONLY && !is_castle(s)) continue      // castle-only units only in castles
+        if (tn != null && tn in CASTLE_ONLY && CASTLE_ONLY[tn] && !is_castle(s)) continue      // castle-only units only in castles
         if (r != role && !(tn != null && tn in nameSet)) continue
         if (pool_available(s, t) < 1.0) { st.pool++; continue }
         local pick = [o.i, o.cost, role, tn]

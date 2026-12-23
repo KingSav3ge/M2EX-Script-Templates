@@ -1,0 +1,608 @@
+;==============================================================================
+; Traits given by the scripts of this repository.
+; Paste the sections you use into data/export_descr_character_traits.txt, with the other traits and
+; BEFORE the first Trigger. The matching text is in export_VnVs.script_traits.txt, the triggers (climate and
+; houses only) in export_descr_character_traits.script_triggers.txt.
+; The scripts look these names up: if you rename a trait, rename it in the .nut too.
+;==============================================================================
+
+;==================== FAITH AND HOLY WAR (faith_leaders_and_holy_wars.nut). The script gives and removes these.
+;------------------------------------------
+Trait DLVA_FaithHead
+    Characters family
+
+    Level DLVA_FaithHead_1
+        Description DLVA_FaithHead_1_desc
+        EffectsDescription DLVA_FaithHead_1_effects_desc
+        Threshold  1
+
+        Effect Authority  2
+        Effect Piety  3
+        Effect Influence  2
+;------------------------------------------
+Trait DLVA_FaithFavour
+    Characters family
+
+    Level DLVA_Anathema
+        Description DLVA_Anathema_desc
+        EffectsDescription DLVA_Anathema_effects_desc
+        Threshold  1
+
+        Effect Authority  -2
+        Effect Piety  -2
+        Effect Influence  -1
+
+    Level DLVA_Disfavoured
+        Description DLVA_Disfavoured_desc
+        EffectsDescription DLVA_Disfavoured_effects_desc
+        Threshold  2
+
+        Effect Authority  -1
+        Effect Piety  -1
+
+    Level DLVA_Favoured
+        Description DLVA_Favoured_desc
+        EffectsDescription DLVA_Favoured_effects_desc
+        Threshold  3
+
+        Effect Piety  1
+        Effect Influence  1
+
+    Level DLVA_Blessed
+        Description DLVA_Blessed_desc
+        EffectsDescription DLVA_Blessed_effects_desc
+        Threshold  4
+
+        Effect Authority  1
+        Effect Piety  2
+        Effect Influence  1
+;------------------------------------------
+Trait DLVA_HolyWarrior
+    Characters family
+
+    Level DLVA_HolyWarrior_1
+        Description DLVA_HolyWarrior_1_desc
+        EffectsDescription DLVA_HolyWarrior_1_effects_desc
+        Threshold  1
+
+        Effect TroopMorale  2
+        Effect Piety  1
+        Effect Loyalty  2
+;------------------------------------------
+Trait DLVA_HolyVictor
+    Characters family
+
+    Level DLVA_HolyVictor_1
+        Description DLVA_HolyVictor_1_desc
+        EffectsDescription DLVA_HolyVictor_1_effects_desc
+        Threshold  1
+
+        Effect Piety  2
+        Effect Chivalry  1
+        Effect Authority  1
+
+;==================== PRESTIGE VICTORIES (prestige_victories.nut). Worn by the ruler while his realm holds the victory.
+;------------------------------------------
+Trait DLVA_Hegemon
+    Characters family
+
+    Level DLVA_Hegemon_1
+        Description DLVA_Hegemon_1_desc
+        EffectsDescription DLVA_Hegemon_1_effects_desc
+        Threshold  1
+
+        Effect Authority  1
+        Effect Influence  1
+
+    Level DLVA_Hegemon_2
+        Description DLVA_Hegemon_2_desc
+        EffectsDescription DLVA_Hegemon_2_effects_desc
+        Threshold  2
+
+        Effect Authority  2
+        Effect Influence  2
+
+    Level DLVA_Hegemon_3
+        Description DLVA_Hegemon_3_desc
+        EffectsDescription DLVA_Hegemon_3_effects_desc
+        Threshold  3
+
+        Effect Authority  3
+        Effect Influence  3
+;------------------------------------------
+Trait DLVA_HolyCitiesKeeper
+    Characters family
+
+    Level DLVA_HolyCitiesKeeper_1
+        Description DLVA_HolyCitiesKeeper_1_desc
+        EffectsDescription DLVA_HolyCitiesKeeper_1_effects_desc
+        Threshold  1
+
+        Effect Piety  2
+        Effect Authority  1
+;------------------------------------------
+Trait DLVA_FaithSteward
+    Characters family
+
+    Level DLVA_FaithSteward_1
+        Description DLVA_FaithSteward_1_desc
+        EffectsDescription DLVA_FaithSteward_1_effects_desc
+        Threshold  1
+
+        Effect Piety  2
+        Effect Influence  1
+;------------------------------------------
+Trait DLVA_MerchantPrince
+    Characters family
+
+    Level DLVA_MerchantPrince_1
+        Description DLVA_MerchantPrince_1_desc
+        EffectsDescription DLVA_MerchantPrince_1_effects_desc
+        Threshold  1
+
+        Effect Trading  10
+        Effect TaxCollection  5
+;------------------------------------------
+Trait DLVA_ImperialCrown
+    Characters family
+
+    Level DLVA_ImperialCrown_1
+        Description DLVA_ImperialCrown_1_desc
+        EffectsDescription DLVA_ImperialCrown_1_effects_desc
+        Threshold  1
+
+        Effect Authority  2
+
+    Level DLVA_ImperialCrown_2
+        Description DLVA_ImperialCrown_2_desc
+        EffectsDescription DLVA_ImperialCrown_2_effects_desc
+        Threshold  2
+
+        Effect Authority  3
+        Effect Influence  1
+;------------------------------------------
+Trait DLVA_Enduring
+    Characters family
+
+    Level DLVA_Enduring_1
+        Description DLVA_Enduring_1_desc
+        EffectsDescription DLVA_Enduring_1_effects_desc
+        Threshold  1
+
+        Effect Authority  1
+        Effect Loyalty  1
+
+;==================== CLIMATE (generals_and_climate.nut). The labels are hidden; the triggers turn them into experience.
+;------------------------------------------
+Trait DLVA_Clime_Arid
+    Characters family
+    Hidden
+
+    Level DLVA_Clime_Arid_1
+        Description DLVA_Clime_Arid_1_desc
+        EffectsDescription DLVA_Clime_Arid_1_effects_desc
+        Threshold  1
+
+;------------------------------------------
+Trait DLVA_Clime_Steppe
+    Characters family
+    Hidden
+
+    Level DLVA_Clime_Steppe_1
+        Description DLVA_Clime_Steppe_1_desc
+        EffectsDescription DLVA_Clime_Steppe_1_effects_desc
+        Threshold  1
+
+;------------------------------------------
+Trait DLVA_Clime_Cold
+    Characters family
+    Hidden
+
+    Level DLVA_Clime_Cold_1
+        Description DLVA_Clime_Cold_1_desc
+        EffectsDescription DLVA_Clime_Cold_1_effects_desc
+        Threshold  1
+
+;------------------------------------------
+Trait DLVA_Clime_Mountain
+    Characters family
+    Hidden
+
+    Level DLVA_Clime_Mountain_1
+        Description DLVA_Clime_Mountain_1_desc
+        EffectsDescription DLVA_Clime_Mountain_1_effects_desc
+        Threshold  1
+
+;------------------------------------------
+Trait DLVA_Clime_Tropical
+    Characters family
+    Hidden
+
+    Level DLVA_Clime_Tropical_1
+        Description DLVA_Clime_Tropical_1_desc
+        EffectsDescription DLVA_Clime_Tropical_1_effects_desc
+        Threshold  1
+
+;------------------------------------------
+Trait DLVA_Acclim_Desert
+    Characters family
+
+    Level DLVA_Acclim_Desert_1
+        Description DLVA_Acclim_Desert_1_desc
+        EffectsDescription DLVA_Acclim_Desert_1_effects_desc
+        Threshold  1
+
+
+    Level DLVA_Acclim_Desert_2
+        Description DLVA_Acclim_Desert_2_desc
+        EffectsDescription DLVA_Acclim_Desert_2_effects_desc
+        Threshold  4
+
+;------------------------------------------
+Trait DLVA_Acclim_Steppe
+    Characters family
+
+    Level DLVA_Acclim_Steppe_1
+        Description DLVA_Acclim_Steppe_1_desc
+        EffectsDescription DLVA_Acclim_Steppe_1_effects_desc
+        Threshold  1
+
+
+    Level DLVA_Acclim_Steppe_2
+        Description DLVA_Acclim_Steppe_2_desc
+        EffectsDescription DLVA_Acclim_Steppe_2_effects_desc
+        Threshold  4
+
+;------------------------------------------
+Trait DLVA_Acclim_Cold
+    Characters family
+
+    Level DLVA_Acclim_Cold_1
+        Description DLVA_Acclim_Cold_1_desc
+        EffectsDescription DLVA_Acclim_Cold_1_effects_desc
+        Threshold  1
+
+
+    Level DLVA_Acclim_Cold_2
+        Description DLVA_Acclim_Cold_2_desc
+        EffectsDescription DLVA_Acclim_Cold_2_effects_desc
+        Threshold  4
+
+;------------------------------------------
+Trait DLVA_Acclim_Mountain
+    Characters family
+
+    Level DLVA_Acclim_Mountain_1
+        Description DLVA_Acclim_Mountain_1_desc
+        EffectsDescription DLVA_Acclim_Mountain_1_effects_desc
+        Threshold  1
+
+
+    Level DLVA_Acclim_Mountain_2
+        Description DLVA_Acclim_Mountain_2_desc
+        EffectsDescription DLVA_Acclim_Mountain_2_effects_desc
+        Threshold  4
+
+;------------------------------------------
+Trait DLVA_Acclim_Tropical
+    Characters family
+
+    Level DLVA_Acclim_Tropical_1
+        Description DLVA_Acclim_Tropical_1_desc
+        EffectsDescription DLVA_Acclim_Tropical_1_effects_desc
+        Threshold  1
+
+
+    Level DLVA_Acclim_Tropical_2
+        Description DLVA_Acclim_Tropical_2_desc
+        EffectsDescription DLVA_Acclim_Tropical_2_effects_desc
+        Threshold  4
+
+;------------------------------------------
+Trait DLVA_Clime_Hardship
+    Characters family
+
+    Level DLVA_Clime_Hardship_1
+        Description DLVA_Clime_Hardship_1_desc
+        EffectsDescription DLVA_Clime_Hardship_1_effects_desc
+        Threshold  1
+
+        Effect TroopMorale  -1
+;------------------------------------------
+Trait DLVA_Clime_Familiar
+    Characters family
+
+    Level DLVA_Clime_Familiar_1
+        Description DLVA_Clime_Familiar_1_desc
+        EffectsDescription DLVA_Clime_Familiar_1_effects_desc
+        Threshold  1
+
+        Effect Command  1
+        Effect TroopMorale  1
+
+;==================== ABDICATION (court_heir_and_council.nut). Worn by a ruler who passed the crown to his heir.
+;------------------------------------------
+Trait Retired
+    Characters family
+
+    Level Retired_1
+        Description Retired_1_desc
+        EffectsDescription Retired_1_effects_desc
+        Threshold  1
+
+        Effect Authority  -2
+        Effect Piety  1
+
+;==================== NOBLE HOUSES (noble_houses.nut). Level 1 for every man of the house, level 2 for the ruling line.
+;------------------------------------------
+Trait House_Normandy
+    Characters family
+
+    Level House_Normandy_1
+        Description House_Normandy_1_desc
+        EffectsDescription House_Normandy_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Normandy_2
+        Description House_Normandy_2_desc
+        EffectsDescription House_Normandy_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Capet
+    Characters family
+
+    Level House_Capet_1
+        Description House_Capet_1_desc
+        EffectsDescription House_Capet_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Capet_2
+        Description House_Capet_2_desc
+        EffectsDescription House_Capet_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Salian
+    Characters family
+
+    Level House_Salian_1
+        Description House_Salian_1_desc
+        EffectsDescription House_Salian_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Salian_2
+        Description House_Salian_2_desc
+        EffectsDescription House_Salian_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Dunkeld
+    Characters family
+
+    Level House_Dunkeld_1
+        Description House_Dunkeld_1_desc
+        EffectsDescription House_Dunkeld_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Dunkeld_2
+        Description House_Dunkeld_2_desc
+        EffectsDescription House_Dunkeld_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Hauteville
+    Characters family
+
+    Level House_Hauteville_1
+        Description House_Hauteville_1_desc
+        EffectsDescription House_Hauteville_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Hauteville_2
+        Description House_Hauteville_2_desc
+        EffectsDescription House_Hauteville_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Anjou
+    Characters family
+
+    Level House_Anjou_1
+        Description House_Anjou_1_desc
+        EffectsDescription House_Anjou_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Anjou_2
+        Description House_Anjou_2_desc
+        EffectsDescription House_Anjou_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Burgundy
+    Characters family
+
+    Level House_Burgundy_1
+        Description House_Burgundy_1_desc
+        EffectsDescription House_Burgundy_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Burgundy_2
+        Description House_Burgundy_2_desc
+        EffectsDescription House_Burgundy_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Komnenos
+    Characters family
+
+    Level House_Komnenos_1
+        Description House_Komnenos_1_desc
+        EffectsDescription House_Komnenos_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Komnenos_2
+        Description House_Komnenos_2_desc
+        EffectsDescription House_Komnenos_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Arpad
+    Characters family
+
+    Level House_Arpad_1
+        Description House_Arpad_1_desc
+        EffectsDescription House_Arpad_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Arpad_2
+        Description House_Arpad_2_desc
+        EffectsDescription House_Arpad_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Piast
+    Characters family
+
+    Level House_Piast_1
+        Description House_Piast_1_desc
+        EffectsDescription House_Piast_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Piast_2
+        Description House_Piast_2_desc
+        EffectsDescription House_Piast_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Rurikid
+    Characters family
+
+    Level House_Rurikid_1
+        Description House_Rurikid_1_desc
+        EffectsDescription House_Rurikid_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Rurikid_2
+        Description House_Rurikid_2_desc
+        EffectsDescription House_Rurikid_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Estridsen
+    Characters family
+
+    Level House_Estridsen_1
+        Description House_Estridsen_1_desc
+        EffectsDescription House_Estridsen_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Estridsen_2
+        Description House_Estridsen_2_desc
+        EffectsDescription House_Estridsen_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Jimenez
+    Characters family
+
+    Level House_Jimenez_1
+        Description House_Jimenez_1_desc
+        EffectsDescription House_Jimenez_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Jimenez_2
+        Description House_Jimenez_2_desc
+        EffectsDescription House_Jimenez_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Seljuk
+    Characters family
+
+    Level House_Seljuk_1
+        Description House_Seljuk_1_desc
+        EffectsDescription House_Seljuk_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Seljuk_2
+        Description House_Seljuk_2_desc
+        EffectsDescription House_Seljuk_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Fatimid
+    Characters family
+
+    Level House_Fatimid_1
+        Description House_Fatimid_1_desc
+        EffectsDescription House_Fatimid_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Fatimid_2
+        Description House_Fatimid_2_desc
+        EffectsDescription House_Fatimid_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2
+;------------------------------------------
+Trait House_Almoravid
+    Characters family
+
+    Level House_Almoravid_1
+        Description House_Almoravid_1_desc
+        EffectsDescription House_Almoravid_1_effects_desc
+        Threshold  1
+
+        Effect Influence  1
+
+    Level House_Almoravid_2
+        Description House_Almoravid_2_desc
+        EffectsDescription House_Almoravid_2_effects_desc
+        Threshold  2
+
+        Effect Influence  2

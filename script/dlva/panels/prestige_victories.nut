@@ -6,6 +6,8 @@
 // share of a macro-region, holy cities, faith leadership, trade hubs, imperial crowns, endurance; paid
 // once, trait on the leader, panel.
 //
+// Its traits are ready to paste: data/script_traits (README there).
+//
 // SETTINGS
 //   HEG/HUBS/CROWNS tables, CFG turns, trait names.
 //

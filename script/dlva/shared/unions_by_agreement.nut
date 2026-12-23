@@ -31,9 +31,12 @@
 // ============================================================================
 require("dlva.game_core")
 local CFG = { bond = 20, lead = 2, flat = 3000, perTown = 2000, askEvery = 12, aiPct = 2, yesPct = 55, unrest = 2 }
+// Row: id, name (new name once every member has joined, or ""), form (a formable_nations id that gives name and grant, or ""),
+// from (first year), lead (who may lead), join (who may join).
 local UNIONS = [
-    { id = "leon_y_castilla", name = "Crown of Leon and Castile", form = "leon_y_castilla", from = 1200, lead = ["castile", "leon"], join = ["leon", "castile"] },
-    { id = "aragon_navarre", name = "", form = "", from = 1230, lead = ["aragon"], join = ["navarre"] }
+    { id = "iberia", name = "Iberian Union", form = "iberian_union", from = 1150, lead = ["spain", "portugal"], join = ["portugal", "spain"] },
+    { id = "poland_hungary", name = "Crown of Poland and Hungary", form = "", from = 1300, lead = ["poland", "hungary"], join = ["hungary", "poland"] },
+    { id = "england_scotland", name = "", form = "", from = 1200, lead = ["england"], join = ["scotland"] },
     // Add your own rows in the same shape.
 ]
 local function I() { return ::dlvaInc }

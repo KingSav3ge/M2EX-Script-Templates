@@ -25,7 +25,7 @@
 //   CFG.refill false, or armies are refilled twice. Set CFG.refill true only on an engine without those keys.
 // Console: sq ::dlva_host_status()   Log: "[HOST]".
 // ============================================================================
-local MOD = "YOUR_MOD_FOLDER"
+local MOD = null       // your mod folder name to run only under it; null runs under any mod
 local CFG = {
     refill = false,     // true: this script refills armies (only when unit_replenish_rate is 0 or missing)
     share = 0.08,       // part of a unit's full strength that can return each quarter
@@ -78,7 +78,7 @@ local function honour(a) {
     return out
 }
 local function step(q) {
-    if (::game.modName() != MOD) return
+    if (MOD != null && ::game.modName() != MOD) return
     local S = st(), p = I().player(), all = 0, spent = 0
     foreach (f in I().factions()) {
         if (f.name == "slave" || !I().alive(f)) continue

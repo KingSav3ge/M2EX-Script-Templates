@@ -28,10 +28,18 @@ local P = "[OFFICES] "
 local function log(m) { try { println(P + m) } catch (e) {} }
 local LIMIT = 20
 local OFFICES = ["commander", "marshal", "admiral"]
-local GROUPS = ["latin", "nordic", "central", "south_slav", "rus", "greek", "caucasus", "armenian", "nubian", "ethiopian", "muslim", "maghreb", "turkic", "steppe", "baltic", "sahel", "african", "mexica", "maya", "andes", "cacique", "native", "mound"]
+local GROUPS = ["latin", "nordic", "central", "rus", "greek", "muslim", "maghreb", "turkic", "steppe", "mexica"]
 local FACTION_GROUP = {
-    england = "latin",
-    france = "latin",
+    england = "latin", france = "latin", hre = "latin", spain = "latin", portugal = "latin", milan = "latin", venice = "latin", sicily = "latin", papal_states = "latin", scotland = "latin",
+    denmark = "nordic",
+    hungary = "central", poland = "central",
+    russia = "rus",
+    byzantium = "greek",
+    egypt = "muslim",
+    moors = "maghreb",
+    turks = "turkic",
+    mongols = "steppe", timurids = "steppe",
+    aztecs = "mexica",
     // Add your own rows in the same shape.
 }
 
@@ -77,16 +85,16 @@ local function candidates(f) {
     }
     return [gens, adms]
 }
-// Careers: generals on the military path are preferred (+2, +1 per rank), lords on the
-// governor path are passed over (-3) unless nobody else is fit.
+// Proven commanders are preferred (+1, and +1 per level of GoodCommander). A lord known better as an administrator
+// is passed over (-3) unless nobody else is fit.
 local function tl(r, t) { try { local v = r.traitLevel(t); return v == null ? 0 : v } catch (e) { return 0 } }
 local function score(r, naval) {
     local s = 0
     try { s = naval ? r.navalCommand : r.command } catch (e) {}
     if (naval) return s
-    local pg = tl(r, "Path_General"), pv = tl(r, "Path_Governor")
-    if (pg > 0) s += 2 + pg
-    if (pv > 0) s -= 3
+    local general = tl(r, "GoodCommander"), governor = tl(r, "GoodAdministrator")
+    if (general > 0) s += 1 + general
+    if (governor > general) s -= 3
     return s
 }
 local function best(list, naval, taken) {

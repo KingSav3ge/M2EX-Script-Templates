@@ -24,39 +24,33 @@
 local P = "[PROVINCES] "
 local function log(m) { try { println(P + m) } catch (e) {} }
 local LIMIT = 20
+// [settlement (descr_regions name), the name of the province in the title]. Each needs an ancillary record dlva_province_<settlement>.
 local PROV = [
     ["York", "Northumbria"],
-    ["Winchester", "Wessex"],
+    ["Caen", "Normandy"],
+    ["Bordeaux", "Aquitaine"],
+    ["Rennes", "Brittany"],
+    ["Innsbruck", "Tyrol"],
+    ["Toledo", "New Castile"],
+    ["Cordoba", "Andalusia"],
+    ["Thessalonica", "Macedonia"],
+    ["Antioch", "Syria"],
+    ["Cairo", "Egypt"],
     // Add your own rows in the same shape.
 ]
-local WORD = {
-    african = "Lord",
-    andes = "Apu",
-    armenian = "Ishkhan",
-    baltic = "Kunigas",
-    cacique = "Cacique",
-    caucasus = "Eristavi",
-    central = "Voivode",
-    ethiopian = "Ras",
-    greek = "Strategos",
-    latin = "Duke",
-    maghreb = "Wali",
-    maya = "Halach Uinic",
-    mexica = "Tlatoani",
-    mound = "Great Sun",
-    muslim = "Wali",
-    native = "Sachem",
-    nordic = "Jarl",
-    nubian = "Eparch",
-    rus = "Knyaz",
-    sahel = "Farba",
-    south_slav = "Knez",
-    steppe = "Noyan",
-    turkic = "Atabeg"
-}
+local WORD = { latin = "Duke", nordic = "Jarl", central = "Voivode", rus = "Knyaz", greek = "Strategos", muslim = "Wali",
+               maghreb = "Wali", turkic = "Atabeg", steppe = "Noyan", mexica = "Tlatoani" }
 local FACTION_GROUP = {
-    england = "latin",
-    france = "latin",
+    england = "latin", france = "latin", hre = "latin", spain = "latin", portugal = "latin", milan = "latin", venice = "latin", sicily = "latin", papal_states = "latin", scotland = "latin",
+    denmark = "nordic",
+    hungary = "central", poland = "central",
+    russia = "rus",
+    byzantium = "greek",
+    egypt = "muslim",
+    moors = "maghreb",
+    turks = "turkic",
+    mongols = "steppe", timurids = "steppe",
+    aztecs = "mexica",
     // Add your own rows in the same shape.
 }
 

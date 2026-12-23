@@ -4,6 +4,8 @@
 //
 // Choose your heir, win over the lords or pardon the towns, and hear of new rulers abroad.
 //
+// Its traits are ready to paste: data/script_traits (README there).
+//
 // SETTINGS
 //   CFG prices and waiting time. The two pages join a panel called "realm": change parent and icon to one of yours, or drop parent.
 //
@@ -85,7 +87,6 @@ local function abdicate(f) {
     local ok = false
     try { ok = f.setLeader(h, true) } catch (e) { log("setLeader: " + e) }
     if (!ok || !same(f.leader, h)) { view.note = "The crown could not be passed on."; view.good = false; log("setLeader had no effect"); return }
-    try { if (old.traitLevel("Not_Retired") > 0) old.removeTrait("Not_Retired") } catch (e) {}
     try { old.addTrait("Retired", 1) } catch (e) { log("retire: " + e) }
     try { local n = h.loyalty + 1; h.loyalty = n > 10 ? 10 : n } catch (e) {}
     try { local c = f.capital; if (c != null) { local u = ::dlvaGame.unrestOf(c); ::dlvaGame.setUnrest(c, u > 2 ? u - 2 : 0) } } catch (e) {}

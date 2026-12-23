@@ -52,673 +52,325 @@ local function rg_log(m) { println(PREFIX + m) }
 
 local USE_EXTRA_TROOP_PERSONAS = false   // 14 extra names; turn on after running the probe
 local SHOW_MESSAGES = true               // succession, ambition and era scrolls for the player
+// HOW THE DATA FITS TOGETHER
+//   A ruler's behaviour is a table of leanings ("vec"), each 0 for nothing special, up or down about 2:
+//     aggr attack, holy war for the faith, venge revenge, oppo pick on the weak, peace, diplo treaties, depend seek a protector,
+//     defend, raid, treach break faith, piety, trade, craft, comfort, bureau, naval, fort, cav, elite few good troops, mass many
+//     cheap ones, spy, assn, dipl, merc, prie, admi (agents), and mil, fin, cult, grow (what the towns build).
+//   It is the sum of the realm's type, the era, the ruler's ambition and temperament, his traits and retinue, and his mood.
 local DATA = {
-    "ambitions": {
-        "balance_of_power": {
-   "aff": {
-    "commune": 0.4,
-    "imperial": 0.2
-   },
-   "name": "Keep any one power from rising",
-   "target": "",
-   "vec": {
-    "diplo": 0.8,
-    "oppo": 0.6,
-    "spy": 0.6
-   }
-  },
-        "colonisation": {
-   "aff": {
-    "small": 0.2,
-    "steppe": 0.2
-   },
-   "name": "Settle new lands",
-   "target": "",
-   "vec": {
-    "aggr": 0.3,
-    "grow": 1.3,
-    "mass": 0.4
-   }
-  },
+    // Every realm the script looks after. type: a key of base_vec. tag: loyal, steadfast, neutral, opportunist or treacherous.
+    // econ and mil: the two words after its name in descr_strat ("faction england, balanced smith"). nohorse: never leans on cavalry.
+    factions = {
+        england      = { type = "dynastic_empire", tag = "loyal", econ = "balanced", mil = "smith",
+                         partners = ["portugal"], rivals = ["france", "scotland"] }
+        scotland     = { type = "highland_defender", tag = "loyal", econ = "balanced", mil = "smith",
+                         partners = ["france"], rivals = ["england"] }
+        france       = { type = "ascendant_monarchy", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["scotland"], rivals = ["england", "hre"] }
+        hre          = { type = "imperial_overlord", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["denmark"], rivals = ["papal_states", "milan", "venice"] }
+        spain        = { type = "reconquista_crown", tag = "steadfast", econ = "balanced", mil = "smith",
+                         partners = ["portugal"], rivals = ["moors"] }
+        portugal     = { type = "reconquista_crown", tag = "loyal", econ = "balanced", mil = "smith",
+                         partners = ["spain", "england"], rivals = ["moors"] }
+        milan        = { type = "communal_league", tag = "opportunist", econ = "balanced", mil = "smith",
+                         partners = ["papal_states"], rivals = ["hre", "venice"] }
+        venice       = { type = "maritime_republic", tag = "opportunist", econ = "balanced", mil = "smith",
+                         partners = ["hungary"], rivals = ["milan", "byzantium"] }
+        sicily       = { type = "norman_sea_power", tag = "treacherous", econ = "balanced", mil = "smith",
+                         partners = ["papal_states"], rivals = ["byzantium", "moors"] }
+        papal_states = { type = "papal_arbiter", tag = "steadfast", econ = "balanced", mil = "smith",
+                         partners = ["england", "hungary", "poland"], rivals = ["hre"] }
+        denmark      = { type = "opportunist", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["hre"], rivals = ["poland"] }
+        hungary      = { type = "ascendant_monarchy", tag = "steadfast", econ = "balanced", mil = "smith",
+                         partners = ["poland"], rivals = ["byzantium", "venice"] }
+        poland       = { type = "golden_age_kingdom", tag = "loyal", econ = "balanced", mil = "smith",
+                         partners = ["hungary"], rivals = ["russia", "hre"] }
+        russia       = { type = "divided_realm", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["byzantium"], rivals = ["poland"] }
+        byzantium    = { type = "embattled_empire", tag = "opportunist", econ = "balanced", mil = "smith",
+                         partners = ["russia"], rivals = ["turks", "sicily"] }
+        turks        = { type = "frontier_sultanate", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["egypt"], rivals = ["byzantium"] }
+        egypt        = { type = "prestige_caliphate", tag = "steadfast", econ = "balanced", mil = "smith",
+                         partners = ["moors"], rivals = ["turks"] }
+        moors        = { type = "frontier_sultanate", tag = "neutral", econ = "balanced", mil = "smith",
+                         partners = ["egypt"], rivals = ["spain", "portugal"] }
+        aztecs       = { type = "inward_realm", tag = "neutral", econ = "balanced", mil = "smith", nohorse = true,
+                         partners = [], rivals = [] }
+        mongols      = { type = "steppe_horde", tag = "treacherous", econ = "balanced", mil = "smith",
+                         partners = [], rivals = ["egypt", "turks", "russia"] }
+        timurids     = { type = "steppe_horde", tag = "treacherous", econ = "balanced", mil = "smith",
+                         partners = [], rivals = ["turks", "egypt", "byzantium"] }
         // Add your own rows in the same shape.
-    },
-    "ancs": {
-        "Al-Battar": {
-   "rel": null,
-   "v": {
-    "aggr": 0.48,
-    "bureau": 0.15,
-    "elite": 0.1,
-    "holy": 0.15,
-    "piety": 0.25,
-    "prie": 0.1
-   }
-  },
-        "BRoman_III_Army": {
-   "rel": null,
-   "v": {
-    "aggr": 0.05,
-    "mil": 0.05
-   }
-  },
-        // Add your own rows in the same shape.
-    },
-    "base_vec": {
-        "ascendant_monarchy": {
-   "aggr": 0.4,
-   "bureau": 0.5,
-   "elite": 0.5,
-   "oppo": 0.9
-  },
-        "baltic_crusader": {
-   "aggr": 0.4,
-   "elite": 0.6,
-   "fort": 0.6,
-   "holy": 1.0
-  },
-        "client_survivor": {
-   "aggr": -0.6,
-   "defend": 0.8,
-   "depend": 1.2,
-   "peace": 0.9
-  },
-        "communal_league": {
-   "defend": 0.5,
-   "diplo": 0.9,
-   "fin": 0.5,
-   "mass": 0.6,
-   "trade": 0.8
-  },
-        "community": {
-   "aggr": -0.9,
-   "defend": 1.0,
-   "mass": 0.8,
-   "peace": 1.0
-  },
-        "crusader_state": {
-   "defend": 1.0,
-   "depend": 0.5,
-   "elite": 0.8,
-   "fort": 1.0,
-   "holy": 1.2
-  },
-        "divided_realm": {
-   "aggr": -0.4,
-   "defend": 0.5,
-   "peace": 0.6,
-   "treach": 0.4
-  },
-        "dynastic_empire": {
-   "bureau": 0.7,
-   "defend": 0.7,
-   "diplo": 0.6,
-   "elite": 0.5
-  },
-        "embattled_empire": {
-   "bureau": 0.8,
-   "defend": 1.0,
-   "diplo": 0.5,
-   "fort": 0.6,
-   "peace": 0.7
-  },
-        "expanding_commune": {
-   "aggr": 0.4,
-   "fin": 0.5,
-   "mass": 0.5,
-   "oppo": 0.5,
-   "trade": 0.8
-  },
-        "frontier_sultanate": {
-   "cav": 1.0,
-   "holy": 0.7,
-   "oppo": 0.5,
-   "raid": 0.8
-  },
-        "golden_age_kingdom": {
-   "aggr": 0.5,
-   "craft": 0.7,
-   "grow": 0.6,
-   "holy": 0.5
-  },
-        "highland_defender": {
-   "aggr": -0.4,
-   "defend": 1.3,
-   "fort": 1.0,
-   "mass": 0.6
-  },
-        "imperial_fief": {
-   "depend": 0.9,
-   "diplo": 0.6,
-   "elite": 0.4,
-   "peace": 0.5
-  },
-        "imperial_overlord": {
-   "aggr": 0.4,
-   "bureau": 1.0,
-   "dipl": 0.8,
-   "diplo": 0.4,
-   "elite": 0.6
-  },
-        "inward_realm": {
-   "aggr": -0.8,
-   "defend": 0.7,
-   "grow": 0.6,
-   "peace": 1.0
-  },
-        "jihad_sultanate": {
-   "aggr": 0.7,
-   "cav": 0.8,
-   "holy": 1.1,
-   "mil": 0.6
-  },
-        "maritime_republic": {
-   "admi": 1.2,
-   "fin": 1.0,
-   "merc": 1.2,
-   "naval": 1.3,
-   "peace": 0.4,
-   "raid": 0.6,
-   "trade": 1.3
-  },
-        "norman_sea_power": {
-   "admi": 0.8,
-   "elite": 0.6,
-   "naval": 1.0,
-   "oppo": 0.8,
-   "trade": 0.6
-  },
-        "opportunist": {
-   "oppo": 1.3,
-   "spy": 0.5,
-   "treach": 0.6
-  },
-        "papal_arbiter": {
-   "diplo": 1.0,
-   "holy": 0.4,
-   "peace": 0.5,
-   "piety": 1.2,
-   "prie": 1.5
-  },
-        "prestige_caliphate": {
-   "bureau": 0.6,
-   "diplo": 1.0,
-   "peace": 0.6,
-   "piety": 0.8
-  },
-        "reconquista_crown": {
-   "aggr": 0.5,
-   "elite": 0.6,
-   "holy": 1.0,
-   "mil": 0.5,
-   "piety": 0.5
-  },
-        "reformist_caliphate": {
-   "aggr": 0.5,
-   "holy": 1.3,
-   "piety": 0.8,
-   "prie": 0.8
-  },
-        "restive_vassal": {
-   "oppo": 1.0,
-   "spy": 0.6,
-   "treach": 1.0
-  },
-        "steppe_horde": {
-   "aggr": 1.4,
-   "cav": 1.4,
-   "mil": 1.0,
-   "peace": -0.6,
-   "treach": 0.6
-  },
-        "steppe_raider": {
-   "aggr": 0.6,
-   "cav": 1.4,
-   "peace": -0.4,
-   "raid": 1.3,
-   "treach": 0.8
-  },
-        "successor_remnant": {
-   "aggr": -0.4,
-   "defend": 0.8,
-   "depend": 0.8,
-   "venge": 0.6
-  },
-        "trade_republic": {
-   "fin": 1.0,
-   "merc": 1.3,
-   "peace": 0.7,
-   "raid": 0.3,
-   "trade": 1.3
-  },
-        "tribute_state": {
-   "aggr": 0.6,
-   "mass": 0.8,
-   "prie": 0.6,
-   "raid": 1.0
-  },
-    },
-    "caps": {
-  "ambition_div": 36,
-  "ambition_extra": 2,
-  "noise": 1.2,
-  "per_pair": 4,
-  "soft": 0.3,
-  "temperament_div": 44,
-  "temperament_extra": 2
- },
-    "compose": {
-  "ambition": 0.9,
-  "base_w": 0.6,
-  "era": 0.5,
-  "mood": 0.8,
-  "quirks": 0.25,
-  "temperament": 1.0
- },
-    "econ_words": [
-  "balanced",
-  "religious",
-  "trader",
-  "comfortable",
-  "bureaucrat",
-  "craftsman",
-  "sailor",
-  "fortified"
- ],
-    "era_turns": 60,
-    "eras": [
-        {
-   "filter": "rel:catholic",
-   "key": "crusade",
-   "line": "The call to the cross rings through Christendom.",
-   "name": "An Age of Crusade",
-   "vec": {
-    "aggr": 0.3,
-    "elite": 0.4,
-    "holy": 1.2
-   }
-  },
-        {
-   "filter": "rel:islam",
-   "key": "jihad",
-   "line": "Preachers rouse the faithful against the Franks.",
-   "name": "An Age of Jihad",
-   "vec": {
-    "aggr": 0.3,
-    "cav": 0.3,
-    "holy": 1.2
-   }
-  },
-        // Add your own rows in the same shape.
-    ],
-    "factions": {
-        "abbasids": {
-   "econ": "religious",
-   "label": "asc_abbasids",
-   "mil": "smith",
-   "partners": [
-    "ahmadilis",
-    "ayyubids",
-    "ghurids",
-    "uyunids"
-   ],
-   "rivals": [
-    "khuzestan"
-   ],
-   "tag": "steadfast",
-   "type": "prestige_caliphate"
-  },
-        "abenaki_communities": {
-   "econ": "comfortable",
-   "label": "asc_dlva_abenaki",
-   "mil": "mao",
-   "nohorse": true,
-   "partners": [],
-   "rivals": [],
-   "tag": "neutral",
-   "type": "community"
-  },
-        // Add your own rows in the same shape.
-    },
-    "faiths": {
-  "catholic": true,
-  "heretic": true,
-  "islam": true,
-  "orthodox": true,
-  "pagan": true,
-  "spirit": true,
-  "sun": true
- },
-    "hates": {},
-    "knobs": [
-  "aggr",
-  "holy",
-  "venge",
-  "oppo",
-  "peace",
-  "diplo",
-  "depend",
-  "defend",
-  "raid",
-  "treach",
-  "piety",
-  "trade",
-  "craft",
-  "comfort",
-  "bureau",
-  "naval",
-  "fort",
-  "cav",
-  "elite",
-  "mass",
-  "spy",
-  "assn",
-  "dipl",
-  "merc",
-  "prie",
-  "admi",
-  "mil",
-  "fin",
-  "cult",
-  "grow"
- ],
-    "moods": {
-  "bankrupt": {
-   "name": "bankrupt",
-   "vec": {
-    "elite": -0.6,
-    "fin": 1.0,
-    "mass": 0.6,
-    "peace": 0.8,
-    "raid": 0.6
-   }
-  },
-  "beleaguered": {
-   "name": "beset by enemies",
-   "vec": {
-    "defend": 0.8,
-    "diplo": 0.6,
-    "peace": 1.0
-   }
-  },
-  "excommunicated": {
-   "name": "under the ban of the Church",
-   "vec": {
-    "piety": -0.5,
-    "treach": 0.5,
-    "venge": 0.8
-   }
-  },
-  "expanding": {
-   "name": "drunk on conquest",
-   "vec": {
-    "aggr": 0.6,
-    "mil": 0.4,
-    "treach": 0.3
-   }
-  },
-  "humiliated": {
-   "name": "smarting from defeat",
-   "vec": {
-    "defend": 0.5,
-    "peace": 0.3,
-    "venge": 1.0
-   }
-  },
-  "rich": {
-   "name": "rich",
-   "vec": {
-    "aggr": 0.4,
-    "comfort": 0.4,
-    "elite": 0.6
-   }
-  },
-  "shrinking": {
-   "name": "losing ground",
-   "vec": {
-    "aggr": -0.6,
-    "defend": 0.8,
-    "depend": 0.8,
-    "peace": 0.8
-   }
-  },
-  "triumphant": {
-   "name": "flushed with victory",
-   "vec": {
-    "aggr": 0.8,
-    "oppo": 0.4,
-    "peace": -0.4
-   }
-  }
- },
-    "temperaments": {
-        "avenger": {
-   "name": "an avenger",
-   "vec": {
-    "aggr": 0.5,
-    "peace": -0.6,
-    "venge": 2.0
-   },
-   "w": {
-    "command": 0.6,
-    "dread": 0.4
-   }
-  },
-        "avenging_saint": {
-   "name": "a holy avenger",
-   "vec": {
-    "aggr": 0.4,
-    "holy": 1.0,
-    "venge": 1.2
-   },
-   "w": {
-    "dread": 0.4,
-    "piety": 0.7
-   }
-  },
-        // Add your own rows in the same shape.
-    },
-    "trait_levels": {
-        "AI_General_01": [
-   "AI_General_Command",
-   0
-  ],
-        "AI_General_02": [
-   "AI_General_Command",
-   1
-  ],
-        // Add your own rows in the same shape.
-    },
-    "traits": {
-        "AI_General_Authority": {
-   "rel": null,
-   "v": [
-    {
-     "aggr": -0.08,
-     "bureau": -0.15
-    },
-    {
-     "aggr": 0.08,
-     "bureau": 0.15
-    },
-    {
-     "aggr": 0.16,
-     "bureau": 0.3
-    },
-    {
-     "aggr": 0.24,
-     "bureau": 0.45
-    },
-    {
-     "aggr": 0.24,
-     "bureau": 0.45
     }
-   ]
-  },
-        "AI_General_Command": {
-   "rel": null,
-   "v": [
-    {
-     "aggr": 1.9,
-     "cav": 0.1,
-     "craft": 1.0,
-     "mil": 0.15,
-     "oppo": 0.1,
-     "raid": 0.1
-    },
-    {
-     "aggr": 3.0,
-     "cav": 0.2,
-     "craft": 1.5,
-     "mil": 0.3,
-     "oppo": 0.15,
-     "raid": 0.2
-    },
-    {
-     "aggr": 4.1,
-     "cav": 0.3,
-     "craft": 2.0,
-     "mil": 0.45,
-     "oppo": 0.2,
-     "raid": 0.3
-    },
-    {
-     "aggr": 5.2,
-     "cav": 0.4,
-     "craft": 2.5,
-     "mil": 0.6,
-     "oppo": 0.25,
-     "raid": 0.4
-    },
-    {
-     "aggr": 6.3,
-     "cav": 0.4,
-     "craft": 3.0,
-     "mil": 0.75,
-     "oppo": 0.3,
-     "raid": 0.4
+    // target: "rival" or "partner" picks one of the realm's own, "" none. aff: how much each type group likes it.
+    // hegemony, reconquest, revanche and survival are also taken up by events, so keep those four keys.
+    ambitions = {
+        balance_of_power = { name = "Keep any one power from rising", target = "", aff = { commune = 0.4, imperial = 0.2 }, vec = { diplo = 0.8, oppo = 0.6, spy = 0.6 } }
+        colonisation = { name = "Settle new lands", target = "", aff = { small = 0.2, steppe = 0.2 }, vec = { aggr = 0.3, grow = 1.3, mass = 0.4 } }
+        consolidation = { name = "Put the realm in order", target = "", aff = { small = 0.4, imperial = 0.3 }, vec = { bureau = 1.0, fin = 0.6, fort = 0.5, aggr = -0.4 } }
+        hegemony = { name = "Rule over every neighbour", target = "", aff = { imperial = 0.4, steppe = 0.3 }, vec = { aggr = 1.0, mil = 0.6, elite = 0.4 } }
+        holy_war = { name = "Drive back the unbelievers", target = "", aff = { crusading = 0.6, jihad = 0.6 }, vec = { holy = 1.6, aggr = 0.4, piety = 0.4 } }
+        humble_rival = { name = "Humble a rival", target = "rival", aff = { restive = 0.3, imperial = 0.2 }, vec = { aggr = 0.8, venge = 0.6 } }
+        independence = { name = "Answer to nobody", target = "", aff = { restive = 0.5, small = 0.2 }, vec = { defend = 0.6, fort = 0.6, depend = -0.8 } }
+        league = { name = "Bind a friend to the crown", target = "partner", aff = { small = 0.4, commune = 0.3 }, vec = { diplo = 1.2, peace = 0.4 } }
+        master_the_seas = { name = "Master the seas", target = "", aff = { sea = 0.8 }, vec = { naval = 1.4, trade = 0.6, admi = 0.6 } }
+        reconquest = { name = "Win back what was lost", target = "rival", aff = { crusading = 0.2 }, vec = { aggr = 0.7, venge = 1.0 } }
+        revanche = { name = "Be avenged on those who shamed the crown", target = "rival", aff = { restive = 0.3 }, vec = { venge = 1.4, treach = 0.4 } }
+        riches = { name = "Fill the treasury", target = "", aff = { sea = 0.6, commune = 0.4 }, vec = { trade = 1.2, fin = 0.8, peace = 0.5 } }
+        survival = { name = "Survive", target = "", aff = { small = 0.4 }, vec = { defend = 1.2, peace = 0.9, depend = 0.6 } }
     }
-   ]
-  },
-        // Add your own rows in the same shape.
-    },
-    "troop_words": [
-  "smith",
-  "mao",
-  "genghis",
-  "stalin",
-  "napoleon",
-  "henry",
-  "caesar",
-  "heinrich",
-  "subotai",
-  "richard",
-  "doge",
-  "robert",
-  "knud",
-  "roger",
-  "alfonso",
-  "wyvadslaw",
-  "vlad",
-  "saladin",
-  "tzar",
-  "arslan",
-  "tahar"
- ],
-    "type_groups": {
-  "commune": [
-   "communal_league",
-   "expanding_commune"
-  ],
-  "crusading": [
-   "papal_arbiter",
-   "crusader_state",
-   "reconquista_crown",
-   "baltic_crusader",
-   "golden_age_kingdom"
-  ],
-  "imperial": [
-   "imperial_overlord",
-   "embattled_empire",
-   "dynastic_empire",
-   "ascendant_monarchy"
-  ],
-  "jihad": [
-   "jihad_sultanate",
-   "reformist_caliphate",
-   "frontier_sultanate"
-  ],
-  "restive": [
-   "restive_vassal",
-   "opportunist"
-  ],
-  "sea": [
-   "maritime_republic",
-   "trade_republic",
-   "norman_sea_power"
-  ],
-  "small": [
-   "client_survivor",
-   "imperial_fief",
-   "successor_remnant",
-   "community",
-   "highland_defender",
-   "inward_realm",
-   "divided_realm"
-  ],
-  "steppe": [
-   "steppe_raider",
-   "steppe_horde",
-   "tribute_state",
-   "frontier_sultanate"
-  ]
- },
-    "type_keys": [
-  "ascendant_monarchy",
-  "baltic_crusader",
-  "client_survivor",
-  "communal_league",
-  "community",
-  "crusader_state",
-  "divided_realm",
-  "dynastic_empire",
-  "embattled_empire",
-  "expanding_commune",
-  "frontier_sultanate",
-  "golden_age_kingdom",
-  "highland_defender",
-  "imperial_fief",
-  "imperial_overlord",
-  "inward_realm",
-  "jihad_sultanate",
-  "maritime_republic",
-  "norman_sea_power",
-  "opportunist",
-  "papal_arbiter",
-  "prestige_caliphate",
-  "reconquista_crown",
-  "reformist_caliphate",
-  "restive_vassal",
-  "steppe_horde",
-  "steppe_raider",
-  "successor_remnant",
-  "trade_republic",
-  "tribute_state"
- ],
-    "type_switch": {
-  "ascendant_monarchy": "rises under an ambitious ruler, watching for weak neighbours",
-  "client_survivor": "is too weak to stand alone and looks for a protector",
-  "divided_realm": "falls into a succession crisis; its great lords go their own ways",
-  "embattled_empire": "is beset on all sides and turns to defend what remains",
-  "imperial_overlord": "has grown into an empire and means to rule its neighbours",
-  "jihad_sultanate": "proclaims a holy war",
-  "native": "recovers and returns to its old ways",
-  "reconquista_crown": "takes up the cross against its unbelieving neighbours",
-  "restive_vassal": "defies the Church and anyone who would rule it",
-  "steppe_horde": "has become a conquering horde",
-  "successor_remnant": "is breaking apart; what is left fights only to survive"
- },
+    // w: which of the ruler's qualities call for it (command, chivalry, dread, piety, authority, management, disloyal, young, old, sea, weak).
+    // The keys named in desired_type() below can also change the realm's type.
+    temperaments = {
+        avenger = { name = "an avenger", w = { command = 0.6, dread = 0.4 }, vec = { aggr = 0.5, peace = -0.6, venge = 2.0 } }
+        builder = { name = "a builder", w = { management = 0.7 }, vec = { craft = 1.0, grow = 0.8, bureau = 0.5, aggr = -0.4 } }
+        castellan = { name = "a keeper of castles", w = { old = 0.5, command = 0.2 }, vec = { fort = 1.4, defend = 1.0 } }
+        cautious = { name = "a cautious man", w = { old = 0.4, weak = 0.3 }, vec = { defend = 0.9, peace = 0.6, aggr = -0.6 } }
+        chivalric = { name = "a flower of chivalry", w = { chivalry = 1.0 }, vec = { elite = 0.9, treach = -0.8, holy = 0.4 } }
+        conqueror = { name = "a conqueror", w = { command = 1.0, authority = 0.4 }, vec = { aggr = 1.4, mil = 0.8, peace = -0.5 } }
+        crusader_king = { name = "a warrior of the faith", w = { command = 0.6, piety = 0.8 }, vec = { holy = 1.6, aggr = 0.5, elite = 0.4 } }
+        diplomat = { name = "a man of treaties", w = { authority = 0.4, management = 0.4 }, vec = { diplo = 1.4, dipl = 0.8, peace = 0.6 } }
+        expansionist = { name = "hungry for land", w = { command = 0.5, young = 0.4 }, vec = { aggr = 1.0, oppo = 0.8, grow = 0.4 } }
+        glory_seeker = { name = "a seeker of glory", w = { young = 0.8, command = 0.4 }, vec = { aggr = 0.9, elite = 0.8, defend = -0.4 } }
+        grand_strategist = { name = "a planner of long wars", w = { command = 0.8, management = 0.4 }, vec = { mil = 1.0, oppo = 0.6, spy = 0.5 } }
+        hothead = { name = "a hothead", w = { young = 1.0, disloyal = 0.3 }, vec = { aggr = 1.2, venge = 0.6, diplo = -0.6 } }
+        horse_lord = { name = "a man of the saddle", w = { command = 0.4 }, vec = { cav = 1.6, raid = 0.6 } }
+        merchant_prince = { name = "a friend of merchants", w = { management = 1.0 }, vec = { trade = 1.4, merc = 1.0, fin = 0.5 } }
+        miser = { name = "a miser", w = { management = 0.5, dread = 0.3 }, vec = { fin = 1.2, elite = -0.6, mass = 0.4 } }
+        pious_warrior = { name = "a pious warrior", w = { piety = 0.6, command = 0.4 }, vec = { holy = 0.9, piety = 0.9 } }
+        puppet = { name = "ruled by his council", w = { weak = 1.0, young = 0.4 }, vec = { depend = 0.8, aggr = -0.5, treach = 0.3 } }
+        schemer = { name = "a schemer", w = { dread = 0.6, disloyal = 0.5 }, vec = { spy = 1.2, assn = 1.0, treach = 1.0 } }
+        seafarer = { name = "a man of the sea", w = { sea = 0.6 }, vec = { naval = 1.4, trade = 0.5, admi = 0.6 } }
+        tyrant = { name = "a tyrant", w = { dread = 1.0, authority = 0.3 }, vec = { mass = 0.8, mil = 0.6, treach = 0.5, peace = -0.3 } }
+        weakling = { name = "a weak ruler", w = { weak = 1.2 }, vec = { aggr = -0.8, peace = 0.8, depend = 0.6 } }
+        zealot = { name = "a zealot", w = { piety = 1.0, dread = 0.3 }, vec = { holy = 1.4, prie = 1.2, diplo = -0.4 } }
+    }
+    // filter: "" for everyone, "rel:<religion>", or "type:<type group>".
+    eras = [
+        { key = "crusade", filter = "rel:catholic", name = "An Age of Crusade", line = "The call to the cross rings through Christendom.", vec = { aggr = 0.3, elite = 0.4, holy = 1.2 } }
+        { key = "jihad", filter = "rel:islam", name = "An Age of Jihad", line = "Preachers rouse the faithful against the Franks.", vec = { aggr = 0.3, cav = 0.3, holy = 1.2 } }
+        { key = "merchants", filter = "", name = "An Age of Merchants", line = "Fairs are full, roads are safe, and gold crosses every border.", vec = { trade = 0.8, peace = 0.4, fin = 0.4 } }
+        { key = "iron", filter = "", name = "An Age of Iron", line = "Every prince counts his spears before he counts his friends.", vec = { aggr = 0.6, mil = 0.5, diplo = -0.3 } }
+        { key = "kings", filter = "type:imperial", name = "An Age of Kings", line = "Great crowns grow greater, and small lords learn to kneel.", vec = { aggr = 0.4, bureau = 0.5, elite = 0.4 } }
+        { key = "peace", filter = "", name = "An Age of Peace", line = "Tired of war, the courts of the world send envoys instead of armies.", vec = { peace = 0.8, diplo = 0.6, craft = 0.4 } }
+        { key = "steppe", filter = "type:steppe", name = "An Age of Riders", line = "Dust on the eastern horizon: the riders are moving again.", vec = { aggr = 0.6, cav = 0.6, raid = 0.6 } }
+        { key = "sea", filter = "type:sea", name = "An Age of Sails", line = "Whoever holds the harbours holds the world.", vec = { naval = 0.8, trade = 0.5, admi = 0.4 } }
+    ]
+    era_turns = 60
+    // Descr_campaign_ai_db label for each type, for example steppe_horde = "my_horde_label". Without a row the realm keeps the label
+    // it started with and only its leanings change. The stock file has just "default", "catholic", "papal_faction" and "slave_faction".
+    type_labels = {}
+    base_vec = {
+        ascendant_monarchy  = { aggr = 0.4, bureau = 0.5, elite = 0.5, oppo = 0.9 },
+        baltic_crusader     = { aggr = 0.4, elite = 0.6, fort = 0.6, holy = 1.0 },
+        client_survivor     = { aggr = -0.6, defend = 0.8, depend = 1.2, peace = 0.9 },
+        communal_league     = { defend = 0.5, diplo = 0.9, fin = 0.5, mass = 0.6, trade = 0.8 },
+        community           = { aggr = -0.9, defend = 1.0, mass = 0.8, peace = 1.0 },
+        crusader_state      = { defend = 1.0, depend = 0.5, elite = 0.8, fort = 1.0, holy = 1.2 },
+        divided_realm       = { aggr = -0.4, defend = 0.5, peace = 0.6, treach = 0.4 },
+        dynastic_empire     = { bureau = 0.7, defend = 0.7, diplo = 0.6, elite = 0.5 },
+        embattled_empire    = { bureau = 0.8, defend = 1.0, diplo = 0.5, fort = 0.6, peace = 0.7 },
+        expanding_commune   = { aggr = 0.4, fin = 0.5, mass = 0.5, oppo = 0.5, trade = 0.8 },
+        frontier_sultanate  = { cav = 1.0, holy = 0.7, oppo = 0.5, raid = 0.8 },
+        golden_age_kingdom  = { aggr = 0.5, craft = 0.7, grow = 0.6, holy = 0.5 },
+        highland_defender   = { aggr = -0.4, defend = 1.3, fort = 1.0, mass = 0.6 },
+        imperial_fief       = { depend = 0.9, diplo = 0.6, elite = 0.4, peace = 0.5 },
+        imperial_overlord   = { aggr = 0.4, bureau = 1.0, dipl = 0.8, diplo = 0.4, elite = 0.6 },
+        inward_realm        = { aggr = -0.8, defend = 0.7, grow = 0.6, peace = 1.0 },
+        jihad_sultanate     = { aggr = 0.7, cav = 0.8, holy = 1.1, mil = 0.6 },
+        maritime_republic   = { admi = 1.2, fin = 1.0, merc = 1.2, naval = 1.3, peace = 0.4, raid = 0.6, trade = 1.3 },
+        norman_sea_power    = { admi = 0.8, elite = 0.6, naval = 1.0, oppo = 0.8, trade = 0.6 },
+        opportunist         = { oppo = 1.3, spy = 0.5, treach = 0.6 },
+        papal_arbiter       = { diplo = 1.0, holy = 0.4, peace = 0.5, piety = 1.2, prie = 1.5 },
+        prestige_caliphate  = { bureau = 0.6, diplo = 1.0, peace = 0.6, piety = 0.8 },
+        reconquista_crown   = { aggr = 0.5, elite = 0.6, holy = 1.0, mil = 0.5, piety = 0.5 },
+        reformist_caliphate = { aggr = 0.5, holy = 1.3, piety = 0.8, prie = 0.8 },
+        restive_vassal      = { oppo = 1.0, spy = 0.6, treach = 1.0 },
+        steppe_horde        = { aggr = 1.4, cav = 1.4, mil = 1.0, peace = -0.6, treach = 0.6 },
+        steppe_raider       = { aggr = 0.6, cav = 1.4, peace = -0.4, raid = 1.3, treach = 0.8 },
+        successor_remnant   = { aggr = -0.4, defend = 0.8, depend = 0.8, venge = 0.6 },
+        trade_republic      = { fin = 1.0, merc = 1.3, peace = 0.7, raid = 0.3, trade = 1.3 },
+        tribute_state       = { aggr = 0.6, mass = 0.8, prie = 0.6, raid = 1.0 },
+    }
+    type_groups = {
+        commune   = ["communal_league", "expanding_commune"],
+        crusading = ["papal_arbiter", "crusader_state", "reconquista_crown", "baltic_crusader", "golden_age_kingdom"],
+        imperial  = ["imperial_overlord", "embattled_empire", "dynastic_empire", "ascendant_monarchy"],
+        jihad     = ["jihad_sultanate", "reformist_caliphate", "frontier_sultanate"],
+        restive   = ["restive_vassal", "opportunist"],
+        sea       = ["maritime_republic", "trade_republic", "norman_sea_power"],
+        small     = ["client_survivor", "imperial_fief", "successor_remnant", "community", "highland_defender", "inward_realm", "divided_realm"],
+        steppe    = ["steppe_raider", "steppe_horde", "tribute_state", "frontier_sultanate"],
+    }
+    // What the notice says when a realm changes type ("native" = back to its own).
+    type_switch = {
+        ascendant_monarchy = "rises under an ambitious ruler, watching for weak neighbours",
+        client_survivor    = "is too weak to stand alone and looks for a protector",
+        divided_realm      = "falls into a succession crisis; its great lords go their own ways",
+        embattled_empire   = "is beset on all sides and turns to defend what remains",
+        imperial_overlord  = "has grown into an empire and means to rule its neighbours",
+        jihad_sultanate    = "proclaims a holy war",
+        native             = "recovers and returns to its old ways",
+        reconquista_crown  = "takes up the cross against its unbelieving neighbours",
+        restive_vassal     = "defies the Church and anyone who would rule it",
+        steppe_horde       = "has become a conquering horde",
+        successor_remnant  = "is breaking apart; what is left fights only to survive",
+    }
+    moods = {
+        bankrupt       = { name = "bankrupt", vec = { elite = -0.6, fin = 1.0, mass = 0.6, peace = 0.8, raid = 0.6 } },
+        beleaguered    = { name = "beset by enemies", vec = { defend = 0.8, diplo = 0.6, peace = 1.0 } },
+        excommunicated = { name = "under the ban of the Church", vec = { piety = -0.5, treach = 0.5, venge = 0.8 } },
+        expanding      = { name = "drunk on conquest", vec = { aggr = 0.6, mil = 0.4, treach = 0.3 } },
+        humiliated     = { name = "smarting from defeat", vec = { defend = 0.5, peace = 0.3, venge = 1.0 } },
+        rich           = { name = "rich", vec = { aggr = 0.4, comfort = 0.4, elite = 0.6 } },
+        shrinking      = { name = "losing ground", vec = { aggr = -0.6, defend = 0.8, depend = 0.8, peace = 0.8 } },
+        triumphant     = { name = "flushed with victory", vec = { aggr = 0.8, oppo = 0.4, peace = -0.4 } },
+    }
+    faiths = { catholic = true, orthodox = true, islam = true, pagan = true, heretic = true }
+    caps = { ambition_div = 36, ambition_extra = 2, noise = 1.2, per_pair = 4, soft = 0.3, temperament_div = 44, temperament_extra = 2 }
+    compose = { ambition = 0.9, base_w = 0.6, era = 0.5, mood = 0.8, quirks = 0.25, temperament = 1.0 }
+    knobs = [
+        "aggr", "holy", "venge", "oppo", "peace", "diplo", "depend", "defend", "raid", "treach", "piety", "trade", "craft", "comfort", "bureau",
+        "naval", "fort", "cav", "elite", "mass", "spy", "assn", "dipl", "merc", "prie", "admi", "mil", "fin", "cult", "grow"
+    ]
+    type_keys = [
+        "ascendant_monarchy", "baltic_crusader", "client_survivor", "communal_league", "community", "crusader_state", "divided_realm",
+        "dynastic_empire", "embattled_empire", "expanding_commune", "frontier_sultanate", "golden_age_kingdom", "highland_defender", "imperial_fief",
+        "imperial_overlord", "inward_realm", "jihad_sultanate", "maritime_republic", "norman_sea_power", "opportunist", "papal_arbiter",
+        "prestige_caliphate", "reconquista_crown", "reformist_caliphate", "restive_vassal", "steppe_horde", "steppe_raider", "successor_remnant",
+        "trade_republic", "tribute_state"
+    ]
+    // The order of descr_ai_personality's economic words, and every troop word.
+    econ_words = ["balanced", "religious", "trader", "comfortable", "bureaucrat", "craftsman", "sailor", "fortified"]
+    troop_words = [
+        "smith", "mao", "genghis", "stalin", "napoleon", "henry", "caesar", "heinrich", "subotai", "richard", "doge", "robert", "knud", "roger",
+        "alfonso", "wyvadslaw", "vlad", "saladin", "tzar", "arslan", "tahar"
+    ]
+    trait_levels = {}
+    traits = {}      // filled from TRAITS and RETINUE below
+    ancs = {}
 }
+// Rome: Total War realms, used instead of the list above when the script runs on REX.
+local ROME_FACTIONS = {
+    romans_julii  = { type = "ascendant_monarchy", tag = "neutral", econ = "balanced", mil = "smith", partners = ["romans_brutii", "romans_scipii"], rivals = ["gauls"] }
+    romans_brutii = { type = "ascendant_monarchy", tag = "neutral", econ = "balanced", mil = "smith", partners = ["romans_julii", "romans_scipii"], rivals = ["greek_cities", "macedon"] }
+    romans_scipii = { type = "norman_sea_power", tag = "neutral", econ = "balanced", mil = "smith", partners = ["romans_julii", "romans_brutii"], rivals = ["carthage"] }
+    carthage      = { type = "maritime_republic", tag = "neutral", econ = "balanced", mil = "smith", partners = ["numidia"], rivals = ["romans_scipii"] }
+    gauls         = { type = "highland_defender", tag = "neutral", econ = "balanced", mil = "smith", partners = ["britons"], rivals = ["romans_julii"] }
+    britons       = { type = "inward_realm", tag = "neutral", econ = "balanced", mil = "smith", partners = ["gauls"], rivals = ["germans"] }
+    germans       = { type = "opportunist", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["gauls", "britons"] }
+    greek_cities  = { type = "communal_league", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["macedon"] }
+    macedon       = { type = "ascendant_monarchy", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["greek_cities", "thrace"] }
+    seleucid      = { type = "embattled_empire", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["egypt", "parthia"] }
+    egypt         = { type = "dynastic_empire", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["seleucid"] }
+    parthia       = { type = "steppe_raider", tag = "neutral", econ = "balanced", mil = "smith", partners = ["pontus"], rivals = ["seleucid", "armenia"] }
+    armenia       = { type = "client_survivor", tag = "neutral", econ = "balanced", mil = "smith", partners = ["pontus"], rivals = ["parthia", "seleucid"] }
+    pontus        = { type = "opportunist", tag = "neutral", econ = "balanced", mil = "smith", partners = ["armenia"], rivals = ["seleucid"] }
+    dacia         = { type = "highland_defender", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["thrace", "scythia"] }
+    thrace        = { type = "opportunist", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["macedon", "dacia"] }
+    scythia       = { type = "steppe_raider", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["thrace", "dacia"] }
+    numidia       = { type = "client_survivor", tag = "neutral", econ = "balanced", mil = "smith", partners = ["carthage"], rivals = [] }
+    spain         = { type = "highland_defender", tag = "neutral", econ = "balanced", mil = "smith", partners = [], rivals = ["carthage"] }
+}
+if (ROME) DATA.factions = ROME_FACTIONS
 
+// export_descr_character_traits trait = [levels, leanings for each level he has].
+local TRAITS = {
+    GoodCommander      = [5, { aggr = 0.15, mil = 0.1 }],
+    BadCommander       = [4, { aggr = -0.15, defend = 0.1 }],
+    GoodAttacker       = [5, { aggr = 0.15, oppo = 0.05 }],
+    GoodDefender       = [5, { defend = 0.15, fort = 0.1 }],
+    GoodSiegeAttacker  = [4, { aggr = 0.1, craft = 0.05 }],
+    GoodCavalryGeneral = [3, { cav = 0.3 }],
+    Brave              = [5, { aggr = 0.1, elite = 0.05 }],
+    Coward             = [4, { aggr = -0.2, peace = 0.15 }],
+    Berserker          = [3, { aggr = 0.3, peace = -0.2 }],
+    Bloodthirsty       = [3, { aggr = 0.25, treach = 0.1 }],
+    Anger              = [3, { venge = 0.3, diplo = -0.15 }],
+    Despoiler          = [3, { raid = 0.4 }],
+    Slothful           = [4, { aggr = -0.15, comfort = 0.15 }],
+    Energetic          = [4, { aggr = 0.1, bureau = 0.05 }],
+    PublicFaith        = [4, { piety = 0.15, holy = 0.1 }],
+    PublicAtheism      = [4, { piety = -0.15, prie = -0.1 }],
+    ReligiousActivity  = [4, { piety = 0.1, prie = 0.1 }],
+    CrusaderHistory    = [3, { holy = 0.3 }],
+    JihadHistory       = [3, { holy = 0.3 }],
+    GoodAdministrator  = [3, { bureau = 0.2, fin = 0.1 }],
+    BadAdministrator   = [3, { bureau = -0.2 }],
+    GoodTaxman         = [3, { fin = 0.2 }],
+    GoodTrader         = [3, { trade = 0.25, merc = 0.1 }],
+    GoodBuilder        = [3, { craft = 0.2, grow = 0.1 }],
+    GoodFarmer         = [3, { grow = 0.25 }],
+    Austere            = [3, { fin = 0.15, comfort = -0.2 }],
+    ExpensiveTastes    = [3, { comfort = 0.25, fin = -0.1 }],
+    Generous           = [3, { diplo = 0.15, comfort = 0.1 }],
+    Miserly            = [3, { fin = 0.25, elite = -0.1 }],
+    Embezzler          = [3, { fin = -0.15, treach = 0.1 }],
+    Corrupt            = [3, { treach = 0.15 }],
+    Liar               = [4, { treach = 0.15 }],
+    Disloyal           = [4, { treach = 0.15 }],
+    Loyal              = [4, { treach = -0.15 }],
+    Just               = [3, { treach = -0.15, peace = 0.1 }],
+    Unjust             = [3, { treach = 0.15 }],
+    HarshRuler         = [3, { mass = 0.15, mil = 0.1 }],
+    KindRuler          = [3, { peace = 0.15, grow = 0.1 }],
+    Authoritarian      = [3, { bureau = 0.15, diplo = -0.1 }],
+    Paranoia           = [4, { spy = 0.15, defend = 0.1 }],
+    SpyMaster          = [3, { spy = 0.3 }],
+    AssassinMaster     = [3, { assn = 0.3 }],
+    Intelligent        = [3, { diplo = 0.1, bureau = 0.1 }],
+    Insane             = [3, { treach = 0.3, aggr = 0.2 }],
+    StrategyDread      = [5, { mass = 0.1, treach = 0.05 }],
+    StrategyChivalry   = [5, { elite = 0.1, treach = -0.05 }],
+    BattleDread        = [5, { aggr = 0.05, mass = 0.05 }],
+    BattleChivalry     = [5, { elite = 0.1 }],
+}
+// export_descr_ancillaries record = leanings.
+local RETINUE = {
+    knight_crusader    = { holy = 0.4 },
+    knight_templar     = { holy = 0.4, elite = 0.2 },
+    knight_stjohn      = { holy = 0.3, defend = 0.2 },
+    knight_santiago    = { holy = 0.4 },
+    knight_teutonic    = { holy = 0.4, aggr = 0.1 },
+    knight_dread       = { aggr = 0.3 },
+    knight_chivalrous  = { elite = 0.3 },
+    master_of_horse    = { cav = 0.4 },
+    master_of_archers  = { defend = 0.2 },
+    siege_engineer     = { aggr = 0.2, craft = 0.2 },
+    architect          = { craft = 0.4 },
+    master_mason       = { craft = 0.4 },
+    merchant_clerk     = { trade = 0.3 },
+    treasurer          = { fin = 0.4 },
+    tax_farmer         = { fin = 0.3 },
+    spymaster          = { spy = 0.5 },
+    poisoner           = { assn = 0.4 },
+    priest             = { piety = 0.2 },
+    zealous_disciple   = { piety = 0.4, holy = 0.3 },
+    mercenary_captain  = { mil = 0.3 },
+    naval_navigator    = { naval = 0.4 },
+    foreign_dignitary  = { diplo = 0.4 },
+    peter_the_hermit   = { holy = 0.6 },
+}
+foreach (k, t in TRAITS) {
+    local v = []
+    for (local n = 1; n <= t[0]; n++) v.append(t[1].map(@(x) x * n))
+    DATA.traits[k] <- { rel = null, v = v }
+}
+foreach (k, v in RETINUE) DATA.ancs[k] <- { rel = null, v = v }
+// The stock Hates and Fears traits (Hatesengland, Fearsislam) turn a ruler against that realm or faith, or make him wary of it.
+foreach (nm, _ in DATA.factions) {
+    local t = nm == "aztecs" ? "aztec" : nm
+    DATA.traits["Hates" + t] <- { rel = { kind = "hate", targets = [nm], faiths = [], s = [0.7, 1.4, 2.1] }, v = [{}, {}, {}] }
+    DATA.traits["Fears" + t] <- { rel = { kind = "fear", targets = [nm], faiths = [], s = [0.7, 1.4, 2.1] }, v = [{}, {}, {}] }
+}
+foreach (fa, _ in DATA.faiths) {
+    DATA.traits["Hates" + fa] <- { rel = { kind = "hate", targets = [], faiths = [fa], s = [0.5, 1.0, 1.5] }, v = [{}, {}, {}] }
+    DATA.traits["Fears" + fa] <- { rel = { kind = "fear", targets = [], faiths = [fa], s = [0.5, 1.0, 1.5] }, v = [{}, {}, {}] }
+}
 local K = DATA.knobs
 local ECON = DATA.econ_words
 local RANKS = ["loyal", "steadfast", "neutral", "opportunist", "treacherous"]
@@ -832,7 +484,7 @@ local function faction_by_id(i) {
     local k = i.tostring()
     return k in fidx.byId ? fidx.byId[k] : null
 }
-local function is_dlva() { return faction_by_name("zengids_mosul") != null }
+local function has_realms() { foreach (n, _ in DATA.factions) if (faction_by_name(n) != null) return true; return false }
 local function is_player(f) { return truthy(get(f, "isPlayerControlled")) }
 local function alive(f) { try { return ::dlvaGame.isAlive(f) } catch (e) { local s = get(f, "status"); return s == null || s == 0 } }
 local function player() {
@@ -855,8 +507,7 @@ local function religion_name(f) {
 // faith families. A sect or kindred church counts as its parent faith wherever the script compares
 // two realms' faiths, matches rel:<faith> eras, keys Hates/Fears-faith quirks or picks the jihad and
 // crusade switches. Logs still show the raw religion.
-local FAITH_FAMILY = { shia = "islam", ibadi = "islam", oriental = "orthodox", tengriism = "pagan", african = "pagan",
-                       hinduism = "dharmic", buddhism = "dharmic" }
+local FAITH_FAMILY = {}      // for example { shia = "islam", lollard = "catholic" }
 local function faith_family(r) {
     if (r == null) return null
     local k = r.tostring()
@@ -1155,7 +806,7 @@ local function compose(f) {
     if (s.q != null) vadd(v, s.q.vec, c.quirks)
     s.moods <- moods_of(f, s)
     foreach (m in s.moods) vadd(v, DATA.moods[m].vec, c.mood)
-    if (no_horses(info) && v.cav > 0) v.cav = 0.0   // no horses in the Americas in 1180
+    if (no_horses(info) && v.cav > 0) v.cav = 0.0   // no horses in the Americas yet
     s.v <- v
     return v
 }
@@ -1307,10 +958,16 @@ local function desired_type(f, s, why) {
     if (truthy(get(f, "isExcommunicated")) && rel == "catholic" && native != "papal_arbiter") return "restive_vassal"
     return native
 }
-local function set_label(f, label) {
-    if (ROME) return false          // Rome has no campaign-AI labels: the personas set in aiTurn carry the type
-    try { f.aiLabel = label; return true } catch (e) { warn_once("lbl", "aiLabel cannot be written: " + e) }
-    return false
+// The realm's campaign-AI label follows its type where the data names one; "" goes back to the label it started with.
+// Rome has no labels: there the leanings and personas carry the type.
+local function set_label(f, type) {
+    if (ROME) return
+    local nm = fname(f), s = rg.st[nm]
+    try {
+        if (!("label0" in s)) s.label0 <- f.aiLabel
+        local want = type in DATA.type_labels ? DATA.type_labels[type] : s.label0
+        if (want != null && want != "" && f.aiLabel != want) f.aiLabel = want
+    } catch (e) { warn_once("lbl", "aiLabel cannot be written: " + e) }
 }
 local function maybe_switch_type(f, why) {
     local nm = fname(f), s = rg.st[nm], info = DATA.factions[nm], now = turn_now()
@@ -1318,7 +975,7 @@ local function maybe_switch_type(f, why) {
     if (why != "new leader" && ("type_turn" in s) && now - s.type_turn < 20) return false
     local want = desired_type(f, s, why), cur = cur_type(nm)
     if (want == cur) return false
-    if (!set_label(f, want == info.type ? info.label : "asc_type_" + want)) return false
+    set_label(f, want == info.type ? "" : want)
     s.type <- want
     s.type_turn <- now
     counter_set("dlva6_ty_" + nm, index_of(DATA.type_keys, want) + 1)
@@ -1403,11 +1060,10 @@ local function load_state(f) {
     if (ty > 0 && ty <= DATA.type_keys.len()) {
         s.type <- DATA.type_keys[ty - 1]
         s.type_turn <- counter_get("dlva6_tt_" + nm) - 1
-        local info = DATA.factions[nm]
-        set_label(f, s.type == info.type ? info.label : "asc_type_" + s.type)
     }
     s.q = leader_traits(f)
     rg.st[nm] <- s
+    if ("type" in s) set_label(f, s.type == DATA.factions[nm].type ? "" : s.type)
     return true
 }
 
@@ -1478,7 +1134,7 @@ local function init_body() {
 // one guarded entry point. The module is required during the first campaignMapLoaded, after that
 // event has fired, so it must also start itself at load (see the bottom of this file).
 local function init() {
-    if (rg.ready || ("initing" in rg) || !is_dlva()) return
+    if (rg.ready || ("initing" in rg) || !has_realms()) return
     rg.initing <- true
     try { init_body() } catch (err) { rg.ready = false; rg_log("init failed: " + err) }
     rg.rawdelete("initing")

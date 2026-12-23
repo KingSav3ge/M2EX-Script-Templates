@@ -1,0 +1,114 @@
+;==============================================================================
+; The form of rule in a settlement, placed by settlement_rule_types.nut.
+; Paste both chains into data/export_descr_buildings.txt, and add  script_placed  to the hidden_resources line at its top.
+; No region carries that resource, so nobody can build these by hand: only the script places them.
+; Give a level extra levies with recruit_pool lines, for example under admin_native.
+;==============================================================================
+building dlva_admin
+{
+    levels admin_native admin_settlers admin_governor 
+    {
+        admin_native city requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                law_bonus bonus 1
+                happiness_bonus bonus 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+        admin_settlers city requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                population_growth_bonus bonus 1
+                farming_level 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+        admin_governor city requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                law_bonus bonus 2
+                trade_base_income_bonus bonus 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+    }
+    plugins 
+    {
+    }
+}
+building dlva_admin_castle
+{
+    levels admin_native_c admin_settlers_c admin_governor_c 
+    {
+        admin_native_c castle requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                law_bonus bonus 1
+                happiness_bonus bonus 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+        admin_settlers_c castle requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                population_growth_bonus bonus 1
+                farming_level 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+        admin_governor_c castle requires factions { northern_european, middle_eastern, eastern_european, greek, southern_european, mesoamerican, }  and hidden_resource script_placed
+        {
+            capability
+            {
+                law_bonus bonus 2
+                trade_base_income_bonus bonus 1
+            }
+            material wooden
+            construction  1 
+            cost  100 
+            settlement_min village
+            upgrades
+            {
+            }
+        }
+    }
+    plugins 
+    {
+    }
+}

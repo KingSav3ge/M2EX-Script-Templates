@@ -6,7 +6,7 @@
 // UnitType.displayName during the human turn and restoring on unload.
 //
 // SETTINGS
-//   LN table faction -> {unit type: display name}. Never write UnitType.name (that is the EDU key the
+//   LN table faction -> {unit dictionary name: local name}, SHOW_COMMON. Never write UnitType.name (that is the EDU key the
 //   save stores; renaming it broke save loading).
 //
 // local unit names - shows every unit under the PLAYER faction's own name,
@@ -21,14 +21,51 @@
 // their own records and text entries and are not touched here.
 //
 // Pattern copied from the engine's shipped modules/recruit_order.nut.
-// Log lines start with "[DLVA-NAMES]".
+// Log lines start with "[UNIT-NAMES]".
 // ============================================================================
-local PREFIX = "[DLVA-NAMES] "
+local PREFIX = "[UNIT-NAMES] "
 local function ln_log(m) { println(PREFIX + m) }
 
+// faction -> { unit dictionary name (export_descr_unit "dictionary" line) = name in that realm's own tongue }.
+// The common name follows in brackets by itself; set SHOW_COMMON = false for the local name alone.
+local SHOW_COMMON = true
 local LN = {
-    "abbasids": { "Arab_Cavalry": "Fursan al-'Arab (Arab Cavalry)", "Desert_Archers": "Rumat al-Badiya (Desert Archers)", "Desert_Cavalry": "Khayyala al-Badiya (Desert Cavalry)", "Dismounted_Arab_Cavalry": "Rajjala al-'Arab (Arab Infantry)", "Dismounted_Ghulams": "Ghilman Mushat (Dismounted Ghulams)", "Ghulams": "Ghilman al-Khalifa (Ghulams)", "Hashishim": "Fida'iyyun (Hashashim)", "Kurdish_Javelinmen": "Akrad Zarraqun (Kurdish Javelinmen)", "ME_Archer_Militia": "Rumat al-Ahdath (Archer Militia)", "ME_Ballista": "Qaws al-Ziyar (Ballista)", "ME_Bodyguard": "Hashiyat al-Khalifa (Bodyguard)", "ME_Bombard": "Midfa' Kabir (Bombard)", "ME_Cannon": "Midfa' (Cannon)", "ME_Catapult": "'Arrada (Catapult)", "ME_Grand_Bombard": "Midfa' Kabir (Grand Bombard)", "ME_Halberd_Militia": "Ahdath bil-Hirab (Halberd Militia)", "ME_Mangonel": "'Arrada (Mangonel)", "ME_Peasant_Archers": "Rumat al-Qura (Peasant Archers)", "ME_Peasants": "Fallahun (Peasants)", "ME_Spear_Militia": "Rimah al-Ahdath (Spear Militia)", "ME_Trebuchet": "Manjaniq (Trebuchet)", "Mamluk_Archers": "Rumat al-Mamalik (Mamluk Archers)", "Mamluks": "Mamalik (Mamluks)", "Muslim_Swordsmen": "Mubarizun (Muslim Swordsmen)", "Naffatun": "Naffatun (Naffatun)", "Saracen_Militia": "'Ayyarun Baghdad (Saracen Militia)", "Tabardariyya": "Tabardariyya (Tabardariyya)" },
-    "abenaki_communities": { "Aztec_Bodyguard": "Sachem's Guard (Bodyguard)", "DLVA_Americas_Bowmen": "Abenaki Bowmen (Bowmen)", "DLVA_Americas_Dart_Throwers": "Abenaki Dart Throwers (Dart Throwers)", "DLVA_Americas_Levy": "Abenaki Levy (Village Levy)", "DLVA_Americas_Spearmen": "Abenaki Spearmen (Spear Warriors)", "DLVA_Americas_Veterans": "Abenaki Veterans (Veteran Warriors)", "DLVA_Americas_Warriors": "Abenaki Club Warriors (Club Warriors)" , "DLVA_Reg_Chichimec_Spearmen": "Forest Spearmen (Spear Warriors)", "DLVA_Reg_Holkan_Spearmen": "Palisade Defenders (Spear Warriors)", "DLVA_Reg_Island_Bowmen": "Woodland Bowmen (Bowmen)", "DLVA_Reg_Macana_Warriors": "Mourning War Party (Club Warriors)", "DLVA_Reg_Otomi_Warriors": "Longhouse Veterans (Veteran Warriors)", },
+    england = {
+        Town_Militia = "Fyrd",
+        Peasant_Archers = "Bowmen of the Shire",
+        Longbowmen = "Longbowmen",
+        Billmen = "Bylmen"
+    },
+    france = {
+        Town_Militia = "Gueteurs de la Ville",
+        Peasant_Archers = "Archers des Communes",
+        Crossbowmen = "Arbaletriers",
+        Mailed_Knights = "Chevaliers",
+        Sergeant_Spearmen = "Sergents a Pied"
+    },
+    hre = {
+        Town_Militia = "Stadtwache",
+        Peasant_Crossbowmen = "Bauernarmbruster",
+        Mailed_Knights = "Ritter",
+        Sergeant_Spearmen = "Spiessknechte"
+    },
+    spain = {
+        Town_Militia = "Milicia Concejil",
+        Peasant_Crossbowmen = "Ballesteros",
+        Javelinmen = "Dardejeros",
+        Mailed_Knights = "Caballeros"
+    },
+    byzantium = {
+        Byzantine_Spearmen = "Kontaratoi",
+        Trebizond_Archers = "Toxotai",
+        Varangian_Guard = "Varangoi",
+        Byzantine_Cavalry = "Hippotoxotai"
+    },
+    turks = {
+        ME_Spear_Militia = "Mizrakli",
+        Turkish_Archers = "Okcular",
+        Turkomans = "Turkmen Akincilar"
+    },
     // Add your own rows in the same shape.
 }
 
@@ -62,17 +99,6 @@ local function ln_player() {
 }
 
 // Only act inside your own mod: the file may sit in the game-wide script folder.
-local function ln_is_dlva() {
-    local c = ln_campaign()
-    if (c == null) return false
-    try { if (c.factionByName("zengids_mosul") != null) return true } catch (e) {}
-    try {
-        local n = ::game.factionCount()
-        for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null && f.name == "zengids_mosul") return true }
-    } catch (e) {}
-    return false
-}
-
 local function ln_restore() {
     foreach (i, v in ln_real) {
         try { local t = ::units.at(i); if (t != null) t.displayName = v } catch (e) {}
@@ -97,7 +123,7 @@ local function ln_apply(fname) {
         if (d == null || !(d in map)) continue
         try {
             if (!(i in ln_real)) ln_real[i] <- t.displayName
-            t.displayName = map[d]
+            t.displayName = map[d] + (SHOW_COMMON ? " (" + ln_real[i] + ")" : "")
             done++
         } catch (e) { ln_log("type " + i + ": " + e) }
     }
@@ -106,7 +132,7 @@ local function ln_apply(fname) {
 }
 
 local function ln_apply_player() {
-    if (!ln_is_dlva()) { ln_log("not a DLVA campaign, or no campaign open; local names off"); return }
+    if (ln_campaign() == null) return
     local f = ln_player()
     if (f == null) { ln_log("player faction not found; local names off"); return }
     ln_apply(ln_faction_name(f))

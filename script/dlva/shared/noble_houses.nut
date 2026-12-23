@@ -13,23 +13,8 @@
 //   All the data is in the MODDER DATA block: HOUSES (house key -> trait name and display name),
 //   FACTION_HOUSE (faction -> house key at the start), LATER_HOUSES (a faction changes house in a year),
 //   DATED_COUNTERS (counter, year). The engine code below names no faction or house.
-//   For each house add a two-level trait to export_descr_character_traits.txt, before the first Trigger:
-//       Trait House_Capet
-//           Characters family
-//           Level House_Capet_1          ; House of Capet
-//               Threshold  1
-//               Effect Influence  1
-//           Level House_Capet_2          ; Ruling House of Capet
-//               Threshold  2
-//               Effect Influence  2
-//   and a trigger at the end of the file so sons inherit it:
-//       Trigger house_capet_heir
-//           WhenToTest CharacterComesOfAge
-//           Condition FatherTrait House_Capet >= 1
-//                 and Trait House_Capet < 1
-//           Affects House_Capet  1  Chance  100
-//   with the text keys (name, _desc, _effects_desc per level) in export_VnVs.txt. tools/build_from_table.py
-//   can write those blocks from a table.
+//   Each house needs a two-level trait, and a trigger so sons inherit it. Those of the houses below are ready to
+//   paste in data/script_traits (README there); copy one for each house you add.
 //   The examples are the ruling houses of the stock Medieval II 1080 campaign (imperial_campaign).
 //
 // NEEDS

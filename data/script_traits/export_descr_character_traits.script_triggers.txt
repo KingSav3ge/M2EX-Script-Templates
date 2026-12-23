@@ -1,0 +1,164 @@
+; Triggers for the climate and house traits. Paste into data/export_descr_character_traits.txt after the last trait.
+;------------------------------------------
+Trigger script_acclimatise_desert
+    WhenToTest CharacterTurnEnd
+
+    Condition Trait DLVA_Clime_Arid > 0
+
+    Affects DLVA_Acclim_Desert  1  Chance  20 
+;------------------------------------------
+Trigger script_acclimatise_steppe
+    WhenToTest CharacterTurnEnd
+
+    Condition Trait DLVA_Clime_Steppe > 0
+
+    Affects DLVA_Acclim_Steppe  1  Chance  20 
+;------------------------------------------
+Trigger script_acclimatise_cold
+    WhenToTest CharacterTurnEnd
+
+    Condition Trait DLVA_Clime_Cold > 0
+
+    Affects DLVA_Acclim_Cold  1  Chance  20 
+;------------------------------------------
+Trigger script_acclimatise_mountain
+    WhenToTest CharacterTurnEnd
+
+    Condition Trait DLVA_Clime_Mountain > 0
+
+    Affects DLVA_Acclim_Mountain  1  Chance  20 
+;------------------------------------------
+Trigger script_acclimatise_tropical
+    WhenToTest CharacterTurnEnd
+
+    Condition Trait DLVA_Clime_Tropical > 0
+
+    Affects DLVA_Acclim_Tropical  1  Chance  20 
+;------------------------------------------
+Trigger script_house_normandy_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Normandy >= 1
+          and Trait House_Normandy < 1
+
+    Affects House_Normandy  1  Chance  100 
+;------------------------------------------
+Trigger script_house_capet_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Capet >= 1
+          and Trait House_Capet < 1
+
+    Affects House_Capet  1  Chance  100 
+;------------------------------------------
+Trigger script_house_salian_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Salian >= 1
+          and Trait House_Salian < 1
+
+    Affects House_Salian  1  Chance  100 
+;------------------------------------------
+Trigger script_house_dunkeld_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Dunkeld >= 1
+          and Trait House_Dunkeld < 1
+
+    Affects House_Dunkeld  1  Chance  100 
+;------------------------------------------
+Trigger script_house_hauteville_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Hauteville >= 1
+          and Trait House_Hauteville < 1
+
+    Affects House_Hauteville  1  Chance  100 
+;------------------------------------------
+Trigger script_house_anjou_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Anjou >= 1
+          and Trait House_Anjou < 1
+
+    Affects House_Anjou  1  Chance  100 
+;------------------------------------------
+Trigger script_house_burgundy_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Burgundy >= 1
+          and Trait House_Burgundy < 1
+
+    Affects House_Burgundy  1  Chance  100 
+;------------------------------------------
+Trigger script_house_komnenos_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Komnenos >= 1
+          and Trait House_Komnenos < 1
+
+    Affects House_Komnenos  1  Chance  100 
+;------------------------------------------
+Trigger script_house_arpad_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Arpad >= 1
+          and Trait House_Arpad < 1
+
+    Affects House_Arpad  1  Chance  100 
+;------------------------------------------
+Trigger script_house_piast_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Piast >= 1
+          and Trait House_Piast < 1
+
+    Affects House_Piast  1  Chance  100 
+;------------------------------------------
+Trigger script_house_rurikid_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Rurikid >= 1
+          and Trait House_Rurikid < 1
+
+    Affects House_Rurikid  1  Chance  100 
+;------------------------------------------
+Trigger script_house_estridsen_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Estridsen >= 1
+          and Trait House_Estridsen < 1
+
+    Affects House_Estridsen  1  Chance  100 
+;------------------------------------------
+Trigger script_house_jimenez_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Jimenez >= 1
+          and Trait House_Jimenez < 1
+
+    Affects House_Jimenez  1  Chance  100 
+;------------------------------------------
+Trigger script_house_seljuk_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Seljuk >= 1
+          and Trait House_Seljuk < 1
+
+    Affects House_Seljuk  1  Chance  100 
+;------------------------------------------
+Trigger script_house_fatimid_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Fatimid >= 1
+          and Trait House_Fatimid < 1
+
+    Affects House_Fatimid  1  Chance  100 
+;------------------------------------------
+Trigger script_house_almoravid_heir
+    WhenToTest CharacterComesOfAge
+
+    Condition FatherTrait House_Almoravid >= 1
+          and Trait House_Almoravid < 1
+
+    Affects House_Almoravid  1  Chance  100 

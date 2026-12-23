@@ -6,6 +6,8 @@
 // only has Pope/crusade for catholic and jihad for islam), elected councils voting by priest piety,
 // and a Faiths screen.
 //
+// Its traits are ready to paste: data/script_traits (README there).
+//
 // SETTINGS
 //   Faith list, leader seats, holy cities, council names, trait names, timers. Event counter
 //   dlva_holy_war_<faith> is set while a war runs (EDB recruit pools can read it).

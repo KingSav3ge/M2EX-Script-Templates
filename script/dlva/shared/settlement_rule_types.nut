@@ -7,6 +7,7 @@
 //
 // SETTINGS
 //   Building chain/level names (dlva_admin, dlva_admin_castle), effects in EDB, the choice rule.
+//   The two chains are ready to paste: data/province_rule (README there).
 //
 // NEEDS
 //   ::dlvaGame (dlva/game_core.nut)

@@ -24,7 +24,7 @@
 //             is split for good and the rising rules its towns as a realm of its own.
 //   Limits:   at most CFG.maxActive risings in the world and one new one a quarter.
 //             Switch: Options page, "Civil wars" (::dlvaOptionOn("civil_wars")).
-// Console: sq ::dlva_pretender_status()   sq ::dlva_pretender_force("byzantine_empire")
+// Console: sq ::dlva_pretender_status()   sq ::dlva_pretender_force("byzantium")
 // Log lines start with "[PRETENDER]". State: ::persistent via ::dlvaInc.store("pretenders").
 //
 // NEEDS
@@ -53,14 +53,14 @@ local CFG = {
     loyaltyBought = 3,
     purse = 4000
 }
-// Dormant slots by faith of the realm that splits. Each is used only while dead, by one
-// rising at a time. "until" = last year a slot may be borrowed (later stories claim it).
+// Dormant factions a rising may borrow, by the faith of the realm that splits: [faction, last year it may be borrowed].
+// Each is used only while it is dead (no towns, no characters), by one rising at a time. "normans" and "saxons" are in the
+// stock descr_sm_factions but not in the grand campaign: add them to your descr_strat as dead_until_resurrected. The
+// Timurids and Mongols come by themselves later, so their slots close before they arrive. Rome: key by belief or culture.
 local SLOTS = {
-    catholic = [["barons_alliance", 9999], ["haiti", 1700], ["north_america_colony", 1430], ["west_indies_colony", 1430],
-                ["new_granada", 1430], ["brazil_colony", 1430], ["peru", 1430], ["new_spain", 1430]],
-    orthodox = [["moscow", 9999], ["russia", 9999]],
-    islam = [["karaman", 9999], ["timurids", 9999]],
-    shia = [["karaman", 9999], ["timurids", 9999]]
+    catholic = [["normans", 9999], ["saxons", 9999]],
+    orthodox = [["saxons", 9999]],
+    islam = [["mongols", 1180], ["timurids", 1330]],
 }
 local SLOTSET = {}
 foreach (k, l in SLOTS) foreach (s in l) SLOTSET[s[0]] <- true
@@ -74,7 +74,7 @@ local function st() { return I().store("pretenders", { active = {}, cool = {}, s
 
 local function byName(n) { foreach (f in I().factions()) { try { if (f.name == n) return f } catch (e) {} } return null }
 local function faithOf(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { return "" } }
-local function year() { return 1180 + I().quarter() / 4 }
+local function year() { return I().quarter() / 4 }          // the event engine counts quarters from year 0
 local function towns(f) {
     local out = []
     try { for (local i = 0; i < f.settlementCount; i++) { local s = f.settlement(i); if (s != null) out.append(s) } } catch (e) {}
