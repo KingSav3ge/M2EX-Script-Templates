@@ -9,46 +9,16 @@
 //     local log = logger("[MY SCRIPT] ")        // log("text") prints one line with your prefix
 //     local missed = catcher("[MY SCRIPT] ")    // catch (e) { missed(e) } instead of catch (e) {}
 //
-// SETTINGS
-//   VERBOSE: false (default) prints an error that was caught only when it names a member the engine does not have,
-//   which
-//   means a typing mistake or a changed engine. true prints every kind of caught error, once each.
-//
 // NEEDS
-//   ::dlvaGame (dlva/game_core.nut)
+//   ::dlvaGame (dlva/game_core.nut), dlva/errors.nut, dlva/scripts.nut
 //
 // NOTES
-//   Caught errors are never thrown away: sq ::dlva_missed() lists them all, with a count, whatever VERBOSE says.
+//   Caught errors are never thrown away: sq ::dlva_missed() lists them all, with a count (dlva/errors.nut).
 // ============================================================================
 require("dlva.game_core")
 let math = require("math")
+let { logger, catcher, warner } = require("dlva.errors")
 
-local VERBOSE = false
-
-// ------------------------------------------------------------------ logging
-local function logger(prefix) { return function(m) { println(prefix + m) } }
-
-local MISSED = {}                 // prefix + error -> how often
-// The function to call in a catch block. Each different error is printed once, then only counted.
-local function catcher(prefix) {
-    return function(e) {
-        local text = e == null ? "null" : e.tostring(), key = prefix + text
-        if (key in MISSED) { MISSED[key]++; return }
-        MISSED[key] <- 1
-        if (VERBOSE || text.indexof("does not exist") != null) println(prefix + "error: " + text)
-    }
-}
-::dlva_missed <- function() {
-    local keys = MISSED.keys()
-    keys.sort()
-    foreach (k in keys) println(k + "  x" + MISSED[k])
-    return keys.len() + " different errors caught"
-}
-// A log line that is printed once per key.
-local function warner(prefix) {
-    local seen = {}
-    return function(key, m) { if (key in seen) return; seen[key] <- true; println(prefix + m) }
-}
 local missed = catcher("[LIB] "), libLog = logger("[LIB] ")
 
 // ------------------------------------------------------------------ values

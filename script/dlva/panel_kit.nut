@@ -37,7 +37,8 @@
 //   Log: "[DLVAUI]".
 // ============================================================================
 local P = "[DLVAUI] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+let { logger, catcher } = require("dlva.errors")
+local log = logger(P), missed = catcher(P)
 
 if (!("dlvaUI" in getroottable())) {
     local U = {
@@ -78,7 +79,7 @@ if (!("dlvaUI" in getroottable())) {
         return key in U._wheel ? U._wheel[key] : 0
     }
     U.mouse <- { capture = function() {} }
-    U.context <- function() { local v = 1; try { v = ::Enum.UiContext.campaignLive } catch (e) {} return U._live ? v : 0 }
+    U.context <- function() { local v = 1; try { v = ::Enum.UiContext.campaignLive } catch (e) { missed(e) } return U._live ? v : 0 }
     U.screenSize <- function() { return [U._w, U._h] }
     U.gamePanelSide <- function() { return -1 }
     U.canvas <- function(name, x, y, w, h) { local id = U._nextCanvas; U._nextCanvas++; return id }
@@ -294,7 +295,7 @@ if (!("kit" in ::dlvaUI)) {
         if (seen.tick % 10 != 1) return seen.up
         local got = ""
         foreach (n in SCROLLS) {
-            try { local e = ::ui.element(n); if (e != null && e.valid == true && e.width > 0) { got = n; break } } catch (e) {}
+            try { local e = ::ui.element(n); if (e != null && e.valid == true && e.width > 0) { got = n; break } } catch (e) { missed(e) }
         }
         if (got != seen.name) log(got == "" ? "bar shown" : "bar hidden under " + got)
         seen.name = got; seen.up = got != ""
@@ -321,7 +322,7 @@ if (!("kit" in ::dlvaUI)) {
         local key = page + ":" + name
         if (key in sprites) { local c = sprites[key]; if (c.s != null || spriteTick - c.at < 60) return c.s }
         local s = null
-        try { s = ::ui.sprite(page, name) } catch (e) {}
+        try { s = ::ui.sprite(page, name) } catch (e) { missed(e) }
         try { if (s != null && (s.picture == null || s.picture == "" || s.width <= 0 || s.height <= 0)) s = null } catch (e) { s = null }
         sprites[key] <- { s = s, at = spriteTick }
         return s
@@ -371,7 +372,7 @@ if (!("kit" in ::dlvaUI)) {
     K.dock <- { x = 0, y = 0, w = 0, h = 0, on = false, top = true, keep0 = 0, keep1 = 0 }
     K._draw <- function() {
         local live = true
-        try { live = (U.context() & ::Enum.UiContext.campaignLive) != 0 } catch (e) {}
+        try { live = (U.context() & ::Enum.UiContext.campaignLive) != 0 } catch (e) { missed(e) }
         if (!live) return
         local sz = U.screenSize()
         spriteTick++
@@ -487,7 +488,7 @@ if (!("kit" in ::dlvaUI)) {
 
 // The Enum.UiContext test the screens use: campaignLive = 1 when the old enum is gone.
 try { if (::Enum.UiContext.campaignLive == null) log("campaignLive is null") } catch (e) {
-    try { if (!("Enum" in getroottable())) ::Enum <- {} } catch (x) {}
+    try { if (!("Enum" in getroottable())) ::Enum <- {} } catch (x) { missed(x) }
     try { if (!("UiContext" in ::Enum)) ::Enum.UiContext <- { campaignLive = 1 } } catch (x) { log("Enum.UiContext unavailable: " + x) }
 }
 

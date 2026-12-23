@@ -26,7 +26,9 @@
 //   sq ::dlva_reserves_plan("London")   what a town would raise now (any owner, siege or not)
 // ============================================================================
 // ======================================================================== MODDER DATA
-let { has, isPlayer, mode } = require("dlva.lib")
+let { catcher, has, isPlayer, logger, mode } = require("dlva.lib")
+local log = logger("[RESERVES] ")
+local missed = catcher("[RESERVES] ")
 local LIVE = mode("siege_reserves") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 local CONFIG = {
     CAP = 3,                   // reserves raised per siege at most
@@ -58,15 +60,13 @@ local RESERVES = [
 ]
 // ==================================================================== END MODDER DATA
 
-local function log(s) { try { println("[RESERVES] " + s) } catch (e) {} }
 local function settlementAt(x, y) {
     try { local t = ::stratMap.tile(x, y); return t == null ? null : t.settlement } catch (e) { return null }
 }
 local function regionName(st) { try { return ::stratMap.region(st.regionId).name } catch (e) { return "" } }
 local function eligible(st) {
     if (st == null) return false
-    local o = null
-    try { o = st.owner } catch (e) {}
+    local o = st.owner
     if (o == null || o.name == "slave") return false
     if (isPlayer(o) ? !CONFIG.PLAYER : !CONFIG.AI) return false
     if (CONFIG.REGIONS != null && !has(CONFIG.REGIONS, regionName(st))) return false
@@ -84,8 +84,7 @@ local function choose(slotDef, fid) {
 local function plan(st, count) {
     local out = [], groups = [], fid = st.owner.id
     foreach (r in RESERVES) {
-        local b = null
-        try { b = st.buildingOfChain(r.chain) } catch (e) {}
+        local b = st.buildingOfChain(r.chain)
         if (b == null) continue
         local hp = 100, lv = ""
         try { hp = b.health; lv = b.levelName } catch (e) { continue }
@@ -100,12 +99,8 @@ local function plan(st, count) {
     return out
 }
 local function entries() {
-    try {
-        if (!("dlvaSiegeReserves" in ::persistent)) ::persistent.dlvaSiegeReserves <- {}
-        return ::persistent.dlvaSiegeReserves
-    } catch (e) {}
-    if (!("dlvaSiegeReservesVolatile" in getroottable())) ::dlvaSiegeReservesVolatile <- {}
-    return ::dlvaSiegeReservesVolatile
+    if (!("dlvaSiegeReserves" in ::persistent)) ::persistent.dlvaSiegeReserves <- {}
+    return ::persistent.dlvaSiegeReserves
 }
 local function raise(x, y) {
     local st = settlementAt(x, y)
@@ -120,7 +115,7 @@ local function raise(x, y) {
     if (st.name in e) return
     local record = { units = [], turn = ::Campaign.current().turnNumber, ownerId = st.owner.id, ended = false, x = x, y = y }
     e[st.name] <- record
-    if (a == null) try { a = st.createGarrisonArmy() } catch (x2) {}
+    if (a == null) a = st.createGarrisonArmy()
     if (a == null || a.faction == null || a.faction.id != record.ownerId) return
     foreach (name in desired) {
         if (a.unitCount >= CONFIG.MAX_UNITS) break
@@ -147,7 +142,7 @@ local function endSiege(x, y) {
 local function maintenance() {
     if (!LIVE || !::Campaign.current().isOpen) return
     local inBattle = false
-    try { inBattle = ("Battle" in getroottable()) && ::Battle.current() != null } catch (e) {}
+    try { inBattle = ("Battle" in getroottable()) && ::Battle.current() != null } catch (e) { missed(e) }
     if (inBattle) return
     local e = entries(), drop = []
     foreach (key, r in e) {
@@ -194,7 +189,7 @@ local ticks = 0
 })
 ::dlva_reserves_plan <- function(name) {
     local st = null
-    try { st = ::stratMap.findSettlement(name) } catch (e) {}
+    try { st = ::stratMap.findSettlement(name) } catch (e) { missed(e) }
     if (st == null) return "no settlement " + name
     local out = ""
     foreach (u in plan(st, 0)) out += (out == "" ? "" : ", ") + u

@@ -24,7 +24,8 @@
 // ============================================================================
 if (!("dlvaMap" in getroottable())) {
     local M = { _pictures = {}, _images = {}, _texts = {}, _font = null, _said = {} }
-    local function log(m) { try { println("[DLVAMAP] " + m) } catch (e) {} }
+    let { logger, catcher } = require("dlva.errors")
+    local log = logger("[DLVAMAP] "), missed = catcher("[DLVAMAP] ")
     local function once(key, m) { if (!(key in M._said)) { M._said[key] <- true; log(m) } }
 
     M.tint <- function(layer, regionId, rgba) {
@@ -53,7 +54,7 @@ if (!("dlvaMap" in getroottable())) {
     }
     M.clear <- function(layer) {
         if (!(layer in M._images)) return
-        try { M._images[layer].release() } catch (e) {}
+        try { M._images[layer].release() } catch (e) { missed(e) }
         M._images.$rawdelete(layer)
     }
 
@@ -72,7 +73,7 @@ if (!("dlvaMap" in getroottable())) {
     }
     M.untext <- function(key) {
         if (!(key in M._texts)) return
-        try { ::mapText.release(M._texts[key]) } catch (e) {}
+        try { ::mapText.release(M._texts[key]) } catch (e) { missed(e) }
         M._texts.$rawdelete(key)
     }
     M.clearTexts <- function() { foreach (k in M._texts.keys()) M.untext(k) }

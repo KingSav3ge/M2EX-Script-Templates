@@ -25,7 +25,9 @@
 //      ::dlvaRandomStart
 //   Log: "[RSTART]".
 // ============================================================================
-let { mode } = require("dlva.lib")
+let { catcher, logger, mode, random } = require("dlva.lib")
+local log = logger("[RSTART] ")
+local missed = catcher("[RSTART] ")
 local LIVE = mode("random_start") == "on"          // "log" in dlva/scripts.nut: nothing changes, the log says what would
 // ======================================================================== MODDER DATA
 local CONFIG = {
@@ -40,9 +42,6 @@ local CONFIG = {
 }
 // ==================================================================== END MODDER DATA
 
-local function log(m) { try { println("[RSTART] " + m) } catch (e) {} }
-local rand = null
-try { rand = require("math").rand } catch (e) {}
 local DICE = { v = 1 }
 local function roll(n) {            // 0 .. n-1, from the plan's own number
     DICE.v = (DICE.v * 1103515245 + 12345) & 0x7FFFFFFF
@@ -169,7 +168,7 @@ local function show(p) {
 }
 local function draw(seed = 0) {
     if (::Campaign.current() == null) return "no campaign is open"
-    if (seed == 0) seed = 1 + (rand == null ? 0 : rand() % 999999)
+    if (seed == 0) seed = 1 + random() % 999999
     local p = plan(seed)
     ::dlvaRandomStart <- p
     show(p)
@@ -194,7 +193,7 @@ local function openTile(x, y, rid) {
     return null
 }
 local function called(c) {
-    try { if (c.record != null) return c.record.displayName } catch (e) {}
+    if (c.record != null) return c.record.displayName
     try { return "a " + c.typeName } catch (e) { return "somebody" }
 }
 // The stack a general's bodyguard stands in. Inside a town he often commands none: the garrison holds his men.

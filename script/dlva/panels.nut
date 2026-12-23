@@ -19,7 +19,8 @@
 //   Log: "[PANELS]".
 // ============================================================================
 local P = "[PANELS] "
-local function log(m) { try { println(P + m) } catch (e) {} }
+let { logger, catcher } = require("dlva.errors")
+local log = logger(P), missed = catcher(P)
 
 // In load order. The first three hold no game data and serve the rest, so skip does not apply to them.
 local CORE = ["event_engine", "options", "customs_engine"]
@@ -37,9 +38,13 @@ local STATE = { on = false, why = "", loaded = [], failed = [] }
 local CFG = { enabled = null, skip = [], extra = [] }
 try { foreach (k, v in require("dlva.panels_config")) CFG[k] <- v } catch (e) { log("panels_config: " + e) }
 
+// A script that is "off" in dlva/scripts.nut stays off here too.
+local RUN = require("dlva.scripts").RUN
+local function wanted(name) { return CFG.skip.indexof(name) == null && !(name in RUN && RUN[name] == "off") }
+
 local function switchedOn() {
     if (CFG.enabled != null) { STATE.why = "panels_config.nut"; return CFG.enabled == true }
-    try { local on = ::game.uiPanels() == true; STATE.why = "descr_caps_ex.txt"; return on } catch (e) {}
+    try { local on = ::game.uiPanels() == true; STATE.why = "descr_caps_ex.txt"; return on } catch (e) { missed(e) }
     STATE.why = "this engine has no ui_panels setting and panels_config.nut does not set one"
     return false
 }
@@ -51,13 +56,13 @@ local function load(name) {
 STATE.on = switchedOn()
 if (STATE.on) {
     local rome = false
-    try { rome = ::scripting.port() == "romans" } catch (e) {}
+    try { rome = ::scripting.port() == "romans" } catch (e) { missed(e) }
     try {
         if (!("dlvaUIArt" in getroottable())) ::dlvaUIArt <- clone require("dlva.panels.art")[rome ? "rex" : "m2ex"]
         require("dlva.panel_kit")
         require("dlva.game_core")
         foreach (n in CORE) load(n)
-        foreach (n in PANELS) if (CFG.skip.indexof(n) == null && !(rome && MEDIEVAL.indexof(n) != null)) load(n)
+        foreach (n in PANELS) if (wanted(n) && !(rome && MEDIEVAL.indexof(n) != null)) load(n)
         foreach (n in CFG.extra) {
             if (EXTRA.indexof(n) == null) log("extra: there is no panel called " + n)
             else if (rome && MEDIEVAL.indexof(n) != null) log("extra: " + n + " is for Medieval II only")
