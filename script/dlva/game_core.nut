@@ -6,10 +6,13 @@
 // written once for both:
 //   port, turnsPerYear(), isAlive(f), regard(a, b), setRegard(a, b, v), nudgeRegard(a, b, by),
 //   unrestOf(town), setUnrest(town, n), addUnrest(town, n), protectorateTurns(vassal, lord),
+//   statusOf(f), setStatus(f, v), purseOf(f), setKingsPurse(f, v), recruitableTypes(town),
+//   faithOf(f), sameFaith(a, b), beliefIndex(name), setFaith(f, name), shiftFaith(f, from, to, pct),
 //   creedOf(f) (faith in Medieval II, strongest belief or else culture in Rome), weightOf(record) (authority / influence), offMap(record)
 //
 // Medieval II's engine answers all of these itself. The rest of this file is for Rome: script-side state for
-// the things its engine does not keep. The older REX modules reach it as ::dlvaRex. Members checked against REX's generated api.d.nut (engine source of 2026-12-17; every
+// the things its engine does not keep. ::dlvaRex is its old Rome name, kept for
+// scripts written before the two sets were joined. Members checked against REX's generated api.d.nut (engine source of 2026-12-17; every
 // member used here is also in the 2026-12-04 build).
 //
 // SETTINGS (Rome)
@@ -48,8 +51,48 @@ if (PORT != "romans") {
     local function unrest(st) { try { return st.turmoil } catch (e) { return 0 } }
     local function liking(a, b) { try { return a.standingTowards(b) } catch (e) { return null } }
     local function setLiking(a, b, v) { try { return a.setStandingTowards(b, v) != false } catch (e) { return false } }
+    local function statusOf(f) { try { return f == null || f.status == null ? 2 : f.status } catch (e) { return 2 } }
+    // the write is read back, so a refused write answers false
+    local function setStatus(f, v) { try { f.status = v; return f.status == v } catch (e) { println("[GAME] status: " + e); return false } }
+    local function faithOf(f) { try { return ::game.religionName(f.religionId).tolower() } catch (e) { return "" } }
+    local function beliefIndex(name) { try { local i = name == null || name == "" ? -1 : ::game.religionId(name); return i == null ? -1 : i } catch (e) { return -1 } }
     ::dlvaGame <- {
         port = PORT
+        statusOf = statusOf
+        setStatus = setStatus
+        purseOf = function(f) { return f.kingsPurse }
+        setKingsPurse = function(f, v) { f.kingsPurse = v; return true }
+        // unit types with a recruitment pool in the town
+        recruitableTypes = function(st) {
+            local out = []
+            for (local i = 0; i < st.recruitPoolCount; i++) {
+                local p = st.recruitPool(i), t = p == null ? null : ::units.at(p.unitTypeIndex)
+                if (t != null) out.append(t)
+            }
+            return out
+        }
+        faithOf = faithOf
+        beliefIndex = beliefIndex
+        sameFaith = function(a, b) { try { return a.religionId == b.religionId } catch (e) { return false } }
+        setFaith = function(f, name) {
+            local r = beliefIndex(name)
+            if (r < 0) return false
+            try { f.religionId = r; return f.religionId == r } catch (e) { println("[GAME] faith: " + e); return false }
+        }
+        // Move pct percent of each town's `from` share to `to`. Answers how many towns changed.
+        shiftFaith = function(f, from, to, pct) {
+            local a = beliefIndex(from), b = beliefIndex(to), n = 0
+            if (f == null || a < 0 || b < 0 || pct == null || pct <= 0) return 0
+            for (local i = 0; i < f.settlementCount; i++) {
+                try {
+                    local s = f.settlement(i), x = s.religion(a), y = s.religion(b)
+                    if (x == null || y == null || x <= 0) continue
+                    local v = y + x * pct / 100.0
+                    if (s.setReligion(b, v > 1.0 ? 1.0 : v) != false) n++
+                } catch (e) { println("[GAME] faith shift: " + e) }
+            }
+            return n
+        }
         turnsPerYear = function() {
             try { local t = ::Campaign.current().timescale; if (t > 0) { local n = (1.0 / t + 0.5).tointeger(); if (n >= 1 && n <= 12) return n } } catch (e) {}
             return 2
