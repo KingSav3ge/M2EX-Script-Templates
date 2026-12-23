@@ -114,10 +114,10 @@ local function give(r, h, level) {
     try { ok = r.addTrait(trait(h), level) != false } catch (e) { missed(e) }
     return ok
 }
-// The engine keeps houses of its own in the family tree (Faction.rulingHouse, setHouseName). Where it has
-// that API, the ruler's house there takes this house's name; an older engine has no such call and nothing happens.
+// The Medieval II engine keeps houses of its own in the family tree (Faction.rulingHouse, setHouseName):
+// the ruler's house there takes this house's name.
 local function nameTree(f, h) {
-    if (!CONFIG.NAME_FAMILY_TREE) return
+    if (!CONFIG.NAME_FAMILY_TREE || ::dlvaGame.port != "medieval2") return
     try { local i = f.rulingHouse; if (i != null && i >= 0) f.setHouseName(i, HOUSES[h].name) } catch (e) { missed(e) }
 }
 local function seed(f, h) {

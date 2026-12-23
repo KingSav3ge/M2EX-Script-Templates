@@ -38,7 +38,7 @@ require("dlva.game_core")
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { catcher, characters, factionByName, factions, fname, give, isPlayer, logger, random, relate, rename, turnNow, turnsPerYear, vassalize, yearNow } = require("dlva.lib")
+let { catcher, characters, factionByName, factions, fname, freeTile, give, isPlayer, logger, raiseArmy, random, relate, rename, turnNow, turnsPerYear, vassalize, yearNow } = require("dlva.lib")
 local P = "[BREAK] "
 local log = logger(P)
 local missed = catcher(P)
@@ -91,12 +91,6 @@ local function baseName(fn) {
     try { local t = ::game.stratText(fn.toupper()); if (t != null && t != "") return t } catch (e) { missed(e) }
     return fn
 }
-local function console(verb, rest) {
-    // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
-    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) { missed(e) }
-    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) { missed(e) }
-    return false
-}
 local function oldWorld(fn) { return fn != null && fn != "slave" && !(fn in NATIVE) }
 
 // region -> owner, settlement handle
@@ -118,30 +112,15 @@ local function scanMap() {
     MAP.owner = owner; MAP.sett = sett
 }
 
-// ---------------------------------------------------------------- engine actions (each probes its paths, logs the one that works)
-local API = { rename = null, give = null, dip = null, spawn = null, chars = null }
-local function tryWays(slot, ways, what) {
-    foreach (w in ways) {
-        if (API[slot] != null && API[slot] != w[0]) continue
-        try { w[1](); if (API[slot] == null) { API[slot] = w[0]; log(what + " via " + w[0]) } return true } catch (e) { missed(e) }
-    }
-    log(what + " failed on every path")
-    return false
-}
 local function inZone(b, x, y) {
     foreach (z in b.tiles) if (x >= z[0] && x <= z[1] && y >= z[2] && y <= z[3]) return true
     return false
 }
-local function spawnArmy(f, b, x, y) {
-    local fn = fname(f)
-    local units = ""
-    for (local i = 1; i < b.units.len(); i++) units += "unit\t\t" + b.units[i] + "\t\texp 1 armour 0 weapon_lvl 0\n"
-    local block = "faction " + fn + "\ncharacter\t" + b.general + ", named character, age " + CFG.generalAge + ", x " + x + ", y " + y + ", family\n" +
-                  "unit\t\t" + b.units[0] + "\t\texp 2 armour 0 weapon_lvl 0\n" + units + "end"
-    return tryWays("spawn", [
-        ["script spawn_army", function() { if (::game.runScriptCommand("spawn_army", "\n" + block) == false) throw "refused" }],
-        ["spawnArmy(type,x,y,bodyguard)", function() { if (f.spawnArmy("named character", x, y, b.units[0]) == null) throw "null" }],
-        ["spawnArmy(x,y,bodyguard)", function() { if (f.spawnArmy(x, y, b.units[0]) == null) throw "null" }]], "army for " + fn)
+// The new realm's first army, beside its first town. b.units: the general's bodyguard, then his men.
+local function firstArmy(f, b, town) {
+    local at = freeTile(town)
+    if (at == null) { log("no room for an army at " + town.name); return }
+    raiseArmy(f, b.general, "", CFG.generalAge, at[0], at[1], b.units.slice(1), b.units[0])
 }
 
 // ---------------------------------------------------------------- the event
@@ -191,11 +170,7 @@ local function fire(b, why) {
             }
         }
     } else if (mf != null) vassalize(nf, mf)
-    if (first != null) {
-        local x = 0, y = 0; try { x = first.tileX; y = first.tileY } catch (e) { missed(e) }
-        local placed = false
-        foreach (d in [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [2, 0], [0, 2]]) if (!placed) placed = spawnArmy(nf, b, x + d[0], y + d[1])
-    }
+    if (first != null) firstArmy(nf, b, first)
     local line = title + " (" + why + "): " + taken + " settlements from " + baseName(master) + (defected > 0 ? (", " + defected + " generals defect") : "")
     log(line)
     try { if ("dlva_news" in getroottable()) ::dlva_news(line) } catch (e) { missed(e) }

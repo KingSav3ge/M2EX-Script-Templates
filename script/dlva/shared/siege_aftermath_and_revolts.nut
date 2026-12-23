@@ -50,9 +50,9 @@ local function walls(s) {
     foreach (c in WALL_CHAINS) { local b = null; try { b = s.buildingOfChain(c) } catch (e) { missed(e) } if (b != null) return b }
     return null
 }
-// An engine that records how a town changed hands (Settlement.lastHandoverReason) tells a garrison that
-// gave up (3: siege_surrender, or starved out) from a storm. Older engines have no such field: false.
-local function gaveUp(s) { try { return s.lastHandoverReason == 3 } catch (e) { missed(e); return false } }
+// Medieval II's engine records how a town changed hands (Settlement.lastHandoverReason), which tells a garrison
+// that gave up (3: siege_surrender, or starved out) from a storm. Rome's doesn't.
+local function gaveUp(s) { return ::dlvaGame.port == "medieval2" && s.lastHandoverReason == 3 }
 local function isRebel(s) { try { return s.owner.name == "slave" } catch (e) { missed(e); return false } }
 local function regionKey(r) { try { return r.id.tostring() } catch (e) { missed(e); return "-1" } }
 

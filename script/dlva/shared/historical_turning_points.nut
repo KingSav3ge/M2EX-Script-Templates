@@ -34,7 +34,7 @@
 //   No crusade or jihad turning points (Rome has neither).
 // ============================================================================
 require("dlva.game_core")
-let { campaign, catcher, has, logger } = require("dlva.lib")
+let { campaign, catcher, has, logger, setCounter } = require("dlva.lib")
 local P = "[HISTORY] "
 local log = logger(P)
 local missed = catcher(P)
@@ -79,12 +79,7 @@ local function Q(p) { return p[0] * 4 + p[1] }
 local function ownerOf(rn) { try { return I().settlementOf(I().region(rn)).owner } catch (e) { missed(e); return null } }
 local function faithName(f) { try { return ::dlvaGame.faithOf(f) } catch (e) { missed(e); return "" } }
 local function targetRegionName(c) { try { local t = c.target; return t == null ? "" : I().region(t.regionId).name } catch (e) { missed(e); return "" } }
-local function setCounters(list) {
-    foreach (c in list) {
-        try { ::game.setEventCounter(c[0], c[1]); continue } catch (e) { missed(e) }
-        try { ::game.runScriptCommand("set_event_counter", c[0] + " " + c[1]) } catch (e) { log("counter " + c[0] + " failed") }
-    }
-}
+local function setCounters(list) { foreach (c in list) setCounter(c[0], c[1]) }
 local function fill(text, reps) {
     foreach (k, v in reps) {
         local at = text.indexof(k)

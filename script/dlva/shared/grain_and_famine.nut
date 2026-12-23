@@ -231,7 +231,7 @@ local function boot() {
 boot()
 ::events.on("campaignTick", function(...) { if (!BOOT.done) try { boot() } catch (e) { log("boot failed: " + e) } })
 
-local function keyOf(name) { local r = I().region(name); try { return r.id.tostring() } catch (e) { missed(e); return "" } }
+local function keyOf(name) { local r = I().region(name); return r == null ? "" : r.id.tostring() }
 ::dlva_grain_probe <- function(regionName) {
     local k = keyOf(regionName)
     if (k == "") { log("no region " + regionName); return }

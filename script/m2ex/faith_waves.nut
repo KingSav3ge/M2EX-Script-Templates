@@ -58,10 +58,10 @@ local function setShare(s, id, v) { try { return s.setReligion(id, v > 1.0 ? 1.0
 local function counterOn(name) { try { local v = ::game.eventCounter(name); return v != null && v > 0 } catch (e) { missed(e); return false } }
 local function fill(t, f) { local i = t.indexof("{faction}"); return i == null ? t : t.slice(0, i) + I().fname(f) + t.slice(i + 9) }
 local function adopt(f, faith) {
-    local ok = false
-    try { ok = ::game.runScriptCommand("set_religion", f.name + " " + faith) } catch (e) { missed(e) }
-    if (!ok) { try { f.religionId = ::game.religionId(faith); ok = true } catch (e) { log("adopt failed: " + e) } }
-    return ok
+    local id = relId(faith)
+    if (id < 0) { log("no religion called " + faith); return false }
+    f.religionId = id
+    return f.religionId == id
 }
 local function tellAll(title, text) {
     local p = I().player()

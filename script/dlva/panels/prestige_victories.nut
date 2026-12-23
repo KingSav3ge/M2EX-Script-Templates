@@ -40,7 +40,7 @@
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { addMoney, alive, asText, catcher, displayName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, setTrait, yearNow } = require("dlva.lib")
+let { addMoney, alive, asText, catcher, displayName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, setTrait, turnNow, yearNow } = require("dlva.lib")
 local P = "[VICTORY] "
 local log = logger(P)
 local missed = catcher(P)
@@ -119,9 +119,8 @@ local function news(text) {
 
 // ---------------------------------------------------------------- game access
 function dlva_victories_turn() {
-    try { return ::game.turnNumber() } catch (e) { missed(e) }
-    try { return ::Campaign.current().turnNumber } catch (e) { missed(e) }
-    return 0
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
 local function faithOf(f) {
     if (f == null) return null
@@ -129,12 +128,6 @@ local function faithOf(f) {
     return null
 }
 local function shownName(n) { foreach (f in factions()) if (fname(f) == n) return displayName(f); return n }
-local function console(verb, rest) {
-    // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
-    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) { missed(e) }
-    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) { missed(e) }
-    return false
-}
 
 // region name -> owner name, rebuilt once per turn
 local OWN = { map = {} }   // table field, so closures see the rebuilt map
@@ -150,7 +143,6 @@ local function scanOwners() {
             if (nm == null) continue
             local s = null
             try { s = r.settlement } catch (e) { missed(e) }
-            if (s == null) try { s = r.settlementAt(0) } catch (e) { missed(e) }
             if (s != null) try { o = s.owner } catch (e) { missed(e) }
             if (o == null) try { o = r.faction } catch (e) { missed(e) }
             owners[nm] <- fname(o)
@@ -250,7 +242,7 @@ local function checkFaction(f, t) {
     // faith leadership (faith_leaders_and_holy_wars module)
     local lead = false
     try {
-        local fs = ::persistent.dlvaFaiths
+        local fs = "dlvaFaiths" in ::persistent ? ::persistent.dlvaFaiths : { leaders = {} }     // only with faith_leaders_and_holy_wars
         if (faith != null && (faith in fs.leaders) && fs.leaders[faith].faction == fn) lead = true
     } catch (e) { missed(e) }
     if (streak(fn, "faith", lead) >= CFG.faithTurns)

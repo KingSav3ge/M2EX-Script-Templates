@@ -36,7 +36,7 @@
 require("dlva.game_core")
 
 // ======================================================================== MODDER DATA
-let { atWar, campaign, catcher, factionByName, logger } = require("dlva.lib")
+let { atWar, campaign, catcher, factionByName, logger, setCounter } = require("dlva.lib")
 local log = logger("[OFFERS] ")
 local missed = catcher("[OFFERS] ")
 local OFFERS = [
@@ -89,11 +89,6 @@ local function ally(a, b) {
     try { return campaign().setStance(::Enum.DiplomaticRelation.alliance, a, b) } catch (e) { log("setStance failed: " + e) }
     return false
 }
-local function counter(name, v) {
-    try { if (::game.setEventCounter(name, v) != false) return true } catch (e) { missed(e) }
-    try { return ::game.runScriptCommand("set_event_counter", name + " " + v) } catch (e) { missed(e) }
-    return false
-}
 local function pay(f, n) { if (f != null && n != null && n != 0) { try { f.money = f.money + n } catch (e) { log("money: " + e) } } }
 // Rome keeps no faction faith: the new faith is kept in script, and pct percent of `from` in each town moves to it.
 // Needs beliefs (descr_beliefs.txt); without them nothing converts.
@@ -135,7 +130,7 @@ local function handlers(o) {
             if (term(o, "ally") == true) ally(pro, rec)
             if (term(o, "standing") != null) standUp(pro, rec, term(o, "standing"))
             pay(rec, term(o, "toReceiver")); pay(pro, term(o, "toProposer"))
-            if (term(o, "counters") != null) foreach (c in term(o, "counters")) counter(c[0], c[1])
+            if (term(o, "counters") != null) foreach (c in term(o, "counters")) setCounter(c[0], c[1])
             I().news(txt(o, "yes")[0], txt(o, "yes")[1], parties(d))
         },
         decline = function(d) {

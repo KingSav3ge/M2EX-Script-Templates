@@ -38,7 +38,7 @@
 //   and regard go through ::dlvaGame.
 // ============================================================================
 require("dlva.game_core")
-let { atWar, campaign, catcher, logger } = require("dlva.lib")
+let { atWar, catcher, logger } = require("dlva.lib")
 local P = "[CROWN] "
 local log = logger(P)
 local missed = catcher(P)
@@ -49,8 +49,6 @@ local REWARD_COST = 500
 local PATRON_GIFT = 1500
 local function I() { return ::dlvaInc }
 local function st() { return I().store("crown", { regency = {}, commanders = {}, estates = {}, worship = {}, patrons = {} }) }
-local function dip(a, b) { try { return campaign().diplomacyWith(a, b) } catch (e) { missed(e); return null } }
-local function leaderRecord(f) { try { local c = f.leader; return c == null ? null : c.record } catch (e) { missed(e) } try { return f.leader } catch (e) { missed(e) } return null }
 // recName() is the internal name: it stays the same, so it is the key kept in saves. shownName() is for messages.
 local function recName(r) { try { return r.fullName } catch (e) { missed(e); return "?" } }
 local function shownName(r) {
@@ -144,7 +142,7 @@ local function step(q) {
         try { fnm = f.name } catch (e) { missed(e) }
         if (fnm == "slave") continue
         // 7: regency
-        local lr = leaderRecord(f)
+        local lr = f.leader
         if (lr != null) {
             local age = 99
             try { age = lr.age } catch (e) { missed(e) }

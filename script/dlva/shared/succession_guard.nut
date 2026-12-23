@@ -153,7 +153,8 @@ local function firstName(f, L) {
     try { return L.shortName } catch (e) { missed(e); return "" }
 }
 local function bodyguardOf(L) {
-    try { return ::units.indexOf(L.character.bodyguard.type.name) } catch (e) { missed(e); return -1 }
+    local c = L.character, u = c == null ? null : c.bodyguard
+    return u == null || u.type == null ? -1 : u.type.index
 }
 local function callKinsman(f, L) {
     if (!KINSMAN.on || L == null) return null

@@ -43,7 +43,7 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
-let { asText, atWar, catcher, counter, cultureOf, fname, has, isPlayer, logger, setCounter } = require("dlva.lib")
+let { addUnits, asText, catcher, counter, cultureOf, fname, freeTile, garrisonOf, give, has, isPlayer, logger, raiseArmy, relate, setCounter } = require("dlva.lib")
 local P = "[ORDERS] "
 local log = logger(P)
 local missed = catcher(P)
@@ -126,19 +126,6 @@ local function matches(f, by) {
     if ("cultures" in by && !has(by.cultures, cultureOf(f))) return false
     return true
 }
-// runConsoleCommand returns the console's text, not a boolean: log it and let confirm() read the game state.
-local function console(verb, rest, confirm = null) {
-    local ran = false
-    try {
-        local said = ::game.runConsoleCommand(verb, rest); ran = true
-        if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) { missed(e) }
-    if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { missed(e); ran = false }
-    if (ran && (confirm == null || confirm())) return true
-    log(verb + " " + rest + " did not take effect")
-    return false
-}
 
 // ---------------------------------------------------------------- conditions
 // returns null when a condition fails, else the town (region name) it matched, or "" for none
@@ -176,33 +163,23 @@ local function grant(g, force) {
     }
     if (host == null) { log(g.faction + ": no AI host yet"); return null }
     local st = regionSettlement(host), giver = regionOwner(host)
-    local sname = null
-    try { sname = st.name } catch (e) { missed(e) }
-    local moved = false
-    try { moved = st.changeOwner(t, true) != false } catch (e) { log("changeOwner failed: " + e) }
-    if (!moved && sname != null) moved = console("give_settlement", g.faction + " " + sname, @() fname(regionOwner(host)) == g.faction)
-    if (!moved) return null
-    if (sname != null && "garrison" in g) foreach (u in g.garrison) console("create_unit", sname + " \"" + u[0] + "\" " + u[1])
+    if (!give(st, t)) return null
+    if ("garrison" in g) {
+        local army = garrisonOf(st)
+        if (army != null) foreach (u in g.garrison) addUnits(army, array(u[1], u[0]))
+    }
     // a dormant faction wakes with no characters: give it a leader beside the town
     if ("leader" in g) {
-        local L = g.leader, sx = null, sy = null, unit = -1, ctype = null
-        try { sx = st.tileX; sy = st.tileY } catch (e) { missed(e) }
-        try { unit = ::units.indexOf(L[3]) } catch (e) { missed(e) }
-        try { ctype = ::Enum.CharacterType.namedCharacter } catch (e) { missed(e) }
-        local led = false
-        if (sx != null && ctype != null) {
-            foreach (d in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-                try { if (t.spawnArmy(L[0], L[1], ctype, g.faction + "_leader", "", sx + d[0], sy + d[1], L[2], true, 0, unit, 1, 0, 0, -1) != null) { led = true; break } } catch (e) { log("spawnArmy failed: " + e) }
-            }
-        }
-        log(g.faction + ": leader " + (led ? "spawned" : "NOT spawned"))
+        local L = g.leader, at = freeTile(st)      // [name, surname, age, bodyguard type]
+        local army = at == null ? null : raiseArmy(t, L[0], L[1], L[2], at[0], at[1], [], L[3])
+        log(g.faction + ": leader " + (army != null ? "spawned" : "NOT spawned"))
     }
     if ("warWithOwnerOf" in g) {
         local foe = regionOwner(g.warWithOwnerOf)
         local spare = ("unlessFaiths" in g) && has(g.unlessFaiths, faithOf(foe))
-        if (foe != null && !spare && fname(foe) != g.faction) console("diplomatic_stance", g.faction + " " + fname(foe) + " war", @() atWar(t, foe))
+        if (foe != null && !spare && fname(foe) != g.faction) relate(t, foe, "war")
     }
-    if (giver != null && ("allyWithGiver" in g) && g.allyWithGiver) console("diplomatic_stance", g.faction + " " + fname(giver) + " alliance")
+    if (giver != null && ("allyWithGiver" in g) && g.allyWithGiver) relate(t, giver, "alliance")
     log(g.faction + " granted " + host + " by " + asText(fname(giver)))
     return host
 }

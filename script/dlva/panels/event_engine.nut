@@ -41,7 +41,10 @@
 // Console: sq ::dlva_inc_probe()      Log lines: "[INC]".  State: ::persistent.dlvaInc
 // ============================================================================
 
+let { alive, campaign, catcher, counter, displayName, factionById, factions, isPlayer, logger, playerFaction, roll100, townName, townOf, turnNow, turnsPerYear } = require("dlva.lib")
 local P = "[INC] "
+local log = logger(P)
+local missed = catcher(P)
 local MOD = null                         // your mod folder name (::game.modName()), or null to run under any mod
 local CARDS = ::dlvaGame.port == "medieval2"   // accept / decline event cards are Medieval II only
 local CARD_PIC = "POINTS"                  // choice picture; Medieval II counts POINTS_accepted / POINTS_declined
@@ -50,16 +53,8 @@ local START_YEAR = 1080                   // fallback only: the campaign's own s
 local START_SEASON = 2                   // 0 winter, 1 spring, 2 summer, 3 autumn: the season of turn 0 (stock: summer)
 local NEWS_PER_TURN = 2                  // popups from ::dlvaInc.news each turn; the rest go to the chronicle
 local QUEUE_MAX = 3                      // cards that may wait; older ones take their default
-local function log(m) { try { println(P + m) } catch (e) {} }
-local function S(v) { try { return v == null ? "null" : v.tostring() } catch (e) { return "?" } }
+local function S(v) { return v == null ? "null" : v.tostring() }
 
-local RNG = { f = null, seed = 15485863 }
-try { RNG.f = require("math").rand } catch (e) {}
-local function roll100() {
-    if (RNG.f != null) { try { return RNG.f() % 100 } catch (e) {} }
-    RNG.seed = (RNG.seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return (RNG.seed >> 8) % 100
-}
 
 local function root() {
     local s = null
@@ -75,51 +70,24 @@ local function root() {
     return s
 }
 
-local function campaign() { try { return ::Campaign.current() } catch (e) { return null } }
 // The clock is built on the turn counter, because the engine's season number does not always run forward.
-local function tpy() {
-    try { return ::dlvaGame.turnsPerYear() } catch (e) {}
-    return 2
-}
-local function qpt() { local n = 4 / tpy(); return n < 1 ? 1 : n }
-local function turnNo() {
-    try { local n = ::game.turnNumber(); if (n != null) return n.tointeger() } catch (e) {}
-    try { return campaign().turnNumber.tointeger() } catch (e) {}
-    return -1
-}
+local function qpt() { local n = 4 / turnsPerYear(); return n < 1 ? 1 : n }
 // the start year is read from the campaign (descr_strat start_date) so the calendar is
 // right for any mod; START_YEAR is only the fallback. The season stays START_SEASON, because the engine's
 // season numbering did not run forward reliably (see above).
 local function startQ() {
-    try { local y = campaign().startYear; if (y != null && y > 0) return y.tointeger() * 4 + START_SEASON } catch (e) {}
+    try { local y = campaign().startYear; if (y != null && y > 0) return y.tointeger() * 4 + START_SEASON } catch (e) { missed(e) }
     return START_YEAR * 4 + START_SEASON
 }
 local function quarter() {
     if (campaign() == null) return -1
-    local n = turnNo()
+    local n = turnNow()
     return n < 0 ? -1 : startQ() + n * qpt()
 }
 local SEASONS = ["winter", "spring", "summer", "autumn"]
 // winter is shown under the year it began in (winter 1080 = the turn after summer 1080)
 local function label(q) { return q < 0 ? "-" : (q % 4 == 0 ? S(q / 4 - 1) : S(q / 4)) + " " + SEASONS[q % 4] }
 local function covers(s) { local q = quarter(); if (q < 0) return false; return ((s - q % 4 + 4) % 4) < qpt() }
-local function isPlayer(f) { try { return f != null && (f.isPlayerControlled == 1 || f.isPlayerControlled == true) } catch (e) { return false } }
-local function factions() {
-    local out = []
-    try { local n = ::game.factionCount(); for (local i = 0; i < n; i++) { local f = ::game.faction(i); if (f != null) out.append(f) } } catch (e) {}
-    return out
-}
-local function factionById(id) {
-    foreach (f in factions()) { try { if (f.id == id) return f } catch (e) {} }
-    return null
-}
-local function player() {
-    try { local f = ::game.localFaction(); if (f != null) return f } catch (e) {}
-    foreach (f in factions()) if (isPlayer(f)) return f
-    return null
-}
-local function alive(f) { try { return f != null && ::dlvaGame.isAlive(f) && f.settlementCount > 0 } catch (e) { return false } }
-local function counter(name) { try { local v = ::game.eventCounter(name); return v == null ? 0 : v } catch (e) { return 0 } }
 
 local CACHE = { q = -2, regions = null, byName = null }
 local function regions() {
@@ -132,21 +100,19 @@ local function regions() {
                 local r = ::stratMap.region(i)
                 if (r == null) continue
                 CACHE.regions.append(r)
-                try { CACHE.byName[r.name] <- r } catch (e) {}
+                try { CACHE.byName[r.name] <- r } catch (e) { missed(e) }
             }
         } catch (e) { log("region scan failed: " + e) }
     }
     return CACHE.regions
 }
 local function region(nameOrId) {
-    if (typeof nameOrId == "integer") { try { return ::stratMap.region(nameOrId) } catch (e) { return null } }
+    if (typeof nameOrId == "integer") { try { return ::stratMap.region(nameOrId) } catch (e) { missed(e); return null } }
     regions()
     return nameOrId in CACHE.byName ? CACHE.byName[nameOrId] : null
 }
-local function settlementOf(r) { if (r == null) return null; try { return r.settlement } catch (e) { return null } }
-local function townName(st) { try { return st.displayName } catch (e) {} try { return st.name } catch (e) {} return "?" }
-local function ownerId(st) { try { return st.owner.id } catch (e) { return -1 } }
-local function fname(f) { try { return f.displayName } catch (e) {} try { return f.name } catch (e) {} return "?" }
+local function ownerId(st) { return st == null || st.owner == null ? -1 : st.owner.id }
+local function fname(f) { return displayName(f) }          // the name the player sees
 
 // Rome has no accept/decline event cards (raiseEvent's isChoice is Medieval II only). There a choice is shown as a
 // notice, and the player answers it on the Decisions page of the panel, or in the console with ::dlva_card.
@@ -168,17 +134,17 @@ local function show(pic, title, body, choice, x, y, ids) {
     roll100 = roll100,
     quarter = quarter,
     label = label,
-    tpy = tpy,
+    tpy = turnsPerYear,
     qpt = qpt,
     covers = covers,
     isPlayer = isPlayer,
     factions = factions,
     factionById = factionById,
-    player = player,
+    player = playerFaction,
     alive = alive,
     regions = regions,
     region = region,
-    settlementOf = settlementOf,
+    settlementOf = townOf,
     townName = townName,
     ownerId = ownerId,
     fname = fname,
@@ -208,14 +174,14 @@ local function show(pic, title, body, choice, x, y, ids) {
     // Mechanic 5. parties: array of faction ids. regionId -1 when placeless.
     function news(title, text, parties, regionId = -1, pic = "POINTS") {
         ::dlvaInc.chronicle(text, regionId)
-        local p = player()
+        local p = playerFaction()
         if (p == null) return
         local reach = false
         foreach (id in parties) if (id == p.id) reach = true
         local x = -1, y = -1
         if (regionId >= 0) {
             local r = region(regionId)
-            try { x = r.settlementX; y = r.settlementY } catch (e) {}
+            try { x = r.settlementX; y = r.settlementY } catch (e) { missed(e) }
         }
         // a neighbour's own news stays in the chronicle (it was most of the popups),
         // and no more than NEWS_PER_TURN notices show in one turn.
@@ -241,7 +207,7 @@ local function show(pic, title, body, choice, x, y, ids) {
         pr.state = kept ? "kept" : "broken"
         local c = factionById(pr.creditor), d = factionById(pr.debtor)
         if (c != null && d != null && pr.creditor != pr.debtor) {
-            try { local s = ::dlvaGame.regard(c, d); if (s != null) ::dlvaGame.setRegard(c, d, s + (kept ? 0.1 : -0.2)) } catch (e) {}
+            try { local s = ::dlvaGame.regard(c, d); if (s != null) ::dlvaGame.setRegard(c, d, s + (kept ? 0.1 : -0.2)) } catch (e) { missed(e) }
         }
         ::dlvaInc.chronicle("Promise " + (kept ? "kept" : "broken") + ": " + pr.terms)
     },
@@ -318,8 +284,8 @@ local function pumpCards(newQuarter) {
 local function quarterly() {
     local c = campaign()
     if (c == null) return
-    try { if (!c.isOpen) return } catch (e) {}
-    try { if (MOD != null && ::game.modName() != MOD) return } catch (e) {}
+    try { if (!c.isOpen) return } catch (e) { missed(e) }
+    try { if (MOD != null && ::game.modName() != MOD) return } catch (e) { missed(e) }
     local r = root(), q = quarter()
     if (q < 0 || q == r.lastQ) return
     r.lastQ = q

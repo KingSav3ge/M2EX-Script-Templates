@@ -32,7 +32,7 @@
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { asText, catcher, cultureOf, factions, fname, isPlayer, logger, playerFaction, quartersInTurns } = require("dlva.lib")
+let { asText, catcher, cultureOf, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, turnNow } = require("dlva.lib")
 local P = "[PEOPLES] "
 local log = logger(P)
 local missed = catcher(P)
@@ -101,9 +101,8 @@ local RC = {
 
 local state = { lastTurn = -1, regionName = {} }
 local function turn() {
-    try { return ::game.turnNumber() } catch (e) { missed(e) }
-    try { return ::Campaign.current().turnNumber } catch (e) { missed(e) }
-    return 0
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
 local function settlements(f) {
     local out = []

@@ -36,7 +36,7 @@
 //   theirs; this file is a new M2EX implementation of them. Keep this credit with any copy.
 // ============================================================================
 
-let { addMoney, alive, asText, campaign, catcher, factionById, factions, fname, isPlayer, logger, money, playerFaction, setCounter, turnNow, yearNow } = require("dlva.lib")
+let { addMoney, alive, asText, campaign, catcher, factionById, factions, fname, isPlayer, logger, money, playerFaction, random, setCounter, turnNow, yearNow } = require("dlva.lib")
 local P = "[REALM] "
 local log = logger(P)
 local missed = catcher(P)
@@ -103,14 +103,6 @@ local function modOk() {
     try { return ::game.modName() == CFG.MOD } catch (e) { missed(e); return false }
 }
 local function fillN(t, n) { local i = t.indexof("{n}"); return i == null ? t : t.slice(0, i) + n + t.slice(i + 3) }
-// random numbers: Quirrel keeps rand in the "math" module; fall back to a small LCG
-local RNG = { f = null, seed = 12345 }
-try { RNG.f = require("math").rand } catch (e) { missed(e) }
-local function RAND() {
-    if (RNG.f != null) try { return RNG.f() } catch (e) { missed(e) }
-    RNG.seed = (RNG.seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return RNG.seed >> 8
-}
 local ECON_NAMES = { [-5] = "Depression", [-4] = "Deep slump", [-3] = "Slump", [-2] = "Weak", [-1] = "Sluggish", [0] = "Steady",
     [1] = "Healthy", [2] = "Growing", [3] = "Thriving", [4] = "Boom", [5] = "Overheating boom" }
 
@@ -165,7 +157,7 @@ local function chainAny(st, chains) {
     return false
 }
 local function realmHas(f, chains) { foreach (st in settlements(f)) if (chainAny(st, chains)) return true; return false }
-local function rnd(pct) { return (RAND() % 100) < pct }
+local function rnd(pct) { return (random() % 100) < pct }
 local function stName(st) {
     try { local t = ::game.stratText(st.name); if (t != null && t != "") return t } catch (e) { missed(e) }
     try { return st.displayName } catch (e) { missed(e) }
@@ -462,11 +454,11 @@ local function rebelStep(f) {
         foreach (d in [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2], [1, 0], [0, 1]]) {
             if (army != null) break
             try { if (!::game.isTileFree(x + d[0], y + d[1])) continue } catch (e) { missed(e) }
-            try { army = sl.spawnArmy(REBEL_NAMES[RAND() % REBEL_NAMES.len()], "", enumv("CharacterType", "namedCharacter", 7), "", "", x + d[0], y + d[1], 30 + RAND() % 15, false, sub, idx, 3, 0, 0, -1) } catch (e) { log("rebel spawn: " + e) }
+            try { army = sl.spawnArmy(REBEL_NAMES[random() % REBEL_NAMES.len()], "", enumv("CharacterType", "namedCharacter", 7), "", "", x + d[0], y + d[1], 30 + random() % 15, false, sub, idx, 3, 0, 0, -1) } catch (e) { log("rebel spawn: " + e) }
         }
         if (army == null) continue
         local n = 3 + lvl
-        for (local i = 0; i < n; i++) try { army.createUnit(types[i % types.len()], 2 + RAND() % 2, 0, 0, -1) } catch (e) { missed(e) }
+        for (local i = 0; i < n; i++) try { army.createUnit(types[i % types.len()], 2 + random() % 2, 0, 0, -1) } catch (e) { missed(e) }
         try { army.besiegeSettlement(st, false) } catch (e) { log("rebel siege: " + e) }
         s.rebelCd[key] <- t
         news("Discontent boils over: rebels rise and besiege " + stName(st) + ".", true, "Rebellion")
@@ -504,7 +496,7 @@ local function neighboursAtWar(a, b) {
 local function blackDeath() {
     local s = store(), y = yearNow(), t = turnNow()
     if (!PLAGUE.enabled) return
-    if (s.bdYear == 0) s.bdYear = PLAGUE.fromYear + RAND() % (PLAGUE.spread > 0 ? PLAGUE.spread : 1)
+    if (s.bdYear == 0) s.bdYear = PLAGUE.fromYear + random() % (PLAGUE.spread > 0 ? PLAGUE.spread : 1)
     if (s.bdTurn >= 0 || y < s.bdYear) return
     s.bdTurn = t
     s.turmoilEnd = t + PLAGUE.turmoilTurns

@@ -47,8 +47,11 @@
 require("dlva.game_core")
 local ROME = ::dlvaGame.port == "romans"
 
+let { alive, catcher, clamp, counter, factionById, factionByName, fname, get, hash, isPlayer, listen, logger, num, openCampaign, playerFaction, setCounter, truthy, turnNow, warner } = require("dlva.lib")
 local PREFIX = "[REIGN] "
-local function rg_log(m) { println(PREFIX + m) }
+local rg_log = logger(PREFIX)
+local missed = catcher(PREFIX)
+local warn_once = warner(PREFIX)
 
 local USE_EXTRA_TROOP_PERSONAS = false   // 14 extra names; turn on after running the probe
 local SHOW_MESSAGES = true               // succession, ambition and era scrolls for the player
@@ -380,30 +383,15 @@ foreach (k, _ in DATA.temperaments) TEMP_KEYS.append(k)
 AMB_KEYS.sort(); TEMP_KEYS.sort()
 
 local rg = {
-    ready = false, calibrated = false, counters_ok = false,
+    ready = false, calibrated = false,
     st = {},            // faction -> state
     troop_index = {},   // troop persona word -> engine index
     bias0 = {},         // "faction|field" -> production bias read this session
-    warned = {},
     era = 0, era_turn = 0, turn = 0
 }
 
 // ---------------------------------------------------------------- helpers
-local function get(o, k) {
-    if (o == null) return null
-    try { local v = o[k]; if (typeof v == "function") v = v.call(o); return v } catch (e) {}
-    return null
-}
-local function num(v, d) { if (v == null) return d; try { return v.tofloat() } catch (e) {} return d }
-local function truthy(v) { return v == true || v == 1 }
-local function warn_once(key, m) { if (key in rg.warned) return; rg.warned[key] <- true; rg_log(m) }
 local function clampi(v, lo, hi) { v = v.tointeger(); return v < lo ? lo : (v > hi ? hi : v) }
-local function clampf(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v) }
-local function hash(s) {
-    local h = 2166136261
-    for (local i = 0; i < s.len(); i++) h = ((h ^ s[i]) * 16777619) & 0x7fffffff
-    return h
-}
 local function roll(s) { return (hash(s) % 10000) / 10000.0 }
 local function index_of(arr, v) { foreach (i, x in arr) if (x == v) return i; return null }
 local function contains(arr, v) { return index_of(arr, v) != null }
@@ -423,85 +411,12 @@ local function pretty(name) {
     return out
 }
 
-local function fname(f) {
-    if (f == null) return null
-    foreach (k in ["name", "internalName"]) {
-        try { local v = f[k]; if (typeof v == "string" && v.len() > 0) return v } catch (e) {}
-    }
-    try { return f.record.name } catch (e) {}
-    return null
-}
 local function fdisplay(f) { local d = get(f, "displayName"); return d == null ? pretty(fname(f)) : d }
-local function fid(f) { local i = get(f, "id"); if (i == null) i = get(f, "index"); return i }
-// Faction.isNeighbourFaction(other) takes the Faction object (api.d.nut)
-local function borders(a, b) {
-    if (a == null || b == null) return false
-    try { return a.isNeighbourFaction(b) == true } catch (e) {}
-    try { return a.isNeighbourFaction(fid(b)) == true } catch (e) {}
-    return false
-}
-// M2EX has no root `campaign` table. The running campaign is the Campaign singleton
-// (Campaign.current(), check isOpen) and game-wide calls live on `game` (factionCount, religionName,
-// localFaction). Same pattern as the shipped raze_settlement.nut.
-local function camp() {
-    try { local c = ::Campaign.current(); if (c != null && truthy(get(c, "isOpen"))) return c } catch (e) {}
-    try { local c = ::game.campaign; if (typeof c == "function") c = c.call(::game); if (c != null) return c } catch (e) {}
-    try { local c = getroottable().campaign; if (c != null) return c } catch (e) {}
-    return null
-}
-local function game_get(k) { try { local v = ::game[k]; if (typeof v == "function") v = v.call(::game); return v } catch (e) {} return null }
-local fidx = { byName = {}, byId = {}, built = false }
-local function rebuild_factions() {
-    local c = camp()
-    fidx.byName = {}; fidx.byId = {}; fidx.built = false
-    if (c == null) return
-    local n = num(game_get("factionCount"), 0.0).tointeger()
-    local limit = n > 0 ? n : 200
-    for (local i = 0; i < limit; i++) {
-        local f = null, failed = false
-        try { f = c.factionByOrder(i) } catch (e) { failed = true }
-        if (f == null || failed) { if (n <= 0) break; continue }
-        local nm = fname(f)
-        if (nm == null) continue
-        fidx.byName[nm] <- f
-        local id = fid(f)
-        if (id != null) fidx.byId[id.tostring()] <- f
-    }
-    fidx.built = fidx.byName.len() > 0
-}
-local function faction_by_name(n) {
-    local c = camp()
-    if (c == null) return null
-    try { local f = c.factionByName(n); if (f != null) return f } catch (e) {}
-    if (!fidx.built) rebuild_factions()
-    return n in fidx.byName ? fidx.byName[n] : null
-}
-local function faction_by_id(i) {
-    local c = camp()
-    if (c == null || i == null) return null
-    try { local f = c.factionById(i); if (f != null) return f } catch (e) {}
-    if (!fidx.built) rebuild_factions()
-    local k = i.tostring()
-    return k in fidx.byId ? fidx.byId[k] : null
-}
-local function has_realms() { foreach (n, _ in DATA.factions) if (faction_by_name(n) != null) return true; return false }
-local function is_player(f) { return truthy(get(f, "isPlayerControlled")) }
-local function alive(f) { try { return ::dlvaGame.isAlive(f) } catch (e) { local s = get(f, "status"); return s == null || s == 0 } }
-local function player() {
-    local c = camp()
-    if (c != null) {
-        try { local f = c.playerFaction(0); if (f != null) return f } catch (e) {}
-        try { local f = c.playerFaction; if (typeof f != "function" && f != null) return f } catch (e) {}
-    }
-    local lf = game_get("localFaction")
-    if (lf != null && typeof lf != "integer") return lf
-    if (!fidx.built) rebuild_factions()
-    foreach (nm, f in fidx.byName) if (is_player(f)) return f
-    return null
-}
+local function borders(a, b) { return a != null && b != null && a.isNeighbourFaction(b) == true }
+local function has_realms() { foreach (n, _ in DATA.factions) if (factionByName(n) != null) return true; return false }
 // A realm's faith: its strongest belief (descr_beliefs.txt) where the mod has beliefs, else its culture name
 local function religion_name(f) {
-    try { local n = ::dlvaGame.faithOf(f); if (n != null && n != "") return n } catch (e) {}   // "" means unknown
+    try { local n = ::dlvaGame.faithOf(f); if (n != null && n != "") return n } catch (e) { missed(e) }   // "" means unknown
     return null
 }
 // faith families. A sect or kindred church counts as its parent faith wherever the script compares
@@ -517,65 +432,14 @@ local function family_of(f) { return faith_family(religion_name(f)) }
 
 local function all_factions() {
     local out = []
-    foreach (nm, _ in DATA.factions) { local f = faction_by_name(nm); if (f != null && alive(f)) out.append(f) }
+    foreach (nm, _ in DATA.factions) { local f = factionByName(nm); if (f != null && alive(f)) out.append(f) }
     return out
 }
 
-// ---------------------------------------------------------------- engine bridges
-local function bridge(names) {
-    foreach (tbl in ["game", "scripting"]) {
-        local t = null
-        try { t = getroottable()[tbl] } catch (e) { continue }
-        foreach (n in names) { try { if (n in t) return [t, t[n]] } catch (e) {} }
-    }
-    local c = camp()
-    if (c != null) foreach (n in names) { try { local m = c[n]; if (m != null) return [c, m] } catch (e) {} }
-    return null
-}
-// game.runScriptCommand(command, args) takes the bare token and the rest of the line as two strings
-// (api.d.nut) and returns true when the command parsed and ran.
-local function run_cmd(cmd, args) {
-    local b = bridge(["runScriptCommand"])
-    if (b == null) { warn_once("cmd", "runScriptCommand is unavailable; '" + cmd + " " + args + "' not run"); return false }
-    try { return b[1].call(b[0], cmd, args) != false } catch (e) { warn_once("cmde", "runScriptCommand " + cmd + " failed: " + e) }
-    return false
-}
-local function counter_get(name) {
-    foreach (n in ["getEventCounter", "eventCounter"]) {
-        local b = bridge([n])
-        if (b == null) continue
-        try { local v = b[1].call(b[0], name); rg.counters_ok = true; return v == null ? 0 : v.tointeger() } catch (e) {}
-    }
-    return 0
-}
-local function counter_set(name, v) {
-    local b = bridge(["setEventCounter"])
-    if (b != null) { try { b[1].call(b[0], name, v); return true } catch (e) {} }
-    return run_cmd("set_event_counter", name + " " + v)
-}
-local function show(title, body, factionIds, picture) {
-    if (!SHOW_MESSAGES) return
-    local b = bridge(["showHistoricEvent"])
-    if (b == null) { warn_once("msg", "showHistoricEvent is unavailable; messages only in the log"); return }
-    try { b[1].call(b[0], picture, title, body, false, factionIds); return } catch (e) {}
-    try { b[1].call(b[0], picture, title, body); return } catch (e) { warn_once("msge", "showHistoricEvent failed: " + e) }
-}
-local function turn_now() {
-    local c = camp()
-    if (c != null) foreach (n in ["turnNumber", "currentTurn", "turn"]) {
-        try { local v = c[n]; if (typeof v == "function") v = v.call(c); if (v != null) return v.tointeger() } catch (e) {}
-    }
-    return rg.turn
-}
+local function run_cmd(cmd, args) { return ::game.runScriptCommand(cmd, args) != false }
+local function show(title, body, picture) { if (SHOW_MESSAGES) ::game.showHistoricEvent(picture, title, body) }
 
 // ---------------------------------------------------------------- the leader
-local function leader_of(f) {
-    local ch = get(f, "leader")
-    local rec = get(ch, "record")
-    if (rec == null) rec = get(ch, "characterRecord")
-    if (rec == null) rec = ch
-    return [ch, rec]
-}
 
 // Faction.hasSeaAccess reads false for every faction,
 // so the coast is read from the faction's ports and its regions' sea connections
@@ -587,13 +451,13 @@ local function sea_access(f) {
             local s = f.settlement(i)
             if (truthy(get(s, "hasPort"))) return true
             if (num(get(::stratMap.region(s.regionId), "seaConnectedCount"), 0.0) > 0) return true
-        } catch (e) {}
+        } catch (e) { missed(e) }
     }
     return false
 }
 local function leader_attrs(f) {
-    local lr = leader_of(f), ch = lr[0], rec = lr[1]
-    local function attr(k) { local v = get(ch, k); if (v == null) v = get(rec, k); return num(v, 0.0) }
+    local rec = f.leader
+    local function attr(k) { return num(get(rec, k), 0.0) }
     // Rome has no chivalry, dread, piety or authority: influence stands in for authority
     local chiv = ROME ? 0.0 : attr("chivalry"), auth = ROME ? 0.0 : attr("authority"), mgmt = attr("management"), loyal = attr("loyalty")
     if (auth == 0.0) auth = attr("influence")
@@ -629,7 +493,7 @@ local function rel_add(q, rel, strength, why) {
     }
 }
 local function leader_traits(f) {
-    local rec = leader_of(f)[1]
+    local rec = f.leader
     local q = { vec = vzero(), hate = {}, fear = {}, feud = {}, contempt = {}, kin = {}, hate_faith = {}, fear_faith = {},
                 why = {}, top = [], spouse = "" }
     local held = []
@@ -647,7 +511,7 @@ local function leader_traits(f) {
     if (guard == 0) {
         foreach (nm, _ in DATA.traits) {
             local lv = null
-            try { lv = rec.traitLevel(nm) } catch (e) {}
+            try { lv = rec.traitLevel(nm) } catch (e) { missed(e) }
             if (lv != null && lv > 0) held.append([nm, lv.tofloat()])
         }
     }
@@ -664,7 +528,7 @@ local function leader_traits(f) {
     local na = clampi(num(get(rec, "ancillaryCount"), 0.0), 0, 16)
     for (local i = 0; i < na; i++) {
         local an = null
-        try { an = rec.getAncillary(i) } catch (e) {}
+        try { an = rec.getAncillary(i) } catch (e) { missed(e) }
         local nm = get(an, "name")
         if (nm == null || !(nm in DATA.ancs)) continue
         local ad = DATA.ancs[nm]
@@ -675,7 +539,7 @@ local function leader_traits(f) {
     local sp = get(rec, "spouse")
     local home = get(sp, "originalFaction")
     if (home == null) home = get(sp, "faction")
-    if (typeof home == "integer") home = faction_by_id(home)
+    if (typeof home == "integer") home = factionById(home)
     local hn = fname(home)
     if (hn != null && hn != fname(f) && hn in DATA.factions) { q.kin[hn] <- (hn in q.kin ? q.kin[hn] : 0.0) + 2.0; q.why[hn] <- "his marriage"; q.spouse = hn }
     q.top.sort(@(a, b) b[1] <=> a[1])
@@ -730,7 +594,7 @@ local function pick_target(f, kind, seed) {
     if (kind == "") return ""
     local nm = fname(f), info = DATA.factions[nm]
     local pool = []
-    foreach (o in (kind == "rival" ? info.rivals : info.partners)) { local of = faction_by_name(o); if (of != null && alive(of)) pool.append(o) }
+    foreach (o in (kind == "rival" ? info.rivals : info.partners)) { local of = factionByName(o); if (of != null && alive(of)) pool.append(o) }
     if (pool.len() == 0) {
         local myFam = family_of(f)
         foreach (o in all_factions()) {
@@ -853,10 +717,10 @@ local function outputs(f) {
     local rk = "balanced", rb = 0.6
     foreach (k, x in regions) if (x > rb) { rb = x; rk = k }
     s.out <- {
-        inv = clampf(1.0 + 0.3 * v.aggr, 0.35, 1.9),
-        holy = clampf(110.0 * v.holy, 0.0, 450.0),
-        venge = clampf(110.0 * v.venge, 0.0, 450.0),
-        oppo = clampf(90.0 * v.oppo, 0.0, 350.0),
+        inv = clamp(1.0 + 0.3 * v.aggr, 0.35, 1.9),
+        holy = clamp(110.0 * v.holy, 0.0, 450.0),
+        venge = clamp(110.0 * v.venge, 0.0, 450.0),
+        oppo = clamp(90.0 * v.oppo, 0.0, 350.0),
         peace = v.peace, diplo = v.diplo, depend = v.depend, raid = v.raid,
         defend = v.defend >= 1.4 ? 5 : (v.defend >= 0.7 ? 4 : ((v.aggr > 1.2 && v.defend < 0.3) ? 3 : -1)),
         tag = RANKS[clampi(rank + (v.treach >= 0 ? (v.treach + 0.5).tointeger() : -((-v.treach + 0.5).tointeger())), 0, 4)],
@@ -869,7 +733,7 @@ local function outputs(f) {
 // ---------------------------------------------------------------- applying
 local function apply(f, betrayal) {
     local nm = fname(f)
-    if (is_player(f) || !(nm in rg.st)) return
+    if (isPlayer(f) || !(nm in rg.st)) return
     local s = rg.st[nm]
     if (!("out" in s) || !("e" in s)) return
     local ei = index_of(ECON, s.e)
@@ -880,13 +744,13 @@ local function apply(f, betrayal) {
 
 local function save_state(nm) {
     local s = rg.st[nm]
-    counter_set("dlva6_a_" + nm, index_of(AMB_KEYS, s.amb) + 1)
-    local tf = s.target == "" ? null : faction_by_name(s.target)
-    counter_set("dlva6_at_" + nm, tf == null ? 0 : fid(tf) + 1)
-    counter_set("dlva6_t_" + nm, index_of(TEMP_KEYS, s.temp) + 1)
-    counter_set("dlva6_p_" + nm, index_of(ECON, s.e) * 100 + index_of(DATA.troop_words, s.m) + 1)
-    counter_set("dlva6_s_" + nm, ((s.bw * 1000 + s.bl) * 1000 + s.rc) * 1000 + s.rl + 1)
-    counter_set("dlva6_ab_" + nm, s.amb_turn + 1)
+    setCounter("dlva6_a_" + nm, index_of(AMB_KEYS, s.amb) + 1)
+    local tf = s.target == "" ? null : factionByName(s.target)
+    setCounter("dlva6_at_" + nm, tf == null ? 0 : tf.id + 1)
+    setCounter("dlva6_t_" + nm, index_of(TEMP_KEYS, s.temp) + 1)
+    setCounter("dlva6_p_" + nm, index_of(ECON, s.e) * 100 + index_of(DATA.troop_words, s.m) + 1)
+    setCounter("dlva6_s_" + nm, ((s.bw * 1000 + s.bl) * 1000 + s.rc) * 1000 + s.rl + 1)
+    setCounter("dlva6_ab_" + nm, s.amb_turn + 1)
 }
 
 local function snapshot(f, s) {
@@ -910,7 +774,7 @@ local function describe(f) {
         foreach (kind in ["feud", "hate", "fear", "kin", "contempt"]) {
             foreach (t, x in s.q[kind]) {
                 if (bits.len() >= 3) break
-                local tf = faction_by_name(t)
+                local tf = factionByName(t)
                 bits.append(words[kind] + " " + (tf == null ? pretty(t) : fdisplay(tf)))
             }
         }
@@ -920,13 +784,13 @@ local function describe(f) {
         }
     }
     txt += ".\nAmbition: " + amb.name
-    if (s.target != "") { local tf = faction_by_name(s.target); txt += " - " + (tf == null ? pretty(s.target) : fdisplay(tf)) }
+    if (s.target != "") { local tf = factionByName(s.target); txt += " - " + (tf == null ? pretty(s.target) : fdisplay(tf)) }
     txt += ".\nWorld: " + DATA.eras[rg.era].name + "."
     return txt
 }
 
 local function player_cares(f) {
-    local p = player()
+    local p = playerFaction()
     if (p == null) return false
     if (fname(p) == fname(f)) return true
     return borders(p, f)
@@ -970,20 +834,20 @@ local function set_label(f, type) {
     } catch (e) { warn_once("lbl", "aiLabel cannot be written: " + e) }
 }
 local function maybe_switch_type(f, why) {
-    local nm = fname(f), s = rg.st[nm], info = DATA.factions[nm], now = turn_now()
-    if (is_player(f)) return false
+    local nm = fname(f), s = rg.st[nm], info = DATA.factions[nm], now = turnNow()
+    if (isPlayer(f)) return false
     if (why != "new leader" && ("type_turn" in s) && now - s.type_turn < 20) return false
     local want = desired_type(f, s, why), cur = cur_type(nm)
     if (want == cur) return false
     set_label(f, want == info.type ? "" : want)
     s.type <- want
     s.type_turn <- now
-    counter_set("dlva6_ty_" + nm, index_of(DATA.type_keys, want) + 1)
-    counter_set("dlva6_tt_" + nm, now + 1)
+    setCounter("dlva6_ty_" + nm, index_of(DATA.type_keys, want) + 1)
+    setCounter("dlva6_tt_" + nm, now + 1)
     rg_log(nm + ": behaviour type " + cur + " -> " + want + " (" + why + ")")
     if (player_cares(f)) {
         local phrase = DATA.type_switch[want == info.type ? "native" : want]
-        show(fdisplay(f) + " changes course", fdisplay(f) + " " + phrase + ".", [fid(player())], "historic_event")
+        show(fdisplay(f) + " changes course", fdisplay(f) + " " + phrase + ".", "historic_event")
     }
     return true
 }
@@ -999,8 +863,8 @@ local function settle(f, why, announce) {
     rg_log(nm + ": " + s.leader + " - " + s.temp + ", ambition " + s.amb + (s.target != "" ? " (" + s.target + ")" : "") +
            ", " + s.e + " " + s.m + ", " + s.out.tag + ", moods " + s.moods.len() + " - " + why)
     if (announce && player_cares(f)) {
-        local p = player()
-        show(fdisplay(f) + ": " + (why == "new leader" ? "a new ruler" : "a change of course"), describe(f), [fid(p)], "new_faction_leader")
+        local p = playerFaction()
+        show(fdisplay(f) + ": " + (why == "new leader" ? "a new ruler" : "a change of course"), describe(f), "new_faction_leader")
     }
 }
 
@@ -1011,7 +875,7 @@ local function new_reign(f, why, announce) {
     local a = leader_attrs(f)
     s.leader <- a.name
     s.q <- leader_traits(f)
-    s.temp <- pick_temperament(f, a, s.q, nm + "|" + a.name + "|" + turn_now())
+    s.temp <- pick_temperament(f, a, s.q, nm + "|" + a.name + "|" + turnNow())
     snapshot(f, s)
     if (why == "new leader") maybe_switch_type(f, why)
     settle(f, why, announce)
@@ -1035,31 +899,31 @@ local function calibrate() {
         if (bi != null) { found[w] <- bi; distinct[bi] <- true }
     }
     if (found.len() >= 3 && distinct.len() < 2) { rg_log("troop personas not readable yet; will retry"); return false }
-    foreach (w, bi in found) { rg.troop_index[w] <- bi; counter_set("dlva6_tp_" + w, bi + 1) }
+    foreach (w, bi in found) { rg.troop_index[w] <- bi; setCounter("dlva6_tp_" + w, bi + 1) }
     return found.len() > 0
 }
 local function load_calibration() {
-    foreach (w in DATA.troop_words) { local v = counter_get("dlva6_tp_" + w); if (v > 0) rg.troop_index[w] <- v - 1 }
+    foreach (w in DATA.troop_words) { local v = counter("dlva6_tp_" + w); if (v > 0) rg.troop_index[w] <- v - 1 }
     return rg.troop_index.len() > 0
 }
 
 local function load_state(f) {
     local nm = fname(f)
-    local a = counter_get("dlva6_a_" + nm), t = counter_get("dlva6_t_" + nm)
+    local a = counter("dlva6_a_" + nm), t = counter("dlva6_t_" + nm)
     if (a <= 0 || t <= 0 || a > AMB_KEYS.len() || t > TEMP_KEYS.len()) return false
     local s = { amb = AMB_KEYS[a - 1], temp = TEMP_KEYS[t - 1], target = "", q = null, moods = [], leader = leader_attrs(f).name }
-    local at = counter_get("dlva6_at_" + nm)
-    if (at > 0) { local tf = faction_by_id(at - 1); if (tf != null) s.target = fname(tf) }
-    local p = counter_get("dlva6_p_" + nm) - 1
+    local at = counter("dlva6_at_" + nm)
+    if (at > 0) { local tf = factionById(at - 1); if (tf != null) s.target = fname(tf) }
+    local p = counter("dlva6_p_" + nm) - 1
     if (p >= 0 && p / 100 < ECON.len() && p % 100 < DATA.troop_words.len()) { s.e <- ECON[p / 100]; s.m <- DATA.troop_words[p % 100] }
-    local sn = counter_get("dlva6_s_" + nm) - 1
+    local sn = counter("dlva6_s_" + nm) - 1
     if (sn < 0) sn = 0
     s.rl <- sn % 1000; s.rc <- (sn / 1000) % 1000; s.bl <- (sn / 1000000) % 1000; s.bw <- (sn / 1000000000) % 1000
-    s.amb_turn <- counter_get("dlva6_ab_" + nm) - 1
-    local ty = counter_get("dlva6_ty_" + nm)
+    s.amb_turn <- counter("dlva6_ab_" + nm) - 1
+    local ty = counter("dlva6_ty_" + nm)
     if (ty > 0 && ty <= DATA.type_keys.len()) {
         s.type <- DATA.type_keys[ty - 1]
-        s.type_turn <- counter_get("dlva6_tt_" + nm) - 1
+        s.type_turn <- counter("dlva6_tt_" + nm) - 1
     }
     s.q = leader_traits(f)
     rg.st[nm] <- s
@@ -1072,30 +936,28 @@ local function roll_era(seed) {
     local e = hash(seed) % n
     if (e == rg.era && n > 1) e = (e + 1) % n
     rg.era = e
-    rg.era_turn = turn_now()
-    counter_set("dlva6_era", rg.era + 1)
-    counter_set("dlva6_era_turn", rg.era_turn + 1)
+    rg.era_turn = turnNow()
+    setCounter("dlva6_era", rg.era + 1)
+    setCounter("dlva6_era_turn", rg.era_turn + 1)
 }
 
 local function init_body() {
     rg.ready = true
-    rebuild_factions()
-    rg.turn = counter_get("dlva6_turn") - 1
+    rg.turn = counter("dlva6_turn") - 1
     if (rg.turn < 0) rg.turn = 0
     rg.st = {}; rg.bias0 = {}; rg.troop_index = {}
     if (!load_calibration()) calibrate()
     rg.calibrated = rg.troop_index.len() > 0
-    local ev = counter_get("dlva6_era")
-    if (!rg.counters_ok) rg_log("no event-counter reader found: personalities are re-rolled on every load")
-    local seed = "dlva6|" + turn_now() + "|" + (player() == null ? "" : fname(player()))
-    try { local c = camp(); seed += "|" + get(c, "startYear") + "|" + get(c, "millisecondCount") } catch (e) {}
-    try { local rt = getroottable(); if ("clock" in rt) seed += "|" + rt.clock() } catch (e) {}
-    if (ev > 0 && ev <= DATA.eras.len()) { rg.era = ev - 1; rg.era_turn = counter_get("dlva6_era_turn") - 1 }
+    local ev = counter("dlva6_era")
+    local seed = "dlva6|" + turnNow() + "|" + (playerFaction() == null ? "" : fname(playerFaction()))
+    try { local c = openCampaign(); seed += "|" + get(c, "startYear") + "|" + get(c, "millisecondCount") } catch (e) { missed(e) }
+    try { local rt = getroottable(); if ("clock" in rt) seed += "|" + rt.clock() } catch (e) { missed(e) }
+    if (ev > 0 && ev <= DATA.eras.len()) { rg.era = ev - 1; rg.era_turn = counter("dlva6_era_turn") - 1 }
     else roll_era(seed)
     local fresh = []
     foreach (f in all_factions()) if (!load_state(f)) fresh.append(f)
     foreach (nm, s in rg.st) {
-        local f = faction_by_name(nm)
+        local f = factionByName(nm)
         compose(f)
         outputs(f)
         if (!("e" in s)) {
@@ -1109,14 +971,14 @@ local function init_body() {
     fresh.sort(@(x, y) hash(seed + fname(x)) <=> hash(seed + fname(y)))
     foreach (f in fresh) {
         local nm = fname(f)
-        local s = { amb = null, temp = null, target = "", q = null, moods = [], leader = "", amb_turn = turn_now() }
+        local s = { amb = null, temp = null, target = "", q = null, moods = [], leader = "", amb_turn = turnNow() }
         rg.st[nm] <- s
         s.amb = pick_ambition(f, seed + "|" + nm)
         s.target = pick_target(f, DATA.ambitions[s.amb].target, seed + "|" + nm)
         new_reign(f, "campaign start", false)
     }
     if (fresh.len() > 0) {
-        local p = player()
+        local p = playerFaction()
         if (p != null) {
             // the opening book (opening_book.nut) shows these on its last page
             local lines = [DATA.eras[rg.era].name + ". " + DATA.eras[rg.era].line]
@@ -1129,7 +991,7 @@ local function init_body() {
         }
     }
     rg_log("ready: " + rg.st.len() + " factions (" + fresh.len() + " new), era " + DATA.eras[rg.era].key +
-           ", troop personas " + (rg.calibrated ? "calibrated" : "not yet calibrated") + (rg.counters_ok ? "" : ", no saved state"))
+           ", troop personas " + (rg.calibrated ? "calibrated" : "not yet calibrated"))
 }
 // one guarded entry point. The module is required during the first campaignMapLoaded, after that
 // event has fired, so it must also start itself at load (see the bottom of this file).
@@ -1142,13 +1004,13 @@ local function init() {
 
 // ---------------------------------------------------------------- living changes
 local function maybe_shift_ambition(f) {
-    local nm = fname(f), s = rg.st[nm], now = turn_now()
+    local nm = fname(f), s = rg.st[nm], now = turnNow()
     if (now - s.amb_turn < 20) return
     local ch = change(f, s), dC = ch.won, dR = ch.lost
     local to = null, target = ""
     if (dR - dC >= 3) {
         to = "reconquest"
-        local foe = faction_by_id(num(get(f, "lastOpponentId"), -1.0).tointeger())
+        local foe = factionById(num(get(f, "lastOpponentId"), -1.0).tointeger())
         if (foe != null) target = fname(foe)
         if (target == "" || roll(nm + now) < 0.4) { to = "survival"; target = "" }
     } else if (dC - dR >= 4 && s.amb != "hegemony") to = "hegemony"
@@ -1160,13 +1022,13 @@ local function maybe_shift_ambition(f) {
 }
 
 local function maybe_new_era() {
-    local now = turn_now()
+    local now = turnNow()
     if (rg.era_turn < 0 || now - rg.era_turn < DATA.era_turns) return
     roll_era("era|" + now)
     foreach (f in all_factions()) { local nm = fname(f); if (nm in rg.st) { compose(f); outputs(f); apply(f, true) } }
-    local p = player()
+    local p = playerFaction()
     rg_log("new era: " + DATA.eras[rg.era].key)
-    if (p != null) show(DATA.eras[rg.era].name, DATA.eras[rg.era].line, [fid(p)], "historic_event")
+    if (p != null) show(DATA.eras[rg.era].name, DATA.eras[rg.era].line, "historic_event")
 }
 
 // ---------------------------------------------------------------- per-turn steering
@@ -1178,7 +1040,7 @@ local REGION_FIELDS = { military = "militaryRegionCount", financial = "financial
 
 local function steer_production(ai) {
     local f = get(ai, "faction"), nm = fname(f)
-    if (nm == null || !(nm in rg.st) || is_player(f) || !("out" in rg.st[nm])) return
+    if (nm == null || !(nm in rg.st) || isPlayer(f) || !("out" in rg.st[nm])) return
     local o = rg.st[nm].out
     local p = get(ai, "productionAi")
     if (p == null) { warn_once("pai", "productionAi not readable in aiTurn"); return }
@@ -1186,13 +1048,13 @@ local function steer_production(ai) {
     foreach (agent, x in o.agents) {
         local field = AGENT_FIELDS[agent]
         local at = null
-        try { at = ::Enum.CharacterType[agent] } catch (e) {}
+        try { at = ::Enum.CharacterType[agent] } catch (e) { missed(e) }
         if (at == null) { warn_once("ab" + field, "CharacterType." + agent + " unknown"); continue }
         local cur = null
-        try { cur = p.agentBias(at) } catch (e) {}
+        try { cur = p.agentBias(at) } catch (e) { missed(e) }
         if (cur == null) { warn_once("ab" + field, field + " not readable (agentBias " + at + ")"); continue }
         local b = base_bias(nm, field, cur)
-        try { if (p.setAgentBias(at, (b * clampf(1.0 + 0.45 * x, 0.3, 3.0)).tointeger()) != true) warn_once("abw" + field, "setAgentBias refused " + agent) } catch (e) { warn_once("abw" + field, "setAgentBias(" + agent + ") failed: " + e) }
+        try { if (p.setAgentBias(at, (b * clamp(1.0 + 0.45 * x, 0.3, 3.0)).tointeger()) != true) warn_once("abw" + field, "setAgentBias refused " + agent) } catch (e) { warn_once("abw" + field, "setAgentBias(" + agent + ") failed: " + e) }
     }
     foreach (kind, field in REGION_FIELDS) {
         local cur = get(p, field)
@@ -1206,15 +1068,15 @@ local function steer_ltgd(l) {
     local f = get(l, "faction")
     if (f == null) f = get(get(l, "aiFaction"), "faction")
     local nm = fname(f)
-    if (nm == null || !(nm in rg.st) || is_player(f) || !("out" in rg.st[nm])) return
+    if (nm == null || !(nm in rg.st) || isPlayer(f) || !("out" in rg.st[nm])) return
     local s = rg.st[nm], o = s.out, info = DATA.factions[nm]
-    local myRel = religion_name(f), myFam = family_of(f), myId = fid(f)
+    local myRel = religion_name(f), myFam = family_of(f), myId = f.id
     local lastFoe = get(f, "lastOpponentId")
     local q = s.q == null ? { hate = {}, fear = {}, feud = {}, contempt = {}, kin = {}, hate_faith = {}, fear_faith = {} } : s.q
     local amb = DATA.ambitions[s.amb]
     local rows = [], wars = 0
     foreach (other in all_factions()) {
-        local oid = fid(other)
+        local oid = other.id
         if (oid == null || oid == myId) continue
         local att = null
         try { att = l.attitudeTowards(oid) } catch (e) { warn_once("att", "attitudeTowards failed: " + e); return }
@@ -1240,19 +1102,19 @@ local function steer_ltgd(l) {
                 if (on in q.hate) p += 80.0 * q.hate[on]
                 if (on in q.feud) p += 120.0 * q.feud[on]
                 if (on in q.contempt) p += 45.0 * q.contempt[on]
-                if (on in q.fear) p *= clampf(1.0 - 0.15 * q.fear[on], 0.3, 1.0)
-                if (rf != null && rf in q.fear_faith) p *= clampf(1.0 - 0.1 * q.fear_faith[rf], 0.4, 1.0)
-                if (on in q.kin) p *= clampf(1.0 - 0.15 * q.kin[on], 0.35, 1.0)
+                if (on in q.fear) p *= clamp(1.0 - 0.15 * q.fear[on], 0.3, 1.0)
+                if (rf != null && rf in q.fear_faith) p *= clamp(1.0 - 0.1 * q.fear_faith[rf], 0.4, 1.0)
+                if (on in q.kin) p *= clamp(1.0 - 0.15 * q.kin[on], 0.35, 1.0)
                 // the realm's memory of battles against this foe outlives any one ruler
                 local bs = null
-                try { bs = f.battleStatsVs(oid) } catch (e) {}
+                try { bs = f.battleStatsVs(oid) } catch (e) { missed(e) }
                 if (bs != null) {
                     local won = num(get(bs, "battlesWon"), 0.0), lost = num(get(bs, "battlesLost"), 0.0)
                     local edge = won - lost
-                    if (edge >= 2) p += 30.0 * clampf(edge, 0.0, 6.0)
+                    if (edge >= 2) p += 30.0 * clamp(edge, 0.0, 6.0)
                     else if (edge <= -2) {
-                        if (o.inv >= 1.15 || o.venge >= 150) p += 40.0 * clampf(-edge, 0.0, 6.0)
-                        else p *= clampf(1.0 + 0.08 * edge, 0.5, 1.0)
+                        if (o.inv >= 1.15 || o.venge >= 150) p += 40.0 * clamp(-edge, 0.0, 6.0)
+                        else p *= clamp(1.0 + 0.08 * edge, 0.5, 1.0)
                     }
                 }
                 if (isTarget && amb.target == "rival") p += 150.0 + o.venge
@@ -1293,9 +1155,8 @@ local function steer_ltgd(l) {
 }
 
 // ---------------------------------------------------------------- events
-local function listen(name, handler) { try { ::events.on(name, handler) } catch (e) { rg_log("events.on(" + name + ") failed: " + e) } }
 listen("campaignMapLoaded", @(...) init())
-listen("unloadCampaign", function(...) { fidx.built = false; rg.ready = false; rg.calibrated = false; rg.st = {}; rg.bias0 = {}; rg.troop_index = {} })
+listen("unloadCampaign", function(...) { rg.ready = false; rg.calibrated = false; rg.st = {}; rg.bias0 = {}; rg.troop_index = {} })
 listen("BecomesFactionLeader", function(e) {
     try { init() } catch (err) { warn_once("init", "init: " + err) }
     if (!rg.ready) return
@@ -1310,13 +1171,13 @@ listen("FactionTurnStart", function(e) {
     try { init() } catch (err) { warn_once("init", "init: " + err) }
     if (!rg.ready) return
     local f = get(e, "faction"), nm = fname(f)
-    if (is_player(f)) { rg.turn++; counter_set("dlva6_turn", rg.turn + 1); rebuild_factions(); maybe_new_era() }
+    if (isPlayer(f)) { rg.turn++; setCounter("dlva6_turn", rg.turn + 1); maybe_new_era() }
     if (!rg.calibrated && calibrate()) {
         rg.calibrated = true
         foreach (o in all_factions()) { local on = fname(o); if (on in rg.st) settle(o, "personas calibrated", false) }
         return
     }
-    if (nm == null || !(nm in rg.st) || is_player(f)) return
+    if (nm == null || !(nm in rg.st) || isPlayer(f)) return
     maybe_shift_ambition(f)
     if (maybe_switch_type(f, "turn")) { settle(f, "type changed", false); return }
     local before = rg.st[nm].moods.len()
@@ -1337,10 +1198,10 @@ getroottable().dlva_reigns_list <- function() {
     foreach (nm, s in rg.st) rg_log(nm + ": " + s.temp + " / " + s.amb + (s.target != "" ? " (" + s.target + ")" : "") +
                                    " / " + ("e" in s ? s.e + " " + s.m : "?") + " / " + ("out" in s ? s.out.tag : "?"))
 }
-getroottable().dlva_reigns_show <- function(nm) { local f = faction_by_name(nm); if (f != null && nm in rg.st) rg_log(describe(f)) }
-getroottable().dlva_reigns_reroll <- function(nm) { local f = faction_by_name(nm); if (f != null) new_reign(f, "new leader", true) }
+getroottable().dlva_reigns_show <- function(nm) { local f = factionByName(nm); if (f != null && nm in rg.st) rg_log(describe(f)) }
+getroottable().dlva_reigns_reroll <- function(nm) { local f = factionByName(nm); if (f != null) new_reign(f, "new leader", true) }
 getroottable().dlva_reigns_probe <- function(i) {
-    foreach (f in all_factions()) if (!is_player(f)) {
+    foreach (f in all_factions()) if (!isPlayer(f)) {
         f.aiTroopPersona = i
         rg_log(fname(f) + " troop persona index " + i + " -> reads back " + get(f, "aiTroopPersona") + "; the next production log line names it")
         return
@@ -1349,4 +1210,4 @@ getroottable().dlva_reigns_probe <- function(i) {
 
 // start now if a campaign is already up (main.nut requires modules inside campaignMapLoaded)
 try { init() } catch (err) { rg_log("init at load failed: " + err) }
-rg_log("module loaded (v7.8): campaign " + (camp() == null ? "not open yet" : "open") + ", " + fidx.byName.len() + " factions indexed")
+rg_log("module loaded (v7.8): campaign " + (openCampaign() == null ? "not open yet" : "open"))

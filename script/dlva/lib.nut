@@ -100,7 +100,13 @@ local function factionById(id) {
     local c = campaign()
     return c == null ? null : c.factionById(id)
 }
-local function factionByName(name) { foreach (f in factions()) if (f.name == name) return f; return null }
+local IDS = {}                    // faction name -> id, so a name is only searched for once
+local function factionByName(name) {
+    if (name in IDS) { local f = factionById(IDS[name]); if (f != null && f.name == name) return f }
+    local found = null
+    foreach (f in factions()) { IDS[f.name] <- f.id; if (f.name == name) found = f }
+    return found
+}
 local function isPlayer(f) { return f != null && truthy(f.isPlayerControlled) }
 local function isRebel(f) { return f != null && f.name == "slave" }
 local function playerFaction() {
@@ -222,14 +228,22 @@ local function ancillary(name) {
     }
     return name in ANCILLARIES.names ? ::vnv.ancillary(name) : null
 }
+// Adds units (a list of export_descr_unit types) to an army. Answers how many came.
+local function addUnits(army, units, experience = 0) {
+    local n = 0
+    foreach (u in units) if (army.createUnit(u, experience, 0, 0, -1) != null) n++; else libLog("could not raise " + u)
+    return n
+}
+// The army standing in a town; an empty town gets a garrison first. May still be null.
+local function garrisonOf(town) { local a = town.army; return a != null ? a : town.createGarrisonArmy() }
 // Raises an army for f under a new general, with his bodyguard. units: a list of export_descr_unit types.
-// Answers the army, or null.
-local function raiseArmy(f, first, last, age, x, y, units) {
-    local guard = ::units.generalUnit(f.id, false)
+// guardType: his bodyguard's type; the realm's own general_unit when left out. Answers the army, or null.
+local function raiseArmy(f, first, last, age, x, y, units, guardType = null) {
+    local guard = guardType == null ? ::units.generalUnit(f.id, false) : ::units.get(guardType)
     if (guard == null) { libLog(fname(f) + " has no bodyguard unit (a general_unit its faction owns)"); return null }
     local army = f.spawnArmy(first, last, ::Enum.CharacterType.namedCharacter, "", "", x, y, age, true, 0, guard.index, 2, 0, 0, -1)
     if (army == null) { libLog("no army for " + fname(f) + " at " + x + "," + y); return null }
-    foreach (u in units) if (army.createUnit(u, 1, 0, 0, -1) == null) libLog(fname(f) + " could not raise " + u)
+    addUnits(army, units, 1)
     return army
 }
 
@@ -246,6 +260,6 @@ return {
     fname, factions, factionById, factionByName, isPlayer, isRebel, playerFaction, alive, displayName, rename, money, addMoney, cultureOf, faithOf,
     diplomacy, related, atWar, allied, relate, isVassalOf, vassalize, lordOf,
     regions, regionByName, townOf, townName, towns, capitalOf, give, freeTile,
-    characters, records, living, sameRecord, traitLevel, setTrait, ancillary, raiseArmy,
+    characters, records, living, sameRecord, traitLevel, setTrait, ancillary, addUnits, garrisonOf, raiseArmy,
     switchedOn, rightMod, listen
 }

@@ -78,7 +78,7 @@
 //   exposes ::dlvaCustoms; state in ::persistent.dlvaInc.ns.customs_<book id>
 // ============================================================================
 
-let { addMoney, asText, atWar, capitalOf, catcher, cultureOf, fname, has, isPlayer, logger, money, setTrait, towns, traitLevel } = require("dlva.lib")
+let { addMoney, addUnits, asText, atWar, capitalOf, catcher, cultureOf, factionByName, fname, garrisonOf, has, isPlayer, logger, money, relate, setTrait, towns, traitLevel } = require("dlva.lib")
 local P = "[CUSTOMS] "
 local log = logger(P)
 local missed = catcher(P)
@@ -100,7 +100,6 @@ local function faithOf(f) {
     { local n = ::dlvaGame.creedOf(f); if (n != null) return n }   // the faith on Medieval II; the belief, else the culture, on Rome
     return null
 }
-local function factionByName(n) { foreach (f in I().factions()) if (fname(f) == n) return f; return null }
 local function living() {
     local out = []
     foreach (f in I().factions()) if (I().alive(f) && fname(f) != "slave") out.append(f)
@@ -112,18 +111,6 @@ local function within(a, b, range) { return dist2(xyOf(capitalOf(a)), xyOf(capit
 local function label(s) {
     try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) { missed(e) }
     return I().townName(s)
-}
-local function console(verb, rest, confirm = null) {
-    local ran = false
-    try {
-        local said = ::game.runConsoleCommand(verb, rest); ran = true
-        if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) { missed(e) }
-    if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { missed(e); ran = false }
-    if (ran && (confirm == null || confirm())) return true
-    log(verb + " " + rest + " did not take effect")
-    return false
 }
 local function atWarAny(f) { foreach (o in living()) if (fname(o) != fname(f) && atWar(f, o)) return true; return false }
 local function turmoilOf(s) { try { return ::dlvaGame.unrestOf(s) } catch (e) { missed(e); return 0 } }
@@ -138,13 +125,10 @@ local function records(f) {
     return out
 }
 local function leaderRec(f) { try { return f.leader } catch (e) { missed(e); return null } }
-local function recName(r) { try { return r.fullName } catch (e) { missed(e) } try { return r.displayName } catch (e) { missed(e) } return "the ruler" }
+local function recName(r) { return r == null ? "the ruler" : r.fullName }
 local function shownRec(r) {
-    try {
-        local a = r.displayFirstName, b = r.displayLastName
-        if (a != null && a != "") return a + (b == null || b == "" ? "" : " " + b)
-    } catch (e) { missed(e) }
-    return recName(r).replace("_", " ")
+    if (r == null || r.displayFirstName == null || r.displayFirstName == "") return recName(r).replace("_", " ")
+    return r.displayFirstName + (r.displayLastName == null || r.displayLastName == "" ? "" : " " + r.displayLastName)
 }
 local function kin(r) { try { return r.isFamilyMember } catch (e) { missed(e); return false } }
 local function generals(f) {
@@ -152,14 +136,7 @@ local function generals(f) {
     foreach (r in records(f)) { local a = null; try { a = r.character.army } catch (e) { missed(e) } if (a != null) out.append(r) }
     return out
 }
-local function createUnit(s, unit) {
-    try {
-        local a = s.army, before = a == null ? 0 : a.unitCount
-        if (a != null && a.createUnit(unit, 0, 0, 0, -1) != null && a.unitCount > before) return true
-    } catch (e) { log("create_unit: " + e) }
-    log("create_unit " + unit + " at " + asText(s.name) + " failed")
-    return false
-}
+local function createUnit(s, unit) { local a = garrisonOf(s); return a != null && addUnits(a, [unit]) == 1 }
 local function shuffleTake(list, count) {
     local a = clone list, out = []
     while (out.len() < count && a.len() > 0) out.append(a.remove(rnd() % a.len()))
@@ -353,7 +330,7 @@ local function apply(book, c, eff, ctx) {
         foreach (i, step in eff.steps) if (gained >= step) lv = i + 1
         if (l != null && lv > traitLevel(l, eff.trait)) { setTrait(l, eff.trait, lv); ctx.n = lv } else ctx.n = 0
     } else if (d == "favour") {
-        try { local fs = ::persistent.dlvaFaiths.favour, k = fname(f); local v = ((k in fs) ? fs[k] : 5) + eff.n; fs[k] <- v < 0 ? 0 : (v > 10 ? 10 : v) } catch (e) { missed(e) }
+        if ("dlvaFaiths" in ::persistent) try { local fs = ::persistent.dlvaFaiths.favour, k = fname(f); local v = ((k in fs) ? fs[k] : 5) + eff.n; fs[k] <- v < 0 ? 0 : (v > 10 ? 10 : v) } catch (e) { missed(e) }
     } else if (d == "unit") {
         local u = eff.unit
         if (typeof u == "table") u = (fname(f) in u) ? u[fname(f)] : null
@@ -380,7 +357,7 @@ local function apply(book, c, eff, ctx) {
         local a = ctx.f, b = ctx.o
         if (a == null || b == null) return
         local stance = eff.stance
-        console("diplomatic_stance", fname(a) + " " + fname(b) + " " + stance, stance == "war" ? @() atWar(a, b) : null)
+        relate(a, b, stance == "war" ? "war" : (stance == "allied" ? "alliance" : "peace"))
     } else if (d == "kinJoinWar") {
         local grp = groupOf(book, f)
         foreach (o in living()) {
@@ -391,7 +368,7 @@ local function apply(book, c, eff, ctx) {
                 if (ck in s.confed || !within(k, f, opt(eff, "range", 150))) continue
                 s.confed[ck] <- q
                 if (chance(opt(eff, "chance", 25))) {
-                    console("diplomatic_stance", fname(k) + " " + fname(o) + " war", @() atWar(k, o))
+                    relate(k, o, "war")
                     tell(book, c, { f = k, o = o, town = null, gold = 0, n = 0, year = q / 4 }, "{faction} takes up the war of its kin against {other}.")
                 }
             }

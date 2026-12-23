@@ -28,7 +28,7 @@
 //   Checked once a turn for the player only. Page: Ambitions under Realm.
 // Console: sq ::dlva_ambitions_status()   Log: "[AMBITION]".
 // ============================================================================
-let { catcher, factionByName, logger, switchedOn } = require("dlva.lib")
+let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
 local log = logger("[AMBITION] ")
 local missed = catcher("[AMBITION] ")
 local CFG = {
@@ -68,7 +68,7 @@ local function held(f, keys) { local n = 0; foreach (k in keys) if (holds(f, k))
 local function allied(f) {
     foreach (o in I().factions()) {
         try {
-            if (o.id == f.id || !I().alive(o) || o.protectorId == f.id) continue
+            if (o.id == f.id || !I().alive(o) || isVassalOf(o, f)) continue
             if (::Campaign.current().checkStance(::Enum.DiplomaticRelation.alliance, f, o)) return true
         } catch (e) { missed(e) }
     }

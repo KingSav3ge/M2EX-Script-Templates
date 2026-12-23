@@ -58,7 +58,7 @@
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { addMoney, asText, atWar, catcher, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, random, regionByName, regions, setTrait, turnsPerYear, yearNow } = require("dlva.lib")
+let { addMoney, asText, atWar, catcher, factionByName, factions, fname, isPlayer, logger, money, playerFaction, quartersInTurns, random, regionByName, regions, relate, setCounter, setTrait, townOf, turnNow, turnsPerYear, yearNow } = require("dlva.lib")
 local P = "[FAITHS] "
 local log = logger(P)
 local missed = catcher(P)
@@ -154,47 +154,20 @@ local function store() {
 
 // ---------------------------------------------------------------- game access
 function dlva_faiths_turn() {
-    try { return ::game.turnNumber() } catch (e) { missed(e) }
-    try { return ::Campaign.current().turnNumber } catch (e) { missed(e) }
-    return 0
+    local t = turnNow()
+    return t < 0 ? 0 : t
 }
 local function news(text) {
     local s = store(); s.news.insert(0, "Turn " + asText(dlva_faiths_turn()) + ": " + text)
     while (s.news.len() > 30) s.news.pop()
     log(text); try { ::dlvaUI.kit.toast(text, 600) } catch (e) { missed(e) }
 }
-local function alive(f) {
-    if (f == null) return false
-    try { if (!f.valid) return false } catch (e) { missed(e) }
-    try { if (f.isDead) return false } catch (e) { missed(e) }
-    try { return f.settlementCount > 0 || f.characterRecordCount > 0 } catch (e) { missed(e) }
-    return true
-}
-local function faithOf(f) {
-    if (f == null) return null
-    try { local n = ::game.religionName(f.religionId); if (n != null && n != "") return n.tostring().tolower() } catch (e) { missed(e) }
-    try { local n = f.religionName; if (n != null) return n.tostring().tolower() } catch (e) { missed(e) }
-    try { return ::campaign.religionName(f.religion).tostring().tolower() } catch (e) { missed(e) }
-    return null
-}
-local function factionByName(name) {
-    foreach (f in factions()) if (fname(f) == name) return f
-    return null
-}
-local function regionSettlement(r) {
-    if (r == null) return null
-    try { return r.settlement } catch (e) { missed(e) }
-    try { return r.settlementAt(0) } catch (e) { missed(e) }
-    return null
-}
-local function regionOwner(name) {
-    local r = regionByName(name); local s = regionSettlement(r)
-    if (s != null) try { return s.owner } catch (e) { missed(e) }
-    try { return r.faction } catch (e) { missed(e) }
-    return null
-}
+// A realm without land still counts while someone of its house lives.
+local function alive(f) { return f != null && f.valid && ::dlvaGame.isAlive(f) && (f.settlementCount > 0 || f.characterRecordCount > 0) }
+local function faithOf(f) { local n = f == null ? null : ::game.religionName(f.religionId); return n == null || n == "" ? null : n.tolower() }
+local function regionOwner(name) { local s = townOf(regionByName(name)); return s == null ? null : s.owner }
 local function regionLabel(name) {
-    local s = regionSettlement(regionByName(name))
+    local s = townOf(regionByName(name))
     if (s != null) {
         try { local t = s.displayName; if (t != null && t != "") return t } catch (e) { missed(e) }
         try { local t = ::game.stratText(s.name); if (t != null && t != "") return t } catch (e) { missed(e) }
@@ -211,7 +184,7 @@ local function shown(x) {
     return asText(fname(f))
 }
 local function regionXY(name) {
-    local s = regionSettlement(regionByName(name))
+    local s = townOf(regionByName(name))
     try { return [s.tileX, s.tileY] } catch (e) { missed(e); return null }
 }
 local function each_record(f, fn) {
@@ -224,21 +197,7 @@ local function each_record(f, fn) {
         }
     } catch (e) { missed(e) }
 }
-// runConsoleCommand returns the console's text, not a boolean: log it and let confirm() read the game state.
-local function console(verb, rest, confirm = null) {
-    local ran = false
-    try {
-        local said = ::game.runConsoleCommand(verb, rest); ran = true
-        if (said != null && said != "") log(verb + " " + rest + ": " + said)
-    } catch (e) { missed(e) }
-    if (ran && (confirm == null || confirm())) return true
-    try { ran = ::game.runScriptCommand("console_command", verb + " " + rest) == true } catch (e) { missed(e); ran = false }
-    if (ran && (confirm == null || confirm())) return true
-    log(verb + " " + rest + " did not take effect")
-    return false
-}
-local function script(cmd, rest) { try { if (::game.runScriptCommand(cmd, rest) != false) return true; log(cmd + " refused: " + rest) } catch (e) { log(cmd + " failed: " + e) } return false }
-local function declareWar(a, b) { console("diplomatic_stance", fname(a) + " " + fname(b) + " war", @() atWar(a, b)) }
+local function declareWar(a, b) { relate(a, b, "war") }
 
 // ---------------------------------------------------------------- favour
 local function favour(f) {
@@ -512,7 +471,6 @@ local function targetsFor(faith) {
     if (k == "mandate" || k == "flower") return nearbyForeign(faith)
     return validTargets(faith)
 }
-local function setCounter(faith, v) { script("set_event_counter", "dlva_holy_war_" + faith + " " + v) }
 function dlva_faiths_declare(faith, region, declarer) {
     if (!(faith in FAITHS)) return false
     local kind = warKind(faith); if (kind == "native" || kind == "none") return false
@@ -523,7 +481,7 @@ function dlva_faiths_declare(faith, region, declarer) {
     local len = kind == "flower" ? CFG.flowerWarTurns : CFG.holyWarTurns
     s.wars[faith] <- { target = region, declarer = fname(declarer), start = t, end = t + len, kind = kind,
                        participants = { [fname(declarer)] = t }, owner = fname(owner) }
-    setCounter(faith, 1)
+    setCounter("dlva_holy_war_" + faith, 1)
     if (owner != null && fname(owner) != "slave" && !atWar(declarer, owner)) declareWar(declarer, owner)
     local what = kind == "flower" ? "a Flower War on " + shown(owner) + " at " + regionLabel(region) + ", for captives, not land" :
                  (kind == "mandate" ? "the Mandate of Heaven against " + regionLabel(region) + " (" + shown(owner) + ")" :
@@ -561,7 +519,7 @@ local function endWar(faith, won, capturer) {
     }
     if (won && capturer != null) { addFavour(capturer, 3); addMoney(capturer, CFG.victoryMoney) }
     s.wars.rawdelete(faith); s.cooldown[faith] <- dlva_faiths_turn() + CFG.cooldownTurns
-    setCounter(faith, 0)
+    setCounter("dlva_holy_war_" + faith, 0)
     if (won && capturer == null) news("The Flower War against " + shown(w.owner) + " ends with captives for the altars of the " + FAITH_NAME[faith] + ".")
     else if (won) news("Victory: " + regionLabel(w.target) + " is taken for the " + FAITH_NAME[faith] + " by " + shown(capturer) + ".")
     else news("The holy war of the " + FAITH_NAME[faith] + " for " + regionLabel(w.target) + " has failed.")

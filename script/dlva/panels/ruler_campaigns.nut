@@ -23,7 +23,7 @@
 // ============================================================================
 
 // ======================================================================== MODDER DATA
-let { catcher, logger } = require("dlva.lib")
+let { catcher, logger, setCounter } = require("dlva.lib")
 local log = logger("[LIVES] ")
 local missed = catcher("[LIVES] ")
 local CAMPAIGNS = [
@@ -62,12 +62,7 @@ local function goal(c) {
     }
     return out
 }
-local function setCounters(list) {
-    foreach (c in list) {
-        try { ::game.setEventCounter(c[0], c[1]); continue } catch (e) { missed(e) }
-        try { ::game.runScriptCommand("set_event_counter", c[0] + " " + c[1]) } catch (e) { log("counter " + c[0] + " failed") }
-    }
-}
+local function setCounters(list) { foreach (c in list) setCounter(c[0], c[1]) }
 local function finish(f, c, run, won, why) {
     run.state = won ? "won" : "lost"
     local who = run.name

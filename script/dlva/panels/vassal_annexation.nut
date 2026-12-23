@@ -14,7 +14,7 @@
 // Annexation of vassals - a lord can fold a long-loyal vassal into his own realm.
 //
 // Needs the event engine (::dlvaInc) and the panel kit (::dlvaUI.kit).
-//   Vassal: a realm whose protector is the lord (Faction.protectorId).
+//   Vassal: a realm whose protector is the lord (FactionDiplomacy.isProtectorate).
 //   Ready: a vassal for CFG.years years, thinking well enough of its lord
 //     (standing CFG.standing or more), and with at most half the lord's towns.
 //   Player: the Vassals page under Realm lists every vassal, what is still missing,
@@ -26,7 +26,7 @@
 //   On annexation: towns, garrisons, lords and agents pass to the lord, with some unrest.
 // Console: sq ::dlva_annex_status()   sq ::dlva_annex_force("vassal")   Log: "[ANNEX]".
 // ============================================================================
-let { catcher, factionByName, logger, switchedOn } = require("dlva.lib")
+let { catcher, factionByName, isVassalOf, logger, switchedOn } = require("dlva.lib")
 local log = logger("[ANNEX] ")
 local missed = catcher("[ANNEX] ")
 local CFG = {
@@ -57,7 +57,7 @@ local function standing(v, lord) { try { return ::dlvaGame.regard(v, lord) } cat
 local function vassalsOf(lord) {
     local out = []
     foreach (f in I().factions()) {
-        try { if (f.id != lord.id && I().alive(f) && f.protectorId == lord.id) out.append(f) } catch (e) { missed(e) }
+        try { if (f.id != lord.id && I().alive(f) && isVassalOf(f, lord)) out.append(f) } catch (e) { missed(e) }
     }
     return out
 }
@@ -121,10 +121,10 @@ local function annex(v, lord, pay) {
     for (local i = 0; i < v.settlementCount; i++) towns.append(v.settlement(i))
     if (towns.len() == 0) return false
     try { where = towns[0].regionId } catch (e) { missed(e) }
-    // An engine with Faction.annexVassal hands over towns, garrisons, lords and armies in one step and lets the
-    // vassal end properly. Older engines have no such call: then each town and lord is moved by hand.
+    // Medieval II's Faction.annexVassal hands over towns, garrisons, lords and armies in one step and lets the
+    // vassal end properly. Rome has no such call: there each town and lord is moved by hand.
     local whole = false
-    try { whole = lord.annexVassal(v) == true } catch (e) { missed(e) }
+    if (::dlvaGame.port == "medieval2") try { whole = lord.annexVassal(v) == true } catch (e) { missed(e) }
     if (whole) {
         foreach (s in towns) { try { if (s.owner.id == lord.id) { moved++; ::dlvaGame.addUnrest(s, CFG.unrest) } } catch (e) { missed(e) } }
     } else foreach (k, s in towns) {
@@ -211,7 +211,7 @@ try {
 }
 ::dlva_annex_force <- function(name) {
     local v = factionByName(name), f = I().player()
-    if (v == null || f == null || v.protectorId != f.id) return "not your vassal"
+    if (v == null || f == null || !isVassalOf(v, f)) return "not your vassal"
     return annex(v, f, false) ? "annexed" : "failed"
 }
 log("loaded")

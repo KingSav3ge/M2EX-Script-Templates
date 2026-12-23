@@ -50,7 +50,7 @@
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { alive, asText, catcher, displayName, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, random, setCounter, turnNow, turnsPerYear, yearNow } = require("dlva.lib")
+let { alive, asText, atWar, catcher, displayName, factions, fname, isPlayer, logger, playerFaction, quartersInTurns, random, setCounter, turnNow, turnsPerYear, yearNow } = require("dlva.lib")
 local P = "[TECH] "
 local log = logger(P)
 local missed = catcher(P)
@@ -507,12 +507,6 @@ local function firstYear() {
     try { local y = ::Campaign.current().startYear; if (y != null && y > 0) return y.tointeger() } catch (e) { missed(e) }
     return CFG.startYear
 }
-local function fid(f) {
-    try { return f.factionID } catch (e) { missed(e) }
-    try { return f.factionId } catch (e) { missed(e) }
-    try { return f.id } catch (e) { missed(e) }
-    return null
-}
 local function sphereOf(fn) { return (fn in SPHERE_OF) ? SPHERE_OF[fn] : null }
 local function hasTech(fn, tid) { local h = store().has; return (fn in h) && (tid in h[fn]) }
 
@@ -557,71 +551,25 @@ local function holdsOrigin(fn, t) {
 }
 
 // ---------------------------------------------------------------- probed APIs (logged once; a missing one switches its feature off)
-local API = { probed = false, units = null, unitBy = null, own = null, ownFail = 0, war = null, gate = null, counter = null }
+local API = { probed = false, ownFail = 0 }
 local FIDX = { map = {} }   // faction name -> faction object, per scan
-local function unitRegistry() {
-    foreach (path in [@() ::units, @() ::game.registries.units, @() ::game.registries.unitTypes, @() ::registries.units, @() ::registries.unitTypes, @() ::UnitType, @() ::game.unitTypes]) {
-        try { local r = path(); if (r != null) return r } catch (e) { missed(e) }
-    }
-    return null
-}
-local function findUnit(name) {
-    local reg = API.units
-    if (reg == null) return null
-    if (API.unitBy != null) { try { return API.unitBy(reg, name) } catch (e) { missed(e); return null } }
-    foreach (k, fnc in {
-        byName = @(r, n) r.byName(n), find = @(r, n) r.find(n), get = @(r, n) r.get(n), named = @(r, n) r.named(n),
-        lookup = @(r, n) r.lookup(n), at = @(r, n) r.at(r.indexOf(n)), byIndex = @(r, n) r.byIndex(r.indexOf(n)) }) {
-        try { local u = fnc(reg, name); if (u != null) { API.unitBy = fnc; log("unit lookup: " + k); return u } } catch (e) { missed(e) }
-    }
-    return null
-}
-local function ownsUnit(u, f) {
-    foreach (fnc in [@(u, f) u.hasOwnership(fid(f)), @(u, f) u.hasOwnership(f), @(u, f) u.hasOwnership(fname(f))]) {
-        try { local v = fnc(u, f); if (v != null) return v == true || v == 1 } catch (e) { missed(e) }
-    }
-    return null
-}
+local function findUnit(name) { return ::units.get(name) }
+local function ownsUnit(u, f) { return u.hasOwnership(f.id) }
+// A change only counts once hasOwnership reads it back.
 local function setOwn(u, f, on) {
-    // the documented call takes the faction id; a call only counts once hasOwnership reads the change back
-    local ways = [["byId", @(u, f, on) u.setOwnership(fid(f), on)], ["byFaction", @(u, f, on) u.setOwnership(f, on)], ["byName", @(u, f, on) u.setOwnership(fname(f), on)]]
-    foreach (way in ways) {
-        if (API.own != null && API.own != way[0]) continue
-        try { way[1](u, f, on) } catch (e) { missed(e); continue }
-        if (ownsUnit(u, f) == on) {
-            if (API.own == null) { API.own = way[0]; log("unit ownership: setOwnership " + way[0] + ", read back ok") }
-            return true
-        }
-    }
+    u.setOwnership(f.id, on)
+    if (ownsUnit(u, f) == on) return true
     API.ownFail++
     return false
 }
-local function atWar(a, b) {
-    if (API.war == false) return false
-    local fb = (b in FIDX.map) ? FIDX.map[b] : null
-    local fa = (a in FIDX.map) ? FIDX.map[a] : null
-    if (fa == null || fb == null) return false
-    foreach (k, fnc in {
-        aiFaction = @(x, y) x.aiFaction.atWar(fid(y)), aiFactionObj = @(x, y) x.aiFaction.atWar(y),
-        isAtWar = @(x, y) x.isAtWar(y), atWarWith = @(x, y) x.atWarWith(y), campaign = @(x, y) ::Campaign.current().atWar(x, y) }) {
-        if (API.war != null && API.war != k) continue
-        try { local v = fnc(fa, fb); if (v != null) { if (API.war == null) { API.war = k; log("war test: " + k) } return v == true || v == 1 } } catch (e) { missed(e) }
-    }
-    if (API.war == null) { API.war = false; log("war test unavailable: war bonus off") }
-    return false
-}
+local function namesAtWar(a, b) { return a in FIDX.map && b in FIDX.map && atWar(FIDX.map[a], FIDX.map[b]) }
+// Whether one of the realm's towns has a building the technique needs: [chain, lowest level].
 local function hasGate(fn, t) {
-    if (t.gates.len() == 0 || API.gate == false) return true
-    local setts = (fn in MAP.setts) ? MAP.setts[fn] : []
-    foreach (s in setts) foreach (g in t.gates) {
-        foreach (k, fnc in {
-            ofChain = function(s, c, lv) { local b = s.buildingOfChain(c); if (b == null) return false; local l = 0; try { l = b.level } catch (e) { try { l = b.levelIndex } catch (e2) { missed(e2) } } return l >= lv },
-            hasLevel = function(s, c, lv) { return s.hasBuildingLevel(c, lv) } }) {
-            if (API.gate != null && API.gate != k) continue
-            try { local v = fnc(s, g[0], g[1]); if (API.gate == null) { API.gate = k; log("building gate: " + k) } if (v) return true } catch (e) { missed(e) }
-        }
+    if (t.gates.len() == 0) return true
+    foreach (s in (fn in MAP.setts) ? MAP.setts[fn] : []) foreach (g in t.gates) {
+        local b = s.buildingOfChain(g[0])
+        if (b != null && b.level >= g[1]) return true
     }
-    if (API.gate == null && setts.len() > 0) { API.gate = false; log("building gate test unavailable: gates off") ; return true }
     return false
 }
 
@@ -652,7 +600,6 @@ local function listFor(fn, units) {
     return o
 }
 local function applyOwnership(onlyFaction = null) {
-    if (API.units == null) return
     local fs = factions(), changed = 0
     foreach (u, m in MANAGED) {
         local rec = findUnit(u)
@@ -761,7 +708,7 @@ local function chance(fn, t, explain = null) {
     local p = e == "full" ? t.baseP : 0.0
     if (holdsOrigin(fn, t) && p < PACE.origin) p = PACE.origin
     local nb = neighbours(fn), nHas = false, wHas = false
-    foreach (o, _ in nb) if (hasTech(o, t.id)) { nHas = true; if (t.war > 0 && atWar(fn, o)) wHas = true }
+    foreach (o, _ in nb) if (hasTech(o, t.id)) { nHas = true; if (t.war > 0 && namesAtWar(fn, o)) wHas = true }
     if (nHas) p += PACE.spread * t.neigh
     if (wHas) p += PACE.spread * t.war
     if (t.port > 0 && hasPort(fn)) p += PACE.spread * t.port
@@ -775,18 +722,7 @@ local function stacksOf(f) {
     try { for (local i = 0; i < f.armyCount; i++) { local a = f.army(i); if (a != null) out.append(a) } } catch (e) { missed(e) }
     return out
 }
-local function stackXY(a) {
-    foreach (fnc in [@(a) [a.x, a.y], @(a) [a.character.x, a.character.y], @(a) [a.general.x, a.general.y], @(a) [a.leader.x, a.leader.y]]) {
-        try { local p = fnc(a); if (p[0] != null) return p } catch (e) { missed(e) }
-    }
-    return null
-}
-local function isFleet(a) {
-    try { return a.isNavy == true || a.isNavy == 1 } catch (e) { missed(e) }
-    try { return a.isFleet == true } catch (e) { missed(e) }
-    try { return a.isAdmiral == true } catch (e) { missed(e) }
-    return false
-}
+local function stackXY(a) { return [a.tileX, a.tileY] }
 local function onOcean(x, y) {
     if (!(y in OCEAN)) return false
     local r = OCEAN[y]
@@ -859,7 +795,7 @@ local function oceanCheck(f) {
     if (hasTech(fn, "tech_oceanic_navigation")) return
     local norse = sphereOf(fn) == "europe"
     foreach (a in stacksOf(f)) {
-        if (!isFleet(a)) continue
+        if (!a.isNavy) continue
         local p = stackXY(a)
         if (p == null || !onOcean(p[0], p[1])) continue
         local loss = (norse && p[1] >= GEO.norseY) ? CFG.norseLoss : CFG.oceanLoss
@@ -880,9 +816,7 @@ local function colonialStep(f) {
     foreach (r in regionsOf(fn)) if (r in AMERICAS) pick = r          // reinforce a colony first
     if (pick == null) foreach (r in LANDING) { local o = (r in MAP.owner) ? MAP.owner[r] : null; if (o == null || indigenous(o) || o == "slave") { pick = r; break } }
     if (pick == null) return
-    local rid = null
-    try { rid = MAP.handle[pick].regionID } catch (e) { try { rid = MAP.handle[pick].index } catch (e2) { missed(e2) } }
-    if (rid == null) return
+    local rid = MAP.handle[pick].id
     // Faction.ai.ltgd.navalTargetRegionId (aiFaction.LTGD.navalTargetRegionID does not exist,
     // so every attempt failed and switched colonial expeditions off for the session)
     try { f.ai.ltgd.navalTargetRegionId = rid; s.cool[fn] <- CFG.colonialCooldown; log(fn + " aims a naval expedition at " + pick) } catch (e) { log("colonial target failed: " + e); CFG.colonial = false }
@@ -914,20 +848,9 @@ local function factionStep(f) {
     try { oceanCheck(f) } catch (e) { log("ocean: " + e) }
     try { colonialStep(f) } catch (e) { log("colonial: " + e) }
 }
-local function probe() {
-    API.units = unitRegistry()
-    log("unit registry: " + (API.units == null ? "NOT FOUND - unit gating off" : "found"))
-    if (API.units != null) {
-        local u = findUnit("NE Trebuchet")
-        log("unit lookup NE Trebuchet: " + (u == null ? "FAILED - unit gating off" : "ok"))
-        if (u == null) API.units = null
-        else { local me = playerFaction(); log("hasOwnership(player): " + asText(me == null ? null : ownsUnit(u, me))) }
-    }
-    API.probed = true
-}
 local function onLoad() {
     try {
-        if (!API.probed) probe()
+        API.probed = true
         scanMap()
         applyOwnership()
         worldCounters()
@@ -943,7 +866,13 @@ local function onLoad() {
     try { if (f == null || isPlayer(f)) { worldStep(); worldCounters() } } catch (x) { log("world: " + x) }
     factionStep(f)
 })
-function dlva_tech_probe() { API.probed = false; API.unitBy = null; API.own = null; API.war = null; API.gate = null; probe(); return "see [TECH] lines in the log" }
+function dlva_tech_probe() {
+    local none = []
+    foreach (u, _ in MANAGED) if (findUnit(u) == null) none.append(u)
+    log(MANAGED.len() + " units handled" + (none.len() > 0 ? "; not in export_descr_unit.txt: " + ", ".join(none) : ", all found"))
+    techCounters()
+    return none.len() == 0 ? "ok" : none.len() + " units unknown, see [TECH] in the log"
+}
 function dlva_tech_force_turn() { store().lastTurn = -1; worldStep(); return "ok" }
 function dlva_tech_grant(fn, tid) {
     scanMap()

@@ -39,7 +39,7 @@ require("dlva.game_core")
 
 // Turn counts in this file are written for 4 turns a year; T4(n) gives the same span of years at
 // your campaign's own rate (from the descr_strat timescale; 2 when it cannot be read).
-let { alive, asText, catcher, factionByName, fname, give, isPlayer, logger, playerFaction, quartersInTurns, rename, setCounter, turnNow } = require("dlva.lib")
+let { addMoney, alive, asText, catcher, factionByName, fname, give, isPlayer, logger, playerFaction, quartersInTurns, rename, setCounter, turnNow } = require("dlva.lib")
 local P = "[FORM] "
 local log = logger(P)
 local missed = catcher(P)
@@ -92,12 +92,6 @@ local function baseName(fn) {
 }
 function dlva_form_name(fn) { local n = store().names; return (fn in n) ? n[fn] : null }
 local function shownName(fn) { local x = dlva_form_name(fn); return x != null ? x : baseName(fn) }
-local function console(verb, rest) {
-    // The console answers with text, never true or false: log it. Callers confirm the result in the game state.
-    try { local m = ::game.runConsoleCommand(verb, rest); if (m != null && m != "") log(verb + " " + rest + ": " + m); return true } catch (e) { missed(e) }
-    try { return ::game.runScriptCommand("console_command", verb + " " + rest) != false } catch (e) { missed(e) }
-    return false
-}
 
 // region name -> owner id, and settlements per faction
 local MAP = { owner = {}, setts = {} }
@@ -111,7 +105,6 @@ local function scanMap() {
             local nm = null; try { nm = r.name } catch (e) { missed(e) }
             if (nm == null) continue
             local s = null; try { s = r.settlement } catch (e) { missed(e) }
-            if (s == null) try { s = r.settlementAt(0) } catch (e) { missed(e) }
             local o = null; if (s != null) try { o = fname(s.owner) } catch (e) { missed(e) }
             owner[nm] <- o
             if (o != null && s != null) { if (!(o in setts)) setts[o] <- []; setts[o].append(s) }
@@ -120,7 +113,6 @@ local function scanMap() {
     MAP.owner = owner; MAP.setts = setts
 }
 
-// rename: M2EX factionStruct name setter, else the rename_faction script/console command ("quoted" = literal text)
 local API = { probed = false }
 
 // ---------------------------------------------------------------- rules
@@ -159,7 +151,7 @@ local function form(f, fo, why) {
         if (ss.len() == 0 || ss.len() > fo.absorbMax) continue
         foreach (s in ss) if (give(s, f)) taken++
     }
-    if (fo.money > 0) try { f.money = f.money + fo.money } catch (e) { log("grant: " + e); console("add_money", fn + " " + fo.money) }
+    if (fo.money > 0) addMoney(f, fo.money)
     setCounter("formed_" + fo.id, 1)
     local line = before + " forms the " + fo.name + (taken > 0 ? (" and takes in " + taken + " settlements") : "") + " (" + why + ")."
     log(line)
