@@ -69,6 +69,7 @@ A file named `m2_...` runs only for Medieval II, `rex_...` only for Rome.
 | `world/world.nut` | The stand-in game: factions, towns, characters, diplomacy, turns, events |
 | `world/vanilla.nut`, `world/units.nut` | The base Medieval II campaign and unit types it is filled with. Put your own lists there for your own map. Rome's scripts are played on the same map |
 | `world/play.nut`, `world/commands.nut` | Plays the turns, then tries console commands for rare events |
+| `world/engine.nut` | Loads the event engine and the panel kit, for a test of a script that uses them |
 | `stubs/` | Empty stand-ins for the interface library |
 | `tests/` | One file for each thing worth checking |
 

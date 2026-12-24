@@ -183,6 +183,9 @@ python tools/freevars.py my_module.nut
 Then try it without starting the game: `tools/test_runner` compiles the scripts with the real Quirrel compiler and plays
 them for many turns in a stand-in campaign. See its [README](tools/test_runner/README.md).
 
+Four new scripts, `event_chains`, `estates_of_the_realm`, `ranks_of_nobility` and `vassal_duties`, start `"off"`: they
+have not been tested in a full campaign yet. Switch them on in `script/dlva/scripts.nut` and try them on a save you can lose.
+
 Some scripts start on `"log"` in `script/dlva/scripts.nut`: they only write what they would do, until you set them to `"on"`.
 
 ## The REX set
@@ -260,6 +263,7 @@ Nothing in the REX set has been played in game yet.
 | File | What it does |
 | --- | --- |
 | `court_and_crown.nut` | Court mechanics on the event engine: regency for under-age rulers, commander allegiance demands, estates charter when taxes are high and order falls, local worship rights, a foreign patron subsidy for a losing player. |
+| `estates_of_the_realm.nut` | The clergy, the nobles and the towns each stand with the crown from 0 to 100, in every realm: they follow piety, loyalty and taxes, help or hurt the realm, and make demands. Has a page under Realm. Starts `"off"`. Not yet tested in a full campaign. |
 | `grain_and_famine.nut` | Grain stores, shortage and famine stages judged against each town's own learned seasonal normal, paid relief, delivery contracts drawn at signing (reload-safe), displacement along protected routes. |
 | `settlement_rule_types.nut` | Form of rule per settlement (native / settlers / royal governor) kept as a building chain the script places; capture asks the human ruler, AI chooses by rule. Idea from EB II. |
 | `small_realm_income.nut` | Income floor for tiny realms via Faction.kingsPurse (own purse + stipend), re-applied each quarter and on load. |
@@ -276,6 +280,7 @@ Nothing in the REX set has been played in game yet.
 | `take_up_another_crown.nut` | The player may leave the present realm and rule one that has returned, formed a nation or newly risen, from a panel page or an offer card. |
 | `court_favour.nut` | Great lords stand high or low with the crown (a Senate stand-in): war service, loyalty, gifts and the court's requests move the score; it moves loyalty and other scripts can read it. |
 | `vassal_annexation.nut` | A lord can take a long-loyal vassal into his own realm: years of homage, its trust and its size decide, its lords may refuse; AI lords take in small vassals now and then. |
+| `vassal_duties.nut` | A lord can call his vassals to his wars. They answer by how well they think of him, by card or by themselves; refusal costs goodwill, service earns it. Starts `"off"`. Not yet tested in a full campaign. |
 | `goods_of_the_land.nut` | Trade goods do something for the town that works them: fish speeds growth, wine eases unrest, luxuries and cloth pay dues, a working gold or silver mine strikes coin. |
 | `homeland_goals.nut` | Small or remote realms earn a seasonal return and a one-time goal for keeping their home town: working buildings, a garrison, a reserve in the treasury, trade with a partner. Examples: Venice, Egypt, Byzantium. |
 | `realm_systems.nut` | The campaign systems of DLV: Battlefield Balanced (Taiji and the DLV team): a per-turn bill, inflation, an economy score with sector crises and booms, shares and loans, government and military levels and defence spending that switch EDB counters, a troop limit, militia and rebels, an optional great plague, ally sight; with a Realm panel. Counter names, chains and units in a data block. |
@@ -307,6 +312,7 @@ Nothing in the REX set has been played in game yet.
 | `military_offices.nut` | Three military offices per faction (commander, marshal, admiral) as ancillaries named by culture group; vacancies go to the best general by command/career. |
 | `provincial_great_offices.nut` | Great provincial offices (Duke of X, Strategos of Y) held for the faction that holds the key city, given to the lord governing it, named by culture group. |
 | `great_people.nut` | Historical scholars, builders, poets, captains and others seek a patron in their own lifetimes. A ruler takes them in for a price and a pension; they leave a court in debt, and leave a legacy at death. |
+| `ranks_of_nobility.nut` | Lords climb from knight to duke by years of service, favour at court and the seat they govern; a count left without a seat grows restless. Has a page under Realm. Starts `"off"`. Not yet tested in a full campaign. |
 | `succession_guard.nut` | Names an heir when a faction has none, and crowns the best living lord when it has no living leader, so a realm does not fall while a grown lord is left. Raises a young kinsman when an ageing leader has nobody to follow him. |
 | `noble_houses.nut` | House traits for ruling families: kin hold the house, the ruler's house is the Ruling House, a new dynasty can take over by date; also sets event counters on calendar years. Stock 1080 houses as examples. |
 | `settlement_lordships.nut` | A lordship ancillary per settlement given to its governor, renamed by culture/faith/size (Count of Paris, Emir of Aleppo); ruler and heir titles follow succession; raises ancillary limit. |
@@ -334,6 +340,7 @@ Nothing in the REX set has been played in game yet.
 | `scripted_risings.nut` | A landless realm rises on a date in a named town: the town passes, a leader and a second commander take the field, war on the old lord, peace with friends; undone if anything fails. The example (the Asen brothers) needs a mod with that realm. |
 | `union_offers.nut` | Timed offers between two realms in a window: propose and answer by card or AI rule, a second offer after a refusal, terms that ally, pay, set counters or change the receiver's faith. Example: the Golden Bull (Byzantium and Venice); a Krewo-style union in comments. |
 | `story_events.nut` | Dated stories that test the map, as news or two-answer cards, run from a list of effects (money, unrest, troops, rebels, war, faith shifts, follow-ups, coin tosses); plus crusade calls, news when great cities change faith, and milestones. Original 1080 examples. |
+| `event_chains.nut` | Branching events: an answer can open a follow-up some seasons later, by choice and chance, once per realm. Eight examples: three for any realm, five from the base campaign (the English survey, the quarrel over the bishops, an exiled champion, the Italian communes, the northern guard). Starts `"off"`. Not yet tested in a full campaign. |
 | `dated_disasters.nut` | Dated localized disasters (example: an earthquake) with a rising per-quarter chance over a window, reload-safe saved rolls, damage by exposure tier, and a paid repair card. |
 | `technology_spread.nut` | Faction-by-faction technology spread: per-round rolls boosted by homeland, neighbours, war, ports, required buildings; learning a tech grants units per faction (UnitType.setOwnership) and retires others; optional ocean attrition, contact, virgin-soil epidemics, colonial AI. |
 | `inventions_charters_envoys.nut` | Adoption of known civil techniques town by town, ransom chronicle, overseas venture charters, refugees, foreign delegations. |

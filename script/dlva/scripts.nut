@@ -105,6 +105,12 @@ return {
         unit_type_names = "on",                     // (M2) for modders: a unit's internal name
         minimap_zoom_on_load = "on",                // open a large map zoomed in once
 
+        // ---- New: not yet tested in a full campaign. Try them on a save you can lose.
+        event_chains = "off",                       // events whose answer opens a follow-up seasons later
+        estates_of_the_realm = "off",               // clergy, nobles and towns stand with the crown, and make demands
+        ranks_of_nobility = "off",                  // lords rise from knight to duke
+        vassal_duties = "off",                      // lords call their vassals to war
+
         // ---- The computer's realms
         ai_army_templates = "on",                   // armies built to a plan
         ai_personalities = "on",                    // living personalities

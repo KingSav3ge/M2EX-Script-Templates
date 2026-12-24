@@ -12,6 +12,7 @@ return {
     dlva_grain_force = ["London_Province", "Cairo_Province"],
     dlva_grain_force_result = [["London_Province", "failed"], ["Cairo_Province", "good"]],
     dlva_stories_force = ["cnut_fleet", "cnut_dies", "danes_land", "guiscard", "guiscard_dies", "almoravids"],
+    dlva_chains_force = ["comet", "great_survey"],
     dlva_annex_force = ["scotland"],
     dlva_faiths_force_turn = [[]], dlva_victories_force_turn = [[]], dlva_realm_force_turn = [[]], dlva_tech_force_turn = [[]]
 }

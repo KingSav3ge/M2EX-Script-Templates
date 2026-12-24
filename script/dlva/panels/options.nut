@@ -36,6 +36,10 @@ local OPTIONS = [
     ["crown_offers", "Offers of a new crown", "When a realm returns, forms or rises, you are asked whether to rule it instead."],
     ["ambitions", "Ambitions of the crown", "Goals for your realm drawn from its history, each rewarded once. See Ambitions under Realm."],
     ["ai_annex", "Other realms annex their vassals", "An AI lord may take in a small vassal that has served it for many years."],
+    ["chains", "Branching events", "Events whose answer opens a follow-up some seasons later. Switched off, those under way wait too."],
+    ["estates", "Estates of the realm", "The clergy, the nobles and the towns stand with each crown and make demands. See Estates under Realm."],
+    ["ranks", "Ranks of the nobility", "Lords rise from knight to duke by service, favour and the seats they govern. See Ranks under Realm."],
+    ["duties", "Vassal duties", "Lords call their vassals to their wars. A vassal that refuses loses its lord's goodwill."],
     ["goods", "Goods of the land", "Fish, wine, luxuries, cloth and mints give their towns more than trade. See Goods under Ledger."],
     ["annals", "Annals of the world", "A notice for the great events of each year and for those touching your realm. Switched off, they still go to the chronicle."],
     ["civil_wars", "Civil wars", "A disloyal lord with a large army may rise against his ruler and claim the crown, in your realm too. You are offered the chance to buy him off first."]
