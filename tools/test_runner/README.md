@@ -36,7 +36,8 @@ python tools/test_runner/run_tests.py --game medieval2 --seeds 5   one game, mor
 python tools/test_runner/run_tests.py --script D:/my_mod/script    your own copy of the scripts
 ```
 
-Each line is one run: `ok`, or `FAILED` with what went wrong under it. `.build/logs` has the full log of each run: first
+Each line is one run: `ok`, or `FAILED` with what went wrong under it. When a script
+fails to run, the reason and the place follow it. `.build/logs` has the full log of each run: first
 what the scripts said, then every change they made, with its turn. Compare two logs to see what an edit changed.
 
 `--script` expects this library's loader (`modules/00_compat.nut`) and set folders in that script folder.

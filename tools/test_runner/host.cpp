@@ -1,8 +1,9 @@
 // host.cpp - a small program that runs Quirrel scripts outside the game.
 // By KingSav3ge (T!DEMARCH Studios). MIT licence. Quirrel itself is fetched from its public repository by setup.py.
 //
-//   nut_host <entry> <folder> [<folder> ...]
+//   nut_host [--every-error] <entry> <folder> [<folder> ...]
 //
+// --every-error also prints the errors a script catches, with where they happened.
 // require("a.b") looks for a/b.nut in each folder in turn, so a stand-in in an earlier folder hides the real file.
 // The string and math libraries are there, as in the game; the game itself is not (world/world.nut stands in for it).
 #include <squirrel.h>
@@ -54,14 +55,20 @@ struct Folders : ISqModulesFileAccess {
 };
 
 int main(int count, char **args) {
+    const bool everyError = count > 1 && std::string(args[1]) == "--every-error";
+    if (everyError) {
+        count--;
+        args++;
+    }
     if (count < 3) {
-        printf("usage: nut_host <entry> <folder> [<folder> ...]\n");
+        printf("usage: nut_host [--every-error] <entry> <folder> [<folder> ...]\n");
         return 2;
     }
     HSQUIRRELVM vm = sq_open(1024);
     sq_setprintfunc(vm, onPrint, onPrint);
     sq_setcompilererrorhandler(vm, onCompileMessage);
     sqstd_seterrorhandlers(vm);
+    sq_notifyallexceptions(vm, everyError);
     int result = 0;
     {
         // The module manager must be gone before the VM closes, hence this block.

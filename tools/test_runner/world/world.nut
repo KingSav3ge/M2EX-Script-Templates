@@ -35,10 +35,11 @@ let def = function(t) {
 }
 let READS = @(n) n.slice(0, 2) == "is" || n.slice(0, 3) == "has" || n.slice(0, 3) == "can" || n.slice(0, 3) == "get" || n.slice(0, 4) == "find"
 class Obj {
-    c = null; d = null
-    constructor(c, d) { this.c = c; this.d = d; if (!("tag" in d)) d.tag <- c }
+    c = null; d = null; who = -1          // who: whose side of a relation between two realms this is
+    constructor(c, d, who = -1) { this.c = c; this.d = d; this.who = who; if (!("tag" in d)) d.tag <- c }
     function _get(k) {
         let a = API?[this.c]
+        if (k == "isProtectorate") return this.d.vassal == this.who       // two realms share a record, and one can be the vassal
         if (k in this.d) {
             if (a != null && !(k in a.p) && !(k in a.f)) { note("NOT IN API " + this.c + "." + k); throw "the index '" + k + "' does not exist" }
             if (a != null && k in a.p && a.p[k][2] && !M2) return def(a.p[k][0])
@@ -167,9 +168,9 @@ C.playerFaction <- @(i) i == 0 ? facs[0] : null
 C.factionCount <- facs.len()
 C.factionByName <- @(n) by?[n]
 C.settlementByName <- @(n) byTown?[n]
-C.diplomacyWith <- function(a, b) { let k = key(a, b); if (!(k in dip)) dip[k] <- Obj("FactionDiplomacy", { tag = "dip:" + k, state = (a + b) % 7 == 0 ? 600 : ((a + b) % 5 == 0 ? 0 : 200), isProtectorate = k == "0:7", turnsAsProtectorate = st.turn }); return dip[k] }
-C.setStance <- function(s, a, b) { tr("setStance " + s + " " + a.d.name + " " + b.d.name); let Q = R.Enum.DiplomaticRelation, d = C.diplomacyWith(a.d.id, b.d.id).d; if (s == Q.war) d.state = 600; else if (s == Q.alliance) d.state = 0; else if (s == Q.peace) { d.state = 200; d.isProtectorate = false } else if (s == Q?.suzerain) d.isProtectorate = true; return true }
-C.checkStance <- function(s, a, b) { let Q = R.Enum.DiplomaticRelation, d = C.diplomacyWith(a.d.id, b.d.id).d; return s == Q.war ? d.state == 600 : s == Q.alliance ? d.state == 0 : s == Q?.suzerain ? d.isProtectorate : s == Q.peace ? d.state != 600 : false }
+C.diplomacyWith <- function(a, b) { let k = key(a, b); if (!(k in dip)) dip[k] <- { tag = "dip:" + k, state = (a + b) % 7 == 0 ? 600 : ((a + b) % 5 == 0 ? 0 : 200), vassal = k == "0:7" ? 7 : -1, turnsAsProtectorate = st.turn }; return Obj("FactionDiplomacy", dip[k], a) }
+C.setStance <- function(s, a, b) { tr("setStance " + s + " " + a.d.name + " " + b.d.name); let Q = R.Enum.DiplomaticRelation, d = C.diplomacyWith(a.d.id, b.d.id).d; if (s == Q.war) d.state = 600; else if (s == Q.alliance) d.state = 0; else if (s == Q.peace) { d.state = 200; d.vassal = -1 } else if (s == Q?.suzerain) d.vassal = b.d.id; return true }
+C.checkStance <- function(s, a, b) { let Q = R.Enum.DiplomaticRelation, d = C.diplomacyWith(a.d.id, b.d.id).d; return s == Q.war ? d.state == 600 : s == Q.alliance ? d.state == 0 : s == Q?.suzerain ? d.vassal == b.d.id : s == Q.peace ? d.state != 600 : false }
 C.setEventCounter <- function(n, v) { if ((st.ev?[n] ?? 0) == v) return true; st.ev[n] <- v; tr("counter " + n + " " + v); return true }
 C.raiseEvent <- function(n, title, text, choice, ...) { tr("EVENT " + n + " | " + title + " | " + text.len() + (choice ? " CHOICE" : "")); if (choice) { let k = n + (st.turn % 2 == 0 ? "_accepted" : "_declined"); st.ev[k] <- (st.ev?[k] ?? 0) + 1 } return true }
 // the engine's root tables are plain tables: a missing name throws and is counted

@@ -83,8 +83,22 @@ def prepare(port, api_path, script, everything_on):
     return work
 
 
+def host(args):
+    done = subprocess.run([str(HOST), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    return done.stdout + done.stderr
+
+
+def reason(args, line):
+    """Quirrel only says that a script failed to run. Run again with every error shown, and answer the one before the failure."""
+    before = host(["--every-error", *args]).partition(line)[0]
+    errors = re.findall(r"(?m)^AN ERROR HAS OCCURRED \[(.*)\]\s+CALLSTACK\n(.*)", before)
+    errors = [(what, place) for what, place in errors if not what.startswith("Failed to")]
+    return "%s   %s" % errors[-1] if errors else ""
+
+
 def run(port, work, module, turns, seed):
     name = "%s-%s-%d" % (port, module.split(".")[-1], seed)
+    folders = [str(work), str(HERE), str(HERE / "stubs"), str(work / "script")]
     (work / ("start_%s.nut" % name)).write_text(
         'let R = getroottable()\nR.PORT <- "%s"\nR.TURNS <- %d\nR.SEED <- %d\nR.Enum <- require("tables.enums")\n'
         'let names = require("tables.names")\n'
@@ -93,9 +107,7 @@ def run(port, work, module, turns, seed):
         'foreach (k, n in R?.MISS ?? {}) println((k.startswith("UNKNOWN UNIT") || k.startswith("MOCK EXTRA") ? "NOTE " : "PROBLEM ") + k + " (" + n + " times)")\n'
         'println("== CHANGES")\nforeach (l in R?.TRACE ?? []) println(l)\nprintln("== END")\n' % (port, turns, seed, module, module), encoding="utf-8")
     try:
-        done = subprocess.run([str(HOST), "start_" + name, str(work), str(HERE), str(HERE / "stubs"), str(work / "script")],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
-        out = done.stdout + done.stderr
+        out = host(["start_" + name, *folders])
     except subprocess.TimeoutExpired:
         out = "PROBLEM still running after five minutes\n"
     (BUILD / "logs").mkdir(exist_ok=True)
@@ -103,6 +115,11 @@ def run(port, work, module, turns, seed):
     said, _, changes = out.partition("== CHANGES")
     said = re.sub(r"(?m)^(ERROR: .*)\n(\S+:\d+:\d+)$", r"\1 at \2", said)          # a compile error and its place, on one line
     problems = [l for l in said.splitlines() if re.match(r"PROBLEM|ERROR: |COMPILE\[|FAIL |TEST FAILED", l) or "MOD FAILED" in l or "] error: " in l]
+    for i, line in enumerate(problems):
+        if re.search(r"Failed to run script", line):
+            why = reason(["start_" + name, *folders], line)
+            if why:
+                problems[i] += "\n           because: " + why
     if not changes.rstrip().endswith("== END"):
         problems.append("the program stopped before the end")
     summary = "%d checks passed" % said.count("TEST ok") if "TEST " in said else \
@@ -140,7 +157,7 @@ def main():
         for name, summary, problems in pool.map(lambda job: run(*job), jobs):
             print("%-6s %-28s %s" % ("FAILED" if problems else "ok", name, summary))
             for line in problems[:20]:
-                print("         " + line[:220])
+                print("         " + line[:400])
             bad += bool(problems)
     print("%d of %d runs clean. Logs: %s" % (len(jobs) - bad, len(jobs), BUILD / "logs"))
     sys.exit(1 if bad else 0)
