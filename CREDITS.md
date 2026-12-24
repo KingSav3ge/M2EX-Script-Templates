@@ -20,5 +20,7 @@ Thank you to the mods and games that gave me ideas. Unless it says otherwise, I 
 - **Medieval II: Kingdoms** (Teutonic campaign): timed offers with a second chance, behind `union_offers`.
 - **Rome: Total War - Barbarian Invasion**: hordes, behind `nomad_horde`.
 - **Crusader Kings III** and **Europa Universalis V**: reference reading on the history and cultures of 1180.
+- **Quirrel** (Gaijin Entertainment, MIT), from Alberto Demichelis' Squirrel: the language M2EX scripts are written in.
+  `tools/test_runner` fetches it from its public repository; no copy is kept here.
 
 No art, music, models or text from any other mod is included here. Picture names in the scripts are placeholders.

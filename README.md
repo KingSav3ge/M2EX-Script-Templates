@@ -180,6 +180,9 @@ python tools/nut_lint.py my_module.nut
 python tools/freevars.py my_module.nut
 ```
 
+Then try it without starting the game: `tools/test_runner` compiles the scripts with the real Quirrel compiler and plays
+them for many turns in a stand-in campaign. See its [README](tools/test_runner/README.md).
+
 Some scripts start on `"log"` in `script/dlva/scripts.nut`: they only write what they would do, until you set them to `"on"`.
 
 ## The REX set
@@ -374,6 +377,7 @@ Nothing in the REX set has been played in game yet.
 
 | File | What it does |
 | --- | --- |
+| `tools/test_runner/` | Runs scripts outside the game: the real Quirrel compiler (fetched from its public repository) and a stand-in campaign. Catches compile errors, members the game does not have, and logic that breaks over many turns. |
 | `tools/quirrel_pitfalls.py` | Flags `base` as identifier or key, `.find(`, `delete`, `::campaign.`, writes to `UnitType.name`, calls above a local function's definition. |
 | `tools/nut_lint.py` | Bracket balance outside strings/comments, unterminated strings, functions called but not defined. |
 | `tools/build_upgrade_paths.py` | Drafts the PATHS table of `unit_upgrades.nut` from your unit and building files. Read-only. |
