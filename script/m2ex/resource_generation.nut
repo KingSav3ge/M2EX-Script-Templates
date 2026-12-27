@@ -26,7 +26,7 @@ local CONFIG = {
     EVERY = 8,                  // turns between chances
     CHANCE = 50,                // percent, each time
     COUNT = 1,                  // finds each time
-    MAX_FINDS = 40,             // in one campaign, START included
+    MAX_FINDS = 40,             // in one campaign, not counting START
     MAX_PER_REGION = 4,         // a region with this many resources, found or not, gets no more
     SPACING = 3,                // tiles from any other resource
     TOWN_DISTANCE = 2,          // tiles from the region's town
@@ -34,7 +34,7 @@ local CONFIG = {
     PLAYER = true,              // finds in the player's regions
     AI = true,                  // in the computer's
     REBELS = true,              // in rebel regions
-    TELL = true,                // a message when the find is in the player's land
+    TELL = true,                // a message when the find is in the player's land; none for START
     PICTURE = "POINTS",         // its event picture
 }
 // resource: a type from descr_sm_resources.txt. weight: how often, against the others.
@@ -134,7 +134,7 @@ local function tell(r, m) {
         false, m.x, m.y, [f.id])
 }
 // One find. Answers whether there was one.
-local function find(turn) {
+local function find(turn, atStart) {
     local open = [], taken = [], year = ::Campaign.current().year
     for (local i = 0, n = ::stratMap.regionCount(); i < n; i++) {
         local r = ::stratMap.region(i)
@@ -154,16 +154,17 @@ local function find(turn) {
             local no = ::dlvaResources.place(d.resource, p[0], p[1])
             if (no != null) { log(d.resource + " at " + p[0] + "," + p[1] + ": " + no); continue }
             store().made.append(d.resource + " at " + p[0] + "," + p[1] + " in " + r.name + ", turn " + turn)
-            tell(r, ::stratMap.tile(p[0], p[1]).resource)
+            if (!atStart) tell(r, ::stratMap.tile(p[0], p[1]).resource)
             return true
         }
     }
     return false
 }
-local function generate(count, turn) {
+local function full() { local s = store(); return s.made.len() - (s?.start ?? 0) >= CONFIG.MAX_FINDS }
+local function generate(count, turn, atStart = false) {
     if (!("dlvaResources" in getroottable())) { log("resource_placement.nut is missing: nothing can be placed"); return 0 }
     local n = 0
-    while (n < count && store().made.len() < CONFIG.MAX_FINDS && find(turn)) n++
+    while (n < count && (atStart || !full()) && find(turn, atStart)) n++
     log("turn " + turn + ": " + n + " of " + count + " found")
     return n
 }
@@ -171,11 +172,11 @@ local function run(turn) {
     local s = store()
     if (s.next < 0) {
         s.next = turn + CONFIG.EVERY
-        if (CONFIG.START > 0) generate(CONFIG.START, turn)
+        if (CONFIG.START > 0) s.start <- generate(CONFIG.START, turn, true)
     }
     else if (turn >= s.next) {
         s.next = turn + CONFIG.EVERY
-        if (rand() % 100 < CONFIG.CHANCE && s.made.len() < CONFIG.MAX_FINDS) generate(CONFIG.COUNT, turn)
+        if (rand() % 100 < CONFIG.CHANCE && !full()) generate(CONFIG.COUNT, turn)
     }
 }
 // A tick starts the work: a moment after the map opens, then once each turn. It waits a little longer than
