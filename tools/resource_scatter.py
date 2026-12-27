@@ -34,6 +34,7 @@ import json
 import math
 import re
 import sys
+import warnings
 from collections import Counter, namedtuple
 from pathlib import Path
 
@@ -50,11 +51,15 @@ GROUND = {
 WATER = [(196, 0, 0), (128, 0, 0), (64, 0, 0), (0, 0, 64)]
 # Ground a merchant can reach and the engine lets a resource stand on in every build.
 STANDABLE = ("fertility_low", "fertility_medium", "fertility_high", "wilderness", "hills", "forest_sparse", "swamp", "beach")
+# Only for a rule that names them. Rome's own map has ore there: it doesn't look at the ground when a campaign loads, and
+# has no merchants who must reach it. Medieval II's has none.
+MOUNTAINS = ("mountains_low", "mountains_high")
 TOWN, PORT = (0, 0, 0), (255, 255, 255)                 # marker pixels in map_regions.tga
 
 FARM = ["fertility_medium", "fertility_high"]
 GRAZE = ["fertility_low", "fertility_medium"]
 ORE = ["hills", "wilderness"]
+R_ORE = ORE + list(MOUNTAINS)
 # Rome's own climate names; its Mediterranean is called test_climate. The usual names are there for mods that use them.
 R_MED = ["test_climate", "mediterranean"]
 R_COLD = ["temperate_forest_deep", "sub_arctic", "coniferous"]
@@ -85,12 +90,12 @@ RULES = {
         "fish": {"weight": 3, "ground": list(STANDABLE), "coast": True},
     },
     "rex": {
-        "gold": {"weight": 2, "ground": ["hills"]},
-        "silver": {"weight": 2, "ground": ["hills"]},
-        "iron": {"weight": 6, "ground": ORE},
-        "copper": {"weight": 2, "ground": ORE},
-        "lead": {"weight": 2, "ground": ORE},
-        "tin": {"weight": 1, "ground": ORE},
+        "gold": {"weight": 2, "ground": ["hills", *MOUNTAINS]},
+        "silver": {"weight": 2, "ground": ["hills", *MOUNTAINS]},
+        "iron": {"weight": 6, "ground": R_ORE},
+        "copper": {"weight": 2, "ground": R_ORE},
+        "lead": {"weight": 2, "ground": R_ORE},
+        "tin": {"weight": 1, "ground": R_ORE},
         "marble": {"weight": 1, "ground": ["hills"]},
         "timber": {"weight": 4, "ground": ["forest_sparse"]},
         "furs": {"weight": 2, "ground": ["forest_sparse"], "climates": R_COLD + ["alpine", "temperate_grassland_infertile"]},
@@ -145,7 +150,7 @@ def _beside(mask):
 
 
 class _Map:
-    def __init__(self, ground, regions, features, climates, climate_names, town_distance):
+    def __init__(self, ground, regions, features, climates, climate_names, town_distance, mountains, taken):
         self.regions = pack(regions)
         h, w = self.regions.shape
         self.h, self.w = h, w
@@ -159,18 +164,29 @@ class _Map:
             return pack(p[1::2, 1::2])                  # the middle of each tile
 
         colour = tiles(ground, "ground types")
-        self.names = list(STANDABLE)
+        self.names = list(STANDABLE) + [n for n in MOUNTAINS if n in mountains]
         self.ground = np.full((h, w), -1, np.int8)
         for i, n in enumerate(self.names):
             self.ground[colour == _key(GROUND[n])] = i
         marks = np.isin(self.regions, (_key(TOWN), _key(PORT)))
         self.ok = (self.ground >= 0) & ~marks
+        # Where a type every region must have can go when its region has no better tile: any land without a town or port.
+        water = np.isin(colour, [_key(c) for c in WATER])
+        land = ~water & ~marks
+        self.spare, self.clear = land, np.ones((h, w), bool)
+        if taken is not None:
+            free = ~np.asarray(taken, bool)
+            if free.shape != (h, w):
+                raise ValueError("taken must have the regions picture's size")
+            self.ok &= free
+            self.spare = land & free
         if features is not None:
             f = pack(features)
             if f.shape != (h, w):
                 raise ValueError("the features picture must have the regions picture's size")
-            self.ok &= f == 0
-        self.coast = _beside(np.isin(colour, [_key(c) for c in WATER]))
+            self.clear = f == 0
+            self.ok &= self.clear
+        self.coast = _beside(water)
         towns = self.regions == _key(TOWN)
         near = marks
         for _ in range(town_distance - 1):
@@ -184,8 +200,8 @@ class _Map:
         # Regions with a town; a map without town marks yet uses every region that has land.
         self.towned = set()
         for y, x in zip(*np.nonzero(towns)):
-            around = self.regions[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel().tolist()
-            around = [k for k in around if k not in (_key(TOWN), _key(PORT))]
+            box = np.s_[max(0, y - 1):y + 2, max(0, x - 1):x + 2]
+            around = self.regions[box][land[box]].tolist()        # land only: a port town may have more sea beside it
             if around:
                 self.towned.add(Counter(around).most_common(1)[0][0])
         if not self.towned:
@@ -259,7 +275,7 @@ class _Scatter:
 
 
 def scatter(ground, regions, rules, *, features=None, climates=None, climate_names=None, seed=1, count=None,
-            per_region=2.2, max_per_region=None, spacing=3, town_distance=2, every_region=()):
+            per_region=2.2, max_per_region=None, spacing=3, town_distance=2, every_region=(), taken=None):
     """A list of :class:`Resource`, in descr_strat.txt's coordinates.
 
     count            how many in all; ``per_region`` times the number of regions when left out
@@ -267,15 +283,18 @@ def scatter(ground, regions, rules, *, features=None, climates=None, climate_nam
     spacing          least distance between two resources, in tiles
     town_distance    least distance from a town or port, in tiles
     climate_names    {name: (r, g, b)} from descr_climates.txt
-    every_region     types every region gets one of, on top of ``count``
+    every_region     types every region gets one of, on top of ``count``: on any land when nothing better is free there.
+                     A warning names the regions that have no land for it at all
+    taken            (height, width) bool picture of tiles that hold a resource already
     """
     for t, r in rules.items():
-        unknown = [g for g in r["ground"] if g not in STANDABLE]
+        unknown = [g for g in r["ground"] if g not in STANDABLE + MOUNTAINS]
         if unknown:
-            raise ValueError(f"{t}: no resource can stand on {', '.join(unknown)}; use {', '.join(STANDABLE)}")
+            raise ValueError(f"{t}: no resource can stand on {', '.join(unknown)}; use {', '.join(STANDABLE + MOUNTAINS)}")
         if not r["weight"] > 0:
             raise ValueError(f"{t}: the weight must be more than 0")
-    m = _Map(ground, regions, features, climates, climate_names, max(1, town_distance))
+    m = _Map(ground, regions, features, climates, climate_names, max(1, town_distance),
+             {g for r in rules.values() for g in r["ground"]}, taken)
     count = int(round(per_region * len(m.towned))) if count is None else int(count)
     s = _Scatter(m, rules, seed, max_per_region or max(2, int(math.ceil(2 * per_region))), max(1, spacing))
 
@@ -324,6 +343,18 @@ def scatter(ground, regions, rules, *, features=None, climates=None, climate_nam
             extra.blocked[m.h - 1 - r.y, r.x] = True     # two can't share a tile
         for b in boxes:
             in_region(b, "every " + t, extra)
+        none = []
+        for k in sorted(m.towned - set(extra.held)):
+            here = (m.regions == k) & m.spare & ~extra.blocked
+            ys, xs = np.nonzero(here & m.clear if (here & m.clear).any() else here)      # on a river only when all else is taken
+            if not len(ys):
+                none.append(k)
+                continue
+            i = int(np.argmin((ys - ys.mean()) ** 2 + (xs - xs.mean()) ** 2))
+            extra.take(t, int(ys[i]), int(xs[i]))
+        if none:
+            warnings.warn(f"no land for {t} in {len(none)} of {len(m.towned)} regions, by their colour in map_regions.tga: "
+                          + ", ".join(f"{k >> 16} {k >> 8 & 255} {k & 255}" for k in none), stacklevel=2)
         s.out += extra.out
     return s.out
 
@@ -415,6 +446,9 @@ def main(argv=None):
         return None
 
     rules = json.loads(a.rules.read_text("utf-8")) if a.rules else RULES[a.game]
+    high = [t for t, r in rules.items() if set(r["ground"]) & set(MOUNTAINS)]
+    if a.game == "m2ex" and high:
+        p.error("no merchant can reach a resource in the mountains of Medieval II: " + ", ".join(high))
     every = EVERY_REGION[a.game]
     known_file = data / "descr_sm_resources.txt"
     if known_file.is_file():
@@ -430,11 +464,15 @@ def main(argv=None):
     if lost:
         print("none of their climates are in descr_climates.txt, so they can't be placed: " + ", ".join(lost))
     try:
-        found = scatter(layer("map_ground_types.tga", True), layer("map_regions.tga", True), rules,
-                        features=layer("map_features.tga", False),
-                        climates=layer("map_climates.tga", False) if names else None, climate_names=names, seed=a.seed,
-                        count=a.count, per_region=a.per_region or PER_REGION[a.game], max_per_region=a.max_per_region,
-                        spacing=a.spacing, every_region=every)
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            found = scatter(layer("map_ground_types.tga", True), layer("map_regions.tga", True), rules,
+                            features=layer("map_features.tga", False),
+                            climates=layer("map_climates.tga", False) if names else None, climate_names=names, seed=a.seed,
+                            count=a.count, per_region=a.per_region or PER_REGION[a.game], max_per_region=a.max_per_region,
+                            spacing=a.spacing, every_region=every)
+        for w in said:
+            print(f"warning: {w.message}")
         raw = strat.read_bytes().decode("latin-1")
         text = put_in_strat(raw, found, a.keep)
     except ValueError as e:

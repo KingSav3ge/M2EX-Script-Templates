@@ -44,7 +44,8 @@ local CONFIG = {
 //   coast    true: only on land beside the sea
 //   regions  only in these regions
 //   from, to the years it may be found in
-//   icon     the end of its icon's name (resource_<icon>.tga) when that is not the type
+//   icon     the end of its icon's name (resource_<icon>.tga) when that is not the type; only builds before
+//            24 December 2026 need it
 local DEPOSITS = [
     { resource = "gold", weight = 1, ground = ["hills"] },
     { resource = "silver", weight = 2, ground = ["hills"] },
@@ -81,8 +82,10 @@ local function welcome(r) {
     if (CONFIG.REGIONS != null && CONFIG.REGIONS.indexof(r.name) == null) return false
     return f.name == "slave" ? CONFIG.REBELS : isPlayer(f) ? CONFIG.PLAYER : CONFIG.AI
 }
-// Whether a resource is of a deposit's type. The engine gives a script the icon, not the type's name.
+// Whether a resource is of a deposit's type. Builds before 24 December 2026 don't give the type's name, only the icon.
 local function isKind(m, d) {
+    local name = m?.typeName
+    if (name != null) return name == d.resource
     local icon = m.image == null ? "" : m.image.tolower()
     return icon.indexof("resource_" + (d?.icon ?? d.resource) + ".") != null
 }

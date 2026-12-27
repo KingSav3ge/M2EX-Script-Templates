@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -77,11 +78,12 @@ class Ground(unittest.TestCase):
                 tiles, held = set(), Counter()
                 for k, x, y in out:
                     row = h - 1 - y
-                    rule = rs.RULES[game].get(k, {"ground": rs.STANDABLE})
+                    rule = rs.RULES[game].get(k, {"ground": rs.STANDABLE + rs.MOUNTAINS})
                     self.assertIn(tuple(g[2 * row + 1, 2 * x + 1].tolist()), [rs.GROUND[n] for n in rule["ground"]], k)
                     self.assertFalse(f[row, x].any(), "on a river")
                     around = r[max(0, row - 1):row + 2, max(0, x - 1):x + 2].reshape(-1, 3)
-                    self.assertFalse((around == 0).all(-1).any(), "beside or on a town")
+                    if k != "slaves":
+                        self.assertFalse((around == 0).all(-1).any(), "beside or on a town")
                     if rule.get("coast"):
                         self.assertTrue(wet[max(0, row - 1):row + 2, max(0, x - 1):x + 2].any(), k)
                     if rule.get("climates"):
@@ -91,6 +93,45 @@ class Ground(unittest.TestCase):
                     tiles.add((x, y))
                     held[tuple(r[row, x].tolist()), k] += 1
                 self.assertEqual(max(held.values()), 1, "two of a type in a region")
+
+    def test_every_region_gets_its_slaves(self):
+        """Also one with a port town among more sea than land, and one with only mountains, thick forest and a river."""
+        h, w = 40, 60
+        g = np.full((2 * h + 1, 2 * w + 1, 3), rs.GROUND["fertility_low"], np.uint8)
+        r, f = np.full((h, w, 3), (10, 20, 30), np.uint8), np.zeros((h, w, 3), np.uint8)
+
+        def ground(y0, y1, x0, x1, colour):
+            g[2 * y0:2 * y1 + 1, 2 * x0:2 * x1 + 1] = colour
+        r[:12], r[12:, :20], r[12:, 20:40] = (41, 140, 233), (50, 60, 70), (80, 90, 100)
+        ground(0, 12, 0, w, SEA)
+        ground(12, h, 0, 20, rs.GROUND["mountains_high"])
+        ground(26, h, 0, 20, rs.GROUND["forest_dense"])
+        r[11, 50] = r[25, 10] = r[25, 30] = 0                     # the first stands out into the sea
+        f[:, 5] = (0, 0, 255)
+        ground(11, 12, 50, 51, rs.GROUND["fertility_low"])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            out = rs.scatter(g, r, rs.RULES["rex"], features=f, every_region=["slaves"], per_region=3)
+        slaves = [(h - 1 - s.y, s.x) for s in out if s.type == "slaves"]
+        self.assertEqual(sorted(tuple(r[p].tolist()) for p in slaves), [(10, 20, 30), (50, 60, 70), (80, 90, 100)])
+        self.assertTrue(all(not f[p].any() for p in slaves))
+        self.assertEqual(len({o[1:] for o in out}), len(out))
+
+        full = (r == (50, 60, 70)).all(-1)
+        with self.assertWarnsRegex(UserWarning, "no land for slaves in 1 of 3 regions.*: 50 60 70$"):
+            out = rs.scatter(g, r, rs.RULES["rex"], features=f, every_region=["slaves"], taken=full)
+        self.assertFalse(any(full[h - 1 - o.y, o.x] for o in out))
+
+    def test_mountains(self):
+        """Rome's ore lies in the mountains as well; nothing else does, and nothing in Medieval II."""
+        high = [rs.GROUND[n] for n in rs.MOUNTAINS]
+        for game, ore in (("rex", {"gold", "silver", "iron", "copper", "lead", "tin"}), ("m2ex", set())):
+            there = set()
+            for seed in range(4):
+                (g, *_), out = run((160, 120), game, seed=seed)
+                there |= {k for k, x, y in out if tuple(g[2 * (119 - y) + 1, 2 * x + 1].tolist()) in high and k != "slaves"}
+            self.assertLessEqual(there, ore)
+            self.assertEqual(bool(there), bool(ore))
 
     def test_spacing_and_count(self):
         _, out = run((160, 120), count=70, spacing=4)
