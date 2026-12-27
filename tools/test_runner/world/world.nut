@@ -223,6 +223,15 @@ let resources = {
 foreach (r in regs) {
     let r1 = r
     r.d.resourceTypeMask <- 0
+    local spots = null        // the region's tiles: the ones around its town that are nearest to it
+    let spotsOf = function() {
+        if (spots != null) return spots
+        spots = []
+        for (local x = -5; x <= 5; x++) for (local y = -5; y <= 5; y++) { let t = R.stratMap.tile(r1.d.settlementX + x, r1.d.settlementY + y); if (t != null && t.d.regionId == r1.d.id) spots.append(t) }
+        return spots
+    }
+    r.d.tileCount <- 121
+    r.d.tileAt <- @(i) spotsOf()?[i]
     r.d.resourceCount <- 0
     r.d.resource <- @(i) listed(r1)?[i]
     r.d.hasResourceType <- @(id) (r1.d.resourceTypeMask & (1 << id)) != 0
@@ -255,8 +264,9 @@ foreach (b in ["camera", "displayDb", "models", "options"]) G[b] <- ns("::game."
 R.stratMap.regionCount <- @() regs.len(); R.stratMap.region <- @(i) regs?[i]; R.stratMap.width <- @() 295; R.stratMap.height <- @() 189
 R.stratMap.findSettlement <- @(n) byTown?[n]
 let tiles = {}
+let GROUND = ["lowFertility", "mediumFertility", "highFertility", "wilderness", "hills", "woodland", "swamp", "lowMountains"].map(@(n) R.Enum.StrategyGroundType[n])
 R.stratMap.tileRegionId <- function(x, y) { let t = R.stratMap.tile(x, y); return t == null ? null : t.d.regionId }
-R.stratMap.tile <- function(x, y) { if (x < 0 || y < 0 || x > 294 || y > 188) return null; let k = x * 1000 + y; if (!(k in tiles)) { local best = null, bd = 1e9; foreach (r in regs) { let dx = r.d.settlementX - x, dy = r.d.settlementY - y, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = r } } tiles[k] <- Obj("Tile", { tag = "tile", x, y, region = best, regionId = best.d.id, isLand = true }) } return tiles[k] }
+R.stratMap.tile <- function(x, y) { if (x < 0 || y < 0 || x > 294 || y > 188) return null; let k = x * 1000 + y; if (!(k in tiles)) { local best = null, bd = 1e9; foreach (r in regs) { let dx = r.d.settlementX - x, dy = r.d.settlementY - y, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = r } } tiles[k] <- Obj("Tile", { tag = "tile", x, y, region = best, regionId = best.d.id, isLand = true, isLandCoast = x % 5 == 0, groundType = GROUND[(x * 7 + y * 3) % GROUND.len()] }) } return tiles[k] }
 R.units.count <- @() UT.len(); R.units.at <- @(i) UT?[i]; R.units.get <- function(n) { foreach (u in UT) if (u.d.name == n) return u; note("UNKNOWN UNIT " + n); return null }; R.units.indexOf <- function(n) { foreach (i, u in UT) if (u.d.name == n) return i; return -1 }
 R.units.generalUnit <- function(fid, up) { foreach (i, u in UD) if (u.g && u.o.indexof(FN?[fid] ?? "") != null) return UT[i]; return null }
 R.Campaign <- { current = @() camp }; R.Battle <- { current = @() null }
