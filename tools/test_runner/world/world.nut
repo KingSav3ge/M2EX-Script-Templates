@@ -186,9 +186,51 @@ let G = ns("::game", { tag = "game", faction = @(i) facs?[i], factionCount = @()
 foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") == null && !(k.slice(2) in { Enum = 1, game = 1, events = 1, scripting = 1 })) R[k.slice(2)] <- ns(k, { tag = k.slice(2) })
 foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") != null && k.slice(0, 7) != "::Enum.") { let dot = k.slice(2).indexof("."), a = k.slice(2, 2 + dot), b = k.slice(3 + dot); if (a in R && API?["::" + a] != null) { if (a != "game") R[a][b] <- ns(k, {}) } }
 R.game <- G
+// Trade resources as the December 7 builds keep them: a new one has no town, a second one on a tile is not refused,
+// and the region stays marked with a type after its last one is gone.
+let RES = M2 ? ["gold", "silver", "fish", "furs", "grain", "timber", "iron", "ivory", "wine", "slaves", "chocolate", "marble", "textiles", "dyes", "tobacco", "silk", "sugar", "sulfur", "tin", "spices", "cotton", "amber", "coal", "wool", "elephants", "camels", "dogs"]
+    : ["gold", "silver", "pottery", "furs", "grain", "timber", "iron", "olive_oil", "wine", "slaves", "glass", "marble", "textiles", "purple_dye", "incense", "silk", "wild_animals", "hides", "tin", "copper", "lead", "amber", "elephants", "camels", "pigs", "dogs"]
+let placed = []
+let listed = @(r) placed.filter(@(m) m.d.regionId == r.d.id)
+let recount = function() { foreach (r in regs) r.d.resourceCount = listed(r).len() }
+let resources = {
+    create_resource = function(w) {
+        let x = w[0].tointeger(), y = w[1].tointeger(), id = RES.indexof(w?[2] ?? ""), t = R.stratMap.tile(x, y)
+        if (id == null) return "unknown resource name"
+        if (t == null || !t.d.isLand || busy(x, y)) return "invalid strat tile position"
+        tr("create_resource " + " ".join(w))
+        let m = Obj("MapResource", { tag = "resource:" + w[2], id, displayName = w[2], image = "data/ui/resources/resource_" + w[2] + ".tga", x, y, regionId = t.d.regionId, settlement = null, value = 5, hasMine = id < 2, mineBuilt = false })
+        m.d.moveTo <- function(x1, y1) {
+            let to = R.stratMap.tile(x1, y1)
+            if (to == null || !to.d.isLand || busy(x1, y1) || to.d?.resource != null) return false
+            tr("moveTo " + x1 + "," + y1)
+            R.stratMap.tile(m.d.x, m.d.y).d.resource <- null
+            m.d.x = x1; m.d.y = y1; m.d.regionId = to.d.regionId; m.d.settlement = regs[to.d.regionId].d.settlement; to.d.resource <- m; recount()
+            return true
+        }
+        placed.append(m); t.d.resource <- m; recount()
+        regs[t.d.regionId].d.resourceTypeMask = regs[t.d.regionId].d.resourceTypeMask | (1 << id)
+        return ""
+    }
+    remove_resource = function(w) {
+        let x = w[0].tointeger(), y = w[1].tointeger(), i = placed.findindex(@(m) m.d.x == x && m.d.y == y)
+        if (i == null) return "no resource found at those coordinates"
+        tr("remove_resource " + " ".join(w))
+        placed.remove(i); R.stratMap.tile(x, y).d.resource <- null; recount()
+        return ""
+    }
+}
+foreach (r in regs) {
+    let r1 = r
+    r.d.resourceTypeMask <- 0
+    r.d.resourceCount <- 0
+    r.d.resource <- @(i) listed(r1)?[i]
+    r.d.hasResourceType <- @(id) (r1.d.resourceTypeMask & (1 << id)) != 0
+}
 G.runConsoleCommand <- function(verb, rest) {      // the console's text: "" when a stance was set
     let w = rest.split(" ")
     if (verb == "diplomatic_stance" && w.len() == 3 && w[0] in by && w[1] in by) { C.setStance(w[2] == "war" ? R.Enum.DiplomaticRelation.war : w[2] == "allied" ? R.Enum.DiplomaticRelation.alliance : R.Enum.DiplomaticRelation.peace, by[w[0]], by[w[1]]); return "" }
+    if (verb == "create_resource" || verb == "remove_resource") return resources[verb](w)
     tr("game.runConsoleCommand(" + verb + ", " + rest + ")"); return ""
 }
 G.runScriptCommand <- function(verb, rest) {

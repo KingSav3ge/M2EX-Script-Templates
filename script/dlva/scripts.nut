@@ -74,6 +74,7 @@ return {
         grain_and_famine = "on",                    // grain stores, shortage and relief
         convoys_mercenaries_border_quarrels = "on", // convoys, unpaid mercenaries, border incidents
         inventions_charters_envoys = "on",          // inventions town by town, charters and envoys
+        resource_placement = "on",                  // places, moves and removes map resources from a list
         resource_estates = "log",                   // (M2) (log) a fort on a resource becomes an estate
         stores = "off",                             // (M2) iron, timber and wool that other scripts spend
 
