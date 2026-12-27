@@ -41,10 +41,11 @@ import numpy as np
 
 Resource = namedtuple("Resource", "type x y")          # x, y as in descr_strat.txt: y counts from the bottom
 
+# As the engine reads map_ground_types.tga, the same in both games.
 GROUND = {
-    "fertility_low": (101, 124, 0), "fertility_medium": (96, 160, 64), "fertility_high": (0, 128, 0),
+    "fertility_low": (0, 128, 128), "fertility_medium": (96, 160, 64), "fertility_high": (101, 124, 0),
     "wilderness": (0, 0, 0), "hills": (128, 128, 64), "mountains_low": (98, 65, 65), "mountains_high": (196, 128, 128),
-    "forest_sparse": (0, 128, 128), "forest_dense": (0, 64, 0), "swamp": (0, 255, 128), "beach": (255, 255, 255),
+    "forest_sparse": (0, 128, 0), "forest_dense": (0, 64, 0), "swamp": (0, 255, 128), "beach": (255, 255, 255),
 }
 WATER = [(196, 0, 0), (128, 0, 0), (64, 0, 0), (0, 0, 64)]
 # Ground a merchant can reach and the engine lets a resource stand on in every build.
@@ -54,6 +55,9 @@ TOWN, PORT = (0, 0, 0), (255, 255, 255)                 # marker pixels in map_r
 FARM = ["fertility_medium", "fertility_high"]
 GRAZE = ["fertility_low", "fertility_medium"]
 ORE = ["hills", "wilderness"]
+# Rome's own climate names; its Mediterranean is called test_climate. The usual names are there for mods that use them.
+R_MED = ["test_climate", "mediterranean"]
+R_COLD = ["temperate_forest_deep", "sub_arctic", "coniferous"]
 # type: weight, ground, and optionally coast (only beside the sea) and climates (parts of names in descr_climates.txt;
 # not looked at when the map or the mod has no climates).
 RULES = {
@@ -89,20 +93,20 @@ RULES = {
         "tin": {"weight": 1, "ground": ORE},
         "marble": {"weight": 1, "ground": ["hills"]},
         "timber": {"weight": 4, "ground": ["forest_sparse"]},
-        "furs": {"weight": 2, "ground": ["forest_sparse"], "climates": ["coniferous", "alpine", "steppe"]},
+        "furs": {"weight": 2, "ground": ["forest_sparse"], "climates": R_COLD + ["alpine", "temperate_grassland_infertile"]},
         "wild_animals": {"weight": 2, "ground": ["forest_sparse", "wilderness"]},
         "hides": {"weight": 1, "ground": GRAZE},
         "grain": {"weight": 2, "ground": FARM},
-        "wine": {"weight": 4, "ground": FARM, "climates": ["mediterranean", "temperate"]},
-        "olive_oil": {"weight": 3, "ground": GRAZE, "climates": ["mediterranean", "arid"]},
+        "wine": {"weight": 4, "ground": FARM, "climates": R_MED + ["temperate_forest_open", "temperate_grassland_fertile"]},
+        "olive_oil": {"weight": 3, "ground": GRAZE, "climates": R_MED + ["arid"]},
         "textiles": {"weight": 2, "ground": GRAZE},
         "pottery": {"weight": 1, "ground": GRAZE},
-        "glass": {"weight": 1, "ground": ["wilderness", "beach"], "climates": ["mediterranean", "arid", "desert"]},
+        "glass": {"weight": 1, "ground": ["wilderness", "beach"], "climates": R_MED + ["arid", "desert"]},
         "incense": {"weight": 2, "ground": ["wilderness", "fertility_low"], "climates": ["arid", "desert"]},
         "camels": {"weight": 3, "ground": ["wilderness", "fertility_low"], "climates": ["arid", "desert"]},
-        "elephants": {"weight": 1, "ground": ["wilderness", "forest_sparse"], "climates": ["arid", "desert", "tropical"]},
-        "purple_dye": {"weight": 2, "ground": list(STANDABLE), "coast": True, "climates": ["mediterranean", "arid"]},
-        "amber": {"weight": 1, "ground": list(STANDABLE), "coast": True, "climates": ["coniferous"]},
+        "elephants": {"weight": 1, "ground": ["wilderness", "forest_sparse"], "climates": ["arid", "desert"]},
+        "purple_dye": {"weight": 2, "ground": list(STANDABLE), "coast": True, "climates": R_MED + ["arid"]},
+        "amber": {"weight": 1, "ground": list(STANDABLE), "coast": True, "climates": R_COLD},
     },
 }
 # How many a region gets on average (the base games have about 2 and 3), and types every region needs one of. Rome
@@ -421,6 +425,10 @@ def main(argv=None):
             rules = {t: r for t, r in rules.items() if t in known}
         every = [t for t in every if t in known]
     names = read_climates(data / "descr_climates.txt") if (data / "descr_climates.txt").is_file() else None
+    lost = [t for t, r in rules.items() if names and r.get("climates")
+            and not any(part in n.lower() for part in r["climates"] for n in names)]
+    if lost:
+        print("none of their climates are in descr_climates.txt, so they can't be placed: " + ", ".join(lost))
     try:
         found = scatter(layer("map_ground_types.tga", True), layer("map_regions.tga", True), rules,
                         features=layer("map_features.tga", False),

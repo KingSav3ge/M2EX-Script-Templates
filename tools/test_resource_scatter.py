@@ -13,7 +13,14 @@ from PIL import Image
 import resource_scatter as rs
 
 SEA = (196, 0, 0)
-CLIMATES = {"mediterranean": (236, 0, 140), "sandy_desert": (102, 45, 145), "temperate_coniferous_forest": (0, 166, 80)}
+COLOURS = [(0, 166, 80), (236, 0, 140), (102, 45, 145)]          # north, middle, south
+CLIMATES = {"m2ex": dict(zip(("temperate_coniferous_forest", "mediterranean", "sandy_desert"), COLOURS)),
+            "rex": dict(zip(("temperate_forest_deep", "test_climate", "sandy_desert"), COLOURS))}
+# Every climate the games' descr_climates.txt can name.
+NAMES = {"m2ex": ["mediterranean", "sandy_desert", "rocky_desert", "steppe", "temperate_deciduous_forest",
+                  "temperate_coniferous_forest", "highland", "alpine", "tropical", "semi_arid"],
+         "rex": ["test_climate", "sandy_desert", "rocky_desert", "temperate_grassland_fertile", "temperate_grassland_infertile",
+                 "temperate_forest_open", "temperate_forest_deep", "swamp", "highland", "alpine", "sub_arctic", "semi_arid"]}
 
 
 def land(w, h, seed=3):
@@ -37,8 +44,7 @@ def land(w, h, seed=3):
         g[where] = rs.GROUND[name]
     g[height < -.45] = SEA
     c = np.zeros_like(g)
-    c[v < .34], c[(v >= .34) & (v < .7)], c[v >= .7] = (CLIMATES[n] for n in
-                                                      ("temperate_coniferous_forest", "mediterranean", "sandy_desert"))
+    c[v < .34], c[(v >= .34) & (v < .7)], c[v >= .7] = COLOURS
     v, u = grid(h, w)
     near = np.argmin([(v - a) ** 2 + (u - b) ** 2 for a, b in sites], axis=0)
     r = np.stack([near * 4 + 5, near * 3 + 9, near * 2 + 40], -1).astype(np.uint8)
@@ -55,7 +61,7 @@ def land(w, h, seed=3):
 
 def run(size, game="m2ex", **kw):
     g, r, f, c = land(*size)
-    kw = {"features": f, "climates": c, "climate_names": CLIMATES, "per_region": rs.PER_REGION[game],
+    kw = {"features": f, "climates": c, "climate_names": CLIMATES[game], "per_region": rs.PER_REGION[game],
           "every_region": rs.EVERY_REGION[game], **kw}
     return (g, r, f, c), rs.scatter(g, r, rs.RULES[game], **kw)
 
@@ -79,7 +85,7 @@ class Ground(unittest.TestCase):
                     if rule.get("coast"):
                         self.assertTrue(wet[max(0, row - 1):row + 2, max(0, x - 1):x + 2].any(), k)
                     if rule.get("climates"):
-                        name = next(n for n, v in CLIMATES.items() if v == tuple(c[2 * row + 1, 2 * x + 1].tolist()))
+                        name = next(n for n, v in CLIMATES[game].items() if v == tuple(c[2 * row + 1, 2 * x + 1].tolist()))
                         self.assertTrue(any(p in name for p in rule["climates"]), (k, name))
                     self.assertNotIn((x, y), tiles)
                     tiles.add((x, y))
@@ -92,6 +98,25 @@ class Ground(unittest.TestCase):
         for i, a in enumerate(out):
             for b in out[:i]:
                 self.assertGreaterEqual(max(abs(a.x - b.x), abs(a.y - b.y)), 4)
+
+    def test_engine_colours(self):
+        """WORLD_MAP::m_ground_type_colours, the same in both games."""
+        self.assertEqual([rs.GROUND[n] for n in ("fertility_low", "fertility_high", "forest_sparse")],
+                         [(0, 128, 128), (101, 124, 0), (0, 128, 0)])
+
+    def test_climates_exist_in_the_game(self):
+        for game, rules in rs.RULES.items():
+            for t, r in rules.items():
+                if r.get("climates"):
+                    self.assertTrue(any(p in n for p in r["climates"] for n in NAMES[game]), (game, t))
+
+    def test_every_type_turns_up(self):
+        for game in rs.RULES:
+            placed = set()
+            for south in ("sandy_desert", "semi_arid"):          # the made-up country has one climate in the south
+                names = dict(zip([*list(CLIMATES[game])[:2], south], COLOURS))
+                placed |= {r.type for seed in range(8) for r in run((160, 120), game, seed=seed, climate_names=names)[1]}
+            self.assertEqual(set(rs.RULES[game]) - placed, set(), game)
 
     def test_seed(self):
         self.assertEqual(run((160, 120), seed=5)[1], run((160, 120), seed=5)[1])
