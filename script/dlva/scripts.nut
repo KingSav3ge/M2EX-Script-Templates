@@ -74,6 +74,7 @@ return {
         grain_and_famine = "on",                    // grain stores, shortage and relief
         convoys_mercenaries_border_quarrels = "on", // convoys, unpaid mercenaries, border incidents
         inventions_charters_envoys = "on",          // inventions town by town, charters and envoys
+        resource_placement = "on",                  // places, moves and removes map resources from a list
         resource_estates = "log",                   // (M2) (log) a fort on a resource becomes an estate
         stores = "off",                             // (M2) iron, timber and wool that other scripts spend
 
@@ -106,6 +107,7 @@ return {
         minimap_zoom_on_load = "on",                // open a large map zoomed in once
 
         // ---- New: not yet tested in a full campaign. Try them on a save you can lose.
+        resource_generation = "off",                // new resources are found during a campaign
         event_chains = "off",                       // events whose answer opens a follow-up seasons later
         estates_of_the_realm = "off",               // clergy, nobles and towns stand with the crown, and make demands
         ranks_of_nobility = "off",                  // lords rise from knight to duke

@@ -15,6 +15,8 @@ let { srand, rand } = require("math")
 srand(7)
 let miss = {}, trace = [], H = {}, st = { turn = 0, on = false, ev = {} , log = {}}
 R.MISS <- miss; R.TRACE <- trace
+// Members that came with a later engine than some builds still in use. Without one, m?.name answers null, as in the game.
+let NEWER = { ["MapResource.typeName"] = 1, ["MapResource.isShown"] = 1 }
 let note = function(k) { miss[k] <- (miss?[k] ?? 0) + 1 }
 let show = function(v) {
     let t = typeof v
@@ -40,6 +42,7 @@ class Obj {
     function _get(k) {
         let a = API?[this.c]
         if (k == "isProtectorate") return this.d.vassal == this.who       // two realms share a record, and one can be the vassal
+        if (a != null && !(k in a.p) && (this.c + "." + k) in NEWER) throw null
         if (k in this.d) {
             if (a != null && !(k in a.p) && !(k in a.f)) { note("NOT IN API " + this.c + "." + k); throw "the index '" + k + "' does not exist" }
             if (a != null && k in a.p && a.p[k][2] && !M2) return def(a.p[k][0])
@@ -186,9 +189,61 @@ let G = ns("::game", { tag = "game", faction = @(i) facs?[i], factionCount = @()
 foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") == null && !(k.slice(2) in { Enum = 1, game = 1, events = 1, scripting = 1 })) R[k.slice(2)] <- ns(k, { tag = k.slice(2) })
 foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") != null && k.slice(0, 7) != "::Enum.") { let dot = k.slice(2).indexof("."), a = k.slice(2, 2 + dot), b = k.slice(3 + dot); if (a in R && API?["::" + a] != null) { if (a != "game") R[a][b] <- ns(k, {}) } }
 R.game <- G
+// Trade resources as the December 7 builds keep them: a new one has no town, a second one on a tile is not refused,
+// and the region stays marked with a type after its last one is gone. Rome's slaves are out of sight: the tile answers null.
+let RES = M2 ? ["gold", "silver", "fish", "furs", "grain", "timber", "iron", "ivory", "wine", "slaves", "chocolate", "marble", "textiles", "dyes", "tobacco", "silk", "sugar", "sulfur", "tin", "spices", "cotton", "amber", "coal", "wool", "elephants", "camels", "dogs"]
+    : ["gold", "silver", "pottery", "furs", "grain", "timber", "iron", "olive_oil", "wine", "slaves", "glass", "marble", "textiles", "purple_dye", "incense", "silk", "wild_animals", "hides", "tin", "copper", "lead", "amber", "elephants", "camels", "pigs", "dogs"]
+let placed = []
+let listed = @(r) placed.filter(@(m) m.d.regionId == r.d.id)
+let recount = function() { foreach (r in regs) r.d.resourceCount = listed(r).len() }
+let resources = {
+    create_resource = function(w) {
+        let x = w[0].tointeger(), y = w[1].tointeger(), id = RES.indexof(w?[2] ?? ""), t = R.stratMap.tile(x, y)
+        if (id == null) return "unknown resource name"
+        if (t == null || !t.d.isLand || busy(x, y)) return "invalid strat tile position"
+        tr("create_resource " + " ".join(w))
+        let shown = M2 || w[2] != "slaves"
+        let m = Obj("MapResource", { tag = "resource:" + w[2], id, displayName = w[2], typeName = w[2], isShown = shown, image = "data/ui/resources/resource_" + (M2 && w[2] == "furs" ? "fur" : w[2]) + ".tga", x, y, regionId = t.d.regionId, settlement = null, value = 5, hasMine = id < 2, mineBuilt = false })
+        m.d.moveTo <- function(x1, y1) {
+            let to = R.stratMap.tile(x1, y1)
+            if (to == null || !to.d.isLand || busy(x1, y1) || to.d?.resource != null) return false
+            tr("moveTo " + x1 + "," + y1)
+            R.stratMap.tile(m.d.x, m.d.y).d.resource <- null
+            m.d.x = x1; m.d.y = y1; m.d.regionId = to.d.regionId; m.d.settlement = regs[to.d.regionId].d.settlement; to.d.resource <- m; recount()
+            return true
+        }
+        placed.append(m); if (shown) t.d.resource <- m; recount()
+        regs[t.d.regionId].d.resourceTypeMask = regs[t.d.regionId].d.resourceTypeMask | (1 << id)
+        return ""
+    }
+    remove_resource = function(w) {
+        let x = w[0].tointeger(), y = w[1].tointeger(), i = placed.findindex(@(m) m.d.x == x && m.d.y == y)
+        if (i == null) return "no resource found at those coordinates"
+        tr("remove_resource " + " ".join(w))
+        placed.remove(i); R.stratMap.tile(x, y).d.resource <- null; recount()
+        return ""
+    }
+}
+foreach (r in regs) {
+    let r1 = r
+    r.d.resourceTypeMask <- 0
+    local spots = null        // the region's tiles: the ones around its town that are nearest to it
+    let spotsOf = function() {
+        if (spots != null) return spots
+        spots = []
+        for (local x = -5; x <= 5; x++) for (local y = -5; y <= 5; y++) { let t = R.stratMap.tile(r1.d.settlementX + x, r1.d.settlementY + y); if (t != null && t.d.regionId == r1.d.id) spots.append(t) }
+        return spots
+    }
+    r.d.tileCount <- 121
+    r.d.tileAt <- @(i) spotsOf()?[i]
+    r.d.resourceCount <- 0
+    r.d.resource <- @(i) listed(r1)?[i]
+    r.d.hasResourceType <- @(id) (r1.d.resourceTypeMask & (1 << id)) != 0
+}
 G.runConsoleCommand <- function(verb, rest) {      // the console's text: "" when a stance was set
     let w = rest.split(" ")
     if (verb == "diplomatic_stance" && w.len() == 3 && w[0] in by && w[1] in by) { C.setStance(w[2] == "war" ? R.Enum.DiplomaticRelation.war : w[2] == "allied" ? R.Enum.DiplomaticRelation.alliance : R.Enum.DiplomaticRelation.peace, by[w[0]], by[w[1]]); return "" }
+    if (verb == "create_resource" || verb == "remove_resource") return resources[verb](w)
     tr("game.runConsoleCommand(" + verb + ", " + rest + ")"); return ""
 }
 G.runScriptCommand <- function(verb, rest) {
@@ -213,8 +268,9 @@ foreach (b in ["camera", "displayDb", "models", "options"]) G[b] <- ns("::game."
 R.stratMap.regionCount <- @() regs.len(); R.stratMap.region <- @(i) regs?[i]; R.stratMap.width <- @() 295; R.stratMap.height <- @() 189
 R.stratMap.findSettlement <- @(n) byTown?[n]
 let tiles = {}
+let GROUND = ["lowFertility", "mediumFertility", "highFertility", "wilderness", "hills", "woodland", "swamp", "lowMountains"].map(@(n) R.Enum.StrategyGroundType[n])
 R.stratMap.tileRegionId <- function(x, y) { let t = R.stratMap.tile(x, y); return t == null ? null : t.d.regionId }
-R.stratMap.tile <- function(x, y) { if (x < 0 || y < 0 || x > 294 || y > 188) return null; let k = x * 1000 + y; if (!(k in tiles)) { local best = null, bd = 1e9; foreach (r in regs) { let dx = r.d.settlementX - x, dy = r.d.settlementY - y, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = r } } tiles[k] <- Obj("Tile", { tag = "tile", x, y, region = best, regionId = best.d.id, isLand = true }) } return tiles[k] }
+R.stratMap.tile <- function(x, y) { if (x < 0 || y < 0 || x > 294 || y > 188) return null; let k = x * 1000 + y; if (!(k in tiles)) { local best = null, bd = 1e9; foreach (r in regs) { let dx = r.d.settlementX - x, dy = r.d.settlementY - y, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = r } } tiles[k] <- Obj("Tile", { tag = "tile", x, y, region = best, regionId = best.d.id, isLand = true, isLandCoast = x % 5 == 0, groundType = GROUND[(x * 7 + y * 3) % GROUND.len()] }) } return tiles[k] }
 R.units.count <- @() UT.len(); R.units.at <- @(i) UT?[i]; R.units.get <- function(n) { foreach (u in UT) if (u.d.name == n) return u; note("UNKNOWN UNIT " + n); return null }; R.units.indexOf <- function(n) { foreach (i, u in UT) if (u.d.name == n) return i; return -1 }
 R.units.generalUnit <- function(fid, up) { foreach (i, u in UD) if (u.g && u.o.indexof(FN?[fid] ?? "") != null) return UT[i]; return null }
 R.Campaign <- { current = @() camp }; R.Battle <- { current = @() null }
