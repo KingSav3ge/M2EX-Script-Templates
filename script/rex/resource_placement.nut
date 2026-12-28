@@ -28,7 +28,8 @@
 //
 // NOTES
 //   A resource can't stand on water, a river or ford, a mountain, a cliff, impassable ground, an inland region
-//   border, or a tile with a town, fort, port, watchtower or another resource.
+//   border, or a tile with a town, fort, port, watchtower or another resource,
+//   the region's unseen slaves included.
 //   A line that is refused is tried again every turn; the log says why, once.
 //   slaves are refused: Rome shows them only for some turns after a town is enslaved.
 // ============================================================================
@@ -62,6 +63,8 @@ local function why(x, y) {
     if (t.hasSettlement || t.hasFort || t.hasPort || t.hasWatchtower) return "a town, fort, port or watchtower stands there"
     local r = ::stratMap.region(t.regionId)
     if (r == null || r.settlement == null) return "that region has no town"
+    // Slaves that are out of sight are not in t.resource, and the game would put a second resource on top of them.
+    for (local i = 0; i < r.resourceCount; i++) { local m = r.resource(i); if (m.x == x && m.y == y) return "the region's slaves resource lies there, out of sight" }
     return null
 }
 

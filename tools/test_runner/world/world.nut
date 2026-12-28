@@ -15,6 +15,8 @@ let { srand, rand } = require("math")
 srand(7)
 let miss = {}, trace = [], H = {}, st = { turn = 0, on = false, ev = {} , log = {}}
 R.MISS <- miss; R.TRACE <- trace
+// Members that came with a later engine than some builds still in use. Without one, m?.name answers null, as in the game.
+let NEWER = { ["MapResource.typeName"] = 1, ["MapResource.isShown"] = 1 }
 let note = function(k) { miss[k] <- (miss?[k] ?? 0) + 1 }
 let show = function(v) {
     let t = typeof v
@@ -40,6 +42,7 @@ class Obj {
     function _get(k) {
         let a = API?[this.c]
         if (k == "isProtectorate") return this.d.vassal == this.who       // two realms share a record, and one can be the vassal
+        if (a != null && !(k in a.p) && (this.c + "." + k) in NEWER) throw null
         if (k in this.d) {
             if (a != null && !(k in a.p) && !(k in a.f)) { note("NOT IN API " + this.c + "." + k); throw "the index '" + k + "' does not exist" }
             if (a != null && k in a.p && a.p[k][2] && !M2) return def(a.p[k][0])
@@ -187,7 +190,7 @@ foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") == nu
 foreach (k, v in API) if (k.slice(0, 2) == "::" && k.slice(2).indexof(".") != null && k.slice(0, 7) != "::Enum.") { let dot = k.slice(2).indexof("."), a = k.slice(2, 2 + dot), b = k.slice(3 + dot); if (a in R && API?["::" + a] != null) { if (a != "game") R[a][b] <- ns(k, {}) } }
 R.game <- G
 // Trade resources as the December 7 builds keep them: a new one has no town, a second one on a tile is not refused,
-// and the region stays marked with a type after its last one is gone.
+// and the region stays marked with a type after its last one is gone. Rome's slaves are out of sight: the tile answers null.
 let RES = M2 ? ["gold", "silver", "fish", "furs", "grain", "timber", "iron", "ivory", "wine", "slaves", "chocolate", "marble", "textiles", "dyes", "tobacco", "silk", "sugar", "sulfur", "tin", "spices", "cotton", "amber", "coal", "wool", "elephants", "camels", "dogs"]
     : ["gold", "silver", "pottery", "furs", "grain", "timber", "iron", "olive_oil", "wine", "slaves", "glass", "marble", "textiles", "purple_dye", "incense", "silk", "wild_animals", "hides", "tin", "copper", "lead", "amber", "elephants", "camels", "pigs", "dogs"]
 let placed = []
@@ -199,7 +202,8 @@ let resources = {
         if (id == null) return "unknown resource name"
         if (t == null || !t.d.isLand || busy(x, y)) return "invalid strat tile position"
         tr("create_resource " + " ".join(w))
-        let m = Obj("MapResource", { tag = "resource:" + w[2], id, displayName = w[2], image = "data/ui/resources/resource_" + w[2] + ".tga", x, y, regionId = t.d.regionId, settlement = null, value = 5, hasMine = id < 2, mineBuilt = false })
+        let shown = M2 || w[2] != "slaves"
+        let m = Obj("MapResource", { tag = "resource:" + w[2], id, displayName = w[2], typeName = w[2], isShown = shown, image = "data/ui/resources/resource_" + (M2 && w[2] == "furs" ? "fur" : w[2]) + ".tga", x, y, regionId = t.d.regionId, settlement = null, value = 5, hasMine = id < 2, mineBuilt = false })
         m.d.moveTo <- function(x1, y1) {
             let to = R.stratMap.tile(x1, y1)
             if (to == null || !to.d.isLand || busy(x1, y1) || to.d?.resource != null) return false
@@ -208,7 +212,7 @@ let resources = {
             m.d.x = x1; m.d.y = y1; m.d.regionId = to.d.regionId; m.d.settlement = regs[to.d.regionId].d.settlement; to.d.resource <- m; recount()
             return true
         }
-        placed.append(m); t.d.resource <- m; recount()
+        placed.append(m); if (shown) t.d.resource <- m; recount()
         regs[t.d.regionId].d.resourceTypeMask = regs[t.d.regionId].d.resourceTypeMask | (1 << id)
         return ""
     }

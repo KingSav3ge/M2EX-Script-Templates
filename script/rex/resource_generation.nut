@@ -27,8 +27,8 @@ local CONFIG = {
     CHANCE = 50,                // percent, each time
     COUNT = 1,                  // finds each time
     MAX_FINDS = 40,             // in one campaign, not counting START
-    MAX_PER_REGION = 4,         // a region with this many resources, found or not, gets no more
-    SPACING = 3,                // tiles from any other resource
+    MAX_PER_REGION = 4,         // a region with this many resources, found or not, gets no more; slaves don't count
+    SPACING = 3,                // tiles from any other resource but slaves
     TOWN_DISTANCE = 2,          // tiles from the region's town
     REGIONS = null,             // null for all, or ["Latium", ...]
     PLAYER = true,              // finds in the player's regions
@@ -44,7 +44,8 @@ local CONFIG = {
 //   coast    true: only on land beside the sea
 //   regions  only in these regions
 //   from, to the years it may be found in
-//   icon     the end of its icon's name (resource_<icon>.tga) when that is not the type
+//   icon     the end of its icon's name (resource_<icon>.tga) when that is not the type; only builds before
+//            24 December 2026 need it
 local DEPOSITS = [
     { resource = "gold", weight = 1, ground = ["hills"] },
     { resource = "silver", weight = 2, ground = ["hills"] },
@@ -77,16 +78,28 @@ local function store() {
     return ::persistent.dlvaResourceFinds
 }
 local function isPlayer(f) { return f.isPlayerControlled == true || f.isPlayerControlled == 1 }
-local function welcome(r) {
-    local s = r.settlement, f = s == null ? null : s.owner
-    if (f == null || r.resourceCount >= CONFIG.MAX_PER_REGION) return false
-    if (CONFIG.REGIONS != null && CONFIG.REGIONS.indexof(r.name) == null) return false
-    return f.name == "slave" ? CONFIG.REBELS : isPlayer(f) ? CONFIG.PLAYER : CONFIG.AI
-}
-// Whether a resource is of a deposit's type. The engine gives a script the icon, not the type's name.
+// Whether a resource is of a deposit's type. Builds before 24 December 2026 don't give the type's name, only the icon.
 local function isKind(m, d) {
+    local name = m?.typeName
+    if (name != null) return name == d.resource
     local icon = m.image == null ? "" : m.image.tolower()
     return icon.indexof("resource_" + (d?.icon ?? d.resource) + ".") != null
+}
+// Every region of Rome has a slaves resource, out of sight until a town is enslaved there. It is not one of the goods.
+local SLAVES = { resource = "slaves" }
+local function goodsOf(r) {
+    local out = []
+    for (local i = 0; i < r.resourceCount; i++) {
+        local m = r.resource(i)
+        if (m?.isShown != false && !isKind(m, SLAVES)) out.append(m)
+    }
+    return out
+}
+local function welcome(r, goods) {
+    local s = r.settlement, f = s == null ? null : s.owner
+    if (f == null || goods.len() >= CONFIG.MAX_PER_REGION) return false
+    if (CONFIG.REGIONS != null && CONFIG.REGIONS.indexof(r.name) == null) return false
+    return f.name == "slave" ? CONFIG.REBELS : isPlayer(f) ? CONFIG.PLAYER : CONFIG.AI
 }
 local function hasKind(r, d) {
     for (local i = 0; i < r.resourceCount; i++) if (isKind(r.resource(i), d)) return true
@@ -110,7 +123,8 @@ local function groundsOf(d) {
     foreach (n in d.ground) if (n in ::Enum.StrategyGroundType) out.append(::Enum.StrategyGroundType[n]); else log("no ground called " + n)
     return out
 }
-// A tile of the region that suits the deposit, as [x, y], or null. taken: every resource on the map, as [x, y].
+// A tile of the region that suits the deposit, as [x, y], or null. taken: the goods on the map, as [x, y].
+// A tile with slaves on it is refused by resource_placement.nut.
 local function site(r, d, grounds, taken) {
     local spots = []
     for (local i = 0, n = r.tileCount; i < n; i++) {
@@ -141,8 +155,9 @@ local function find(turn, atStart) {
     for (local i = 0, n = ::stratMap.regionCount(); i < n; i++) {
         local r = ::stratMap.region(i)
         if (r == null) continue
-        for (local j = 0; j < r.resourceCount; j++) { local m = r.resource(j); taken.append([m.x, m.y]) }
-        if (welcome(r)) open.append(r)
+        local goods = goodsOf(r)
+        foreach (m in goods) taken.append([m.x, m.y])
+        if (welcome(r, goods)) open.append(r)
     }
     local kinds = DEPOSITS.filter(@(d) year >= (d?.from ?? year) && year <= (d?.to ?? year))
     while (kinds.len() > 0) {
